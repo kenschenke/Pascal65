@@ -31,7 +31,7 @@ TARGET := mega65
 # compiletests.s) because the programs produced by the whole list do not fit
 # on one disk image. A set's disk also needs room for the files its tests
 # write (filetesta and filetestb in set 2).
-TESTSETS := 1 2 3 4
+TESTSETS := 1 2 3 4 5
 FIRSTTEST1 := strcomp
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
@@ -147,9 +147,8 @@ SYSSRC = $(SRCWRITE)
 endif
 
 ASMLIB = ../../lib/asmlib/bin/$(TARGET)/asmlib
-# Set 5 (NETSET), the Net library spike, isn't in TESTSETS: it needs
-# Mega-IP's eth.bin from the mega-ip repo (MEGAIP in src/lib/net/Makefile).
-# Run it with make TARGET=mega65 TESTSET=5 testset.
+# Set 5 (NETSET) tests the Net library (src/lib/net), with Mega-IP's
+# eth.bin, and compiles the telnet example. Only its disk has them.
 NETSET := 5
 NETLIB = $(NETLIBDIR)/bin/$(TARGET)/net
 ETHBIN = $(NETLIBDIR)/bin/$(TARGET)/eth.bin

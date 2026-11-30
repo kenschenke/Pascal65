@@ -46,8 +46,9 @@ Const
     NetConnectFailed = 16;
     NetTxTimeout = 32;
 
-// Reads eth.bin from the program's disk into bank 4. Call it first: the
-// other routines do nothing (or return 0) until it succeeds.
+// Reads eth.bin into bank 4 from the program's disk or, if it isn't there,
+// unit 8. Call it first: the other routines do nothing (or return 0)
+// until it succeeds.
 Function NetLoad : Boolean;
 // Mega-IP's ABI version: the major number in the high byte
 Function NetAbiVersion : Word;

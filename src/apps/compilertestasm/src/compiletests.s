@@ -113,6 +113,8 @@ strRun2: .asciiz " to begin tests"
 ; Set 4 runs some of set 1 and 2's tests again with a work disk on unit 9
 ; (WORKUNIT, see initlib.s): the units, a library only a unit uses, the
 ; file tests, the make tests and a unit found on the work disk first.
+; Set 5 tests the Net library and compiles the telnet example. Only its
+; disk has the library and Mega-IP's eth.bin, so the whole list leaves it out.
 .ifndef TESTSET
 TESTSET = 0
 .endif
@@ -222,8 +224,7 @@ tests:
     .byte .lobyte(strFileTestB), .hibyte(strFileTestB)
 .endif
 .if TESTSET = 5
-    ; The Net library (src/lib/net) and Mega-IP's eth.bin. Not in
-    ; TESTSETS: it needs the mega-ip repo's build (MEGAIP in the Makefile).
+    ; The Net library (src/lib/net) and Mega-IP's eth.bin
     .byte .lobyte(strNetSpike), .hibyte(strNetSpike)
 .endif
 .if TESTSET <> 0

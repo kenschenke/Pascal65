@@ -3,8 +3,10 @@ OBJDIR := obj
 BINDIR := bin
 
 # The Net library, in the v2 format (mkreloc.py, a relocation table), and
-# Mega-IP's eth.bin, which it reads into bank 4 at run time. eth.bin is
-# built in the mega-ip repo (build.bat), next to this one by default.
+# Mega-IP's eth.bin, which it reads into bank 4 at run time. eth.bin here
+# is a copy of the mega-ip repo's build (build.bat, target/eth.bin), from
+# its commit a5c5ea9. make refresh-eth copies a newer one from MEGAIP,
+# the mega-ip repo, next to this one by default.
 PROGRAM := net
 BINTARGETDIR := $(BINDIR)/$(TARGET)
 OBJTARGETDIR := $(OBJDIR)/$(TARGET)
@@ -44,8 +46,13 @@ $(OBJTARGETDIR)/%.o: %.s | $(OBJTARGETDIR)
 $(PRGFILE): $(OBJECTS) net.cfg $(MKRELOC)
 	python3 $(MKRELOC) -C net.cfg -S 0x3000 -o $(PRGFILE) $(OBJECTS)
 
-$(ETHBIN): $(MEGAIP)/target/eth.bin | $(BINTARGETDIR)
+$(ETHBIN): eth.bin | $(BINTARGETDIR)
 	cp $< $@
+
+refresh-eth:
+	cp $(MEGAIP)/target/eth.bin eth.bin
+
+.PHONY: refresh-eth
 
 clean:
 	$(RM) $(OBJECTS)

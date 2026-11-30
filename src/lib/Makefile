@@ -10,6 +10,7 @@ all:
 	cd demolib && $(MAKE) TARGET=$(TARGET) all
 	cd time && $(MAKE) TARGET=$(TARGET) all
 	cd sound && $(MAKE) TARGET=$(TARGET) all
+	cd net && $(MAKE) TARGET=$(TARGET) all
 
 clean:
 	cd loadprog && $(MAKE) TARGET=$(TARGET) clean
@@ -21,5 +22,6 @@ clean:
 	cd system && $(MAKE) TARGET=$(TARGET) clean
 	cd time && $(MAKE) TARGET=$(TARGET) clean
 	cd sound && $(MAKE) TARGET=$(TARGET) clean
+	cd net && $(MAKE) TARGET=$(TARGET) clean
 	cd asmlib && $(MAKE) TARGET=$(TARGET) clean
 	cd demolib && $(MAKE) TARGET=$(TARGET) clean

@@ -23,10 +23,13 @@ NET_SA = 13
 ; The image may fill $2000-$7FFF in bank 4, and must hold the jump table
 MAX_IMAGE_HI = $60
 MIN_IMAGE_HI = $01
+; The unit tried when eth.bin isn't on the program's own
+FALLBACK_UNIT = 8
 
 .bss
 
 netLoaded: .res 1       ; non-zero once eth.bin is in bank 4
+device: .res 1          ; the unit it's read from
 
 .code
 
@@ -39,14 +42,40 @@ netLoaded: .res 1       ; non-zero once eth.bin is in bank 4
 
 ; Function NetLoad : Boolean
 ;
-; Reads eth.bin from the device the program came from into $42000, one
-; byte at a time. KERNAL LOAD into another bank isn't reliable from a
-; running program (MEGA65 notes). It returns false if the file is missing,
-; too short or too long, or doesn't start with a JMP.
+; Reads eth.bin into $42000 from the unit the program came from or, if it
+; isn't there, from unit 8: a program the IDE runs from a work disk finds
+; it on the system disk. It returns false if the file is missing, too
+; short or too long, or doesn't start with a JMP.
 .proc netLoad
     lda #0
     sta netLoaded
+    lda DEVNUM
+    bne :+
+    lda #FALLBACK_UNIT
+:   sta device
+    jsr loadFrom
+    lda netLoaded
+    bne DN
+    lda device
+    cmp #FALLBACK_UNIT
+    beq DN
+    lda #FALLBACK_UNIT
+    sta device
+    jsr loadFrom
+DN: lda #0
+    sta sreg
+    sta sreg+1
+    tax
+    lda netLoaded
+    jmp rtLibReturnValue
+.endproc
+
+; This routine reads eth.bin from unit device into $42000, one byte at a
+; time: KERNAL LOAD into another bank isn't reliable from a running program
+; (MEGA65 notes). It sets netLoaded if the image is good.
+.proc loadFrom
     ; ptr1/ptr2 are a 32-bit pointer to $0042000
+    lda #0
     sta ptr1
     sta ptr2+1
     lda #$20
@@ -63,10 +92,8 @@ netLoaded: .res 1       ; non-zero once eth.bin is in bank 4
     ldy #>trFilename
     jsr SETNAM
     lda #NET_LFN
-    ldx DEVNUM
-    bne :+
-    ldx #8
-:   ldy #NET_SA
+    ldx device
+    ldy #NET_SA
     jsr SETLFS
     jsr OPEN
     bcs FL
@@ -108,10 +135,5 @@ CL: jsr CLRCHN
     jsr CLOSE
 
 FL: ldz #0
-    lda #0
-    sta sreg
-    sta sreg+1
-    tax
-    lda netLoaded
-    jmp rtLibReturnValue
+    rts
 .endproc

@@ -6,7 +6,8 @@ Program Telnet;
 // host name. It answers telnet option negotiation and turns the common
 // ANSI sequences into the MEGA65's own.
 //
-// eth.bin and runtimeN must be on the disk it runs from.
+// eth.bin must be on the disk it runs from or on unit 8, and runtimeN on
+// the disk it runs from.
 //
 // In the terminal: F1 switches translation, F3 local echo, F7 disconnects.
 
@@ -646,7 +647,7 @@ End;
 Begin
     Title;
     If Not NetLoad Then
-        Writeln(' Could not load eth.bin from this disk.')
+        Writeln(' Could not load eth.bin.')
     Else Begin
         Writeln;
         Writeln(' Resetting the Ethernet controller...');
