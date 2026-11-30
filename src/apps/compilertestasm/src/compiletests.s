@@ -101,6 +101,8 @@ strTooManyImpl: .asciiz "toomanyimpl"
 strMkCycle: .asciiz "mkcycle"
 strMkBad: .asciiz "mkbad"
 strWdSearch: .asciiz "wdsearch"
+strNetSpike: .asciiz "netspike"
+strTelnet: .asciiz "telnet"
 strRun1: .asciiz "Run "
 strRun2: .asciiz " to begin tests"
 
@@ -218,6 +220,11 @@ tests:
     .byte .lobyte(strWdSearch), .hibyte(strWdSearch)
     .byte .lobyte(strFileTestA), .hibyte(strFileTestA)
     .byte .lobyte(strFileTestB), .hibyte(strFileTestB)
+.endif
+.if TESTSET = 5
+    ; The Net library (src/lib/net) and Mega-IP's eth.bin. Not in
+    ; TESTSETS: it needs the mega-ip repo's build (MEGAIP in the Makefile).
+    .byte .lobyte(strNetSpike), .hibyte(strNetSpike)
 .endif
 .if TESTSET <> 0
     .byte .lobyte(strDone), .hibyte(strDone)
@@ -378,6 +385,10 @@ compileOnlyTests:
     .byte .lobyte(strStereoDemo), .hibyte(strStereoDemo)
     ; The Hangman game, with the Screen and Sound libraries
     .byte .lobyte(strHangman), .hibyte(strHangman)
+.endif
+.if TESTSET = 5
+    ; The telnet example, with the Net library
+    .byte .lobyte(strTelnet), .hibyte(strTelnet)
 .endif
     .byte $00, $00
 

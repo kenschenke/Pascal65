@@ -21,6 +21,7 @@ SCREENLIBDIR := ../../lib/screen
 SPRITESLIBDIR := ../../lib/sprites
 SPRITEMOVELIBDIR := ../../lib/spritemove
 SOUNDLIBDIR := ../../lib/sound
+NETLIBDIR := ../../lib/net
 RUNTIMEDIR := ../../lib/runtime
 
 PROGRAM := compilertest
@@ -35,6 +36,7 @@ FIRSTTEST1 := strcomp
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
+FIRSTTEST5 := netspike
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
 # compiler, overlays, libraries and runtime are on the system disk (unit
 # 8), and the sources, the marker and runtimeN on the work disk, where
@@ -145,6 +147,19 @@ SYSSRC = $(SRCWRITE)
 endif
 
 ASMLIB = ../../lib/asmlib/bin/$(TARGET)/asmlib
+# Set 5 (NETSET), the Net library spike, isn't in TESTSETS: it needs
+# Mega-IP's eth.bin from the mega-ip repo (MEGAIP in src/lib/net/Makefile).
+# Run it with make TARGET=mega65 TESTSET=5 testset.
+NETSET := 5
+NETLIB = $(NETLIBDIR)/bin/$(TARGET)/net
+ETHBIN = $(NETLIBDIR)/bin/$(TARGET)/eth.bin
+ifeq ($(TESTSET),$(NETSET))
+NETWRITE = -write $(NETLIB) net.lib,prg -write net.petscii net.pas,seq \
+	-write $(ETHBIN) eth.bin,prg \
+	-write $(PETSCIIDIR)/netspike.pas netspike.pas,seq \
+	-write telnet.petscii telnet.pas,seq
+NETFILES = $(NETLIB) net.petscii telnet.petscii
+endif
 DEMOLIB = ../../lib/demolib/bin/$(TARGET)/demolib
 DEMOLIB2 = ../../lib/demolib/bin/$(TARGET)/demolib2
 SCREENLIB = ../../lib/screen/bin/$(TARGET)/screen
@@ -338,6 +353,17 @@ $(SPRITEMOVELIB): FORCE
 $(SOUNDLIB): FORCE
 	cd $(SOUNDLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
+# Builds eth.bin too
+$(NETLIB): FORCE
+	cd $(NETLIBDIR) && $(MAKE) TARGET=$(TARGET)
+
+net.petscii: $(NETLIBDIR)/net.pas
+	dos2unix < $(NETLIBDIR)/net.pas | petcat -w2 -text -o net.petscii
+
+# Compiled, but not run: it needs a network
+telnet.petscii: ../../../examples/telnet.pas
+	dos2unix < ../../../examples/telnet.pas | petcat -w2 -text -o telnet.petscii
+
 $(SYSTEMLIB): FORCE
 	cd $(SYSTEMLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
@@ -365,7 +391,7 @@ FORCE:
 $(MKSTALE): | $(BINTARGETDIR)
 	printf 'TP\001\000' > $@
 
-$(D81FILE): $(BINFILES) $(TXTFILES) $(SET1FILES)
+$(D81FILE): $(BINFILES) $(TXTFILES) $(SET1FILES) $(NETFILES)
 	c1541 -format $(PROGRAM),8a d81 $(D81FILE) \
 	-write $(PRGFILE) compiler,prg \
 	-write $(TOKENIZER) tokenizer,prg \
@@ -391,7 +417,7 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(SET1FILES)
 	-write demolib.petscii demolib.pas,seq \
 	-write demolib2.petscii demolib2.pas,seq \
 	-write sound.petscii sound.pas,seq \
-	$(SYSSRC) \
+	$(SYSSRC) $(NETWRITE) \
 	$(foreach h,$(HDRFILES),-write $(h) $(notdir $(h)),prg)
 
 ifdef WORKSET
