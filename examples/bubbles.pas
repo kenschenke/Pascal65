@@ -65,11 +65,20 @@ Begin
     yEnd := Byte(yStart + Round(25 * Sin(r)));
 End;
 
+// x and y are the sprite's position before NormalizePos clamps it,
+// so the wall it crossed is the one it is outside of.
 Function GetReflectionAngle(x : Word; y : Byte; oldAngle : Word) : Word;
 Var
     newAngle : Word;
+    outX, outY : Boolean;
 Begin
-    If (x <= xMin) Or (x >= xMax) Then Begin
+    outX := (x < xMin) Or (x > xMax);
+    outY := (y < yMin) Or (y > yMax);
+    If outX And outY Then Begin
+        // Corner: reverse both directions
+        newAngle := oldAngle + 180;
+        If newAngle >= 360 Then newAngle := newAngle - 360;
+    End Else If outX Then Begin
         // Vertical surface (left or right side)
         newAngle := 540 - oldAngle;
         If newAngle > 360 Then newAngle := newAngle - 360;
@@ -142,8 +151,8 @@ Begin
                 bouncing[s] := false
             Else If Not bouncing[s] Then Begin
                 // Sprite outside walls
-                NormalizePos(x0, y0);
                 angles[s] := GetReflectionAngle(x0, y0, angles[s]);
+                NormalizePos(x0, y0);
                 // Writeln('Reflection angle: ', angles[s]);
                 CoordinateAtAngle(x0, x1, y0, y1, angles[s]);
                 SpriteMove(s, x0, y0, x1, y1, 1, false);

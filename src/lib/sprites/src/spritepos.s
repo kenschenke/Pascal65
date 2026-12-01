@@ -18,6 +18,10 @@
     sta VIC_SPR0_Y,x
     lda #1                      ; Get the second parameter
     jsr rtLibLoadParam
+    ; An IRQ (SpriteMove's) can change VIC_SPR_HI_X between the read
+    ; and the write below, and its change would be lost.
+    php
+    sei
     ldy tmp2
     sta VIC_SPR0_X,y
     ldy tmp1
@@ -27,9 +31,11 @@
     eor #$ff
     and VIC_SPR_HI_X
     sta VIC_SPR_HI_X
+    plp
     rts
 :   lda VIC_SPR_HI_X
     ora SPR_MASKS,y
     sta VIC_SPR_HI_X
+    plp
     rts
 .endproc

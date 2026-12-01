@@ -9,6 +9,10 @@
 ; Procedure SpriteMove(number : Byte; x0 : Integer; y0 : Byte;
 ;    x1 : Integer; y1, speed : Byte; stopAtTarget : Boolean);
 .proc spriteMoveCall
+    ; The raster IRQ reads this sprite's state and changes VIC_SPR_HI_X,
+    ; so keep it out until the new line is set up.
+    php
+    sei
     lda #0                      ; Get the sprite number parameter
     jsr rtLibLoadParam
     sta tmp1                    ; Store sprite number in tmp1
@@ -63,5 +67,6 @@ IL: jsr initLine                ; Calculate the line slope
     lda SPR_MASKS,x
     ora VIC_SPR_ENA
     sta VIC_SPR_ENA
+    plp
     rts
 .endproc

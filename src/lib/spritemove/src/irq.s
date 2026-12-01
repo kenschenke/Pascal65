@@ -95,12 +95,10 @@ L2: lda SPR_MASKS,x
 .endproc
 
 .proc isY0GreaterThanY1
+    ; Y positions are unsigned bytes, so compare with the carry
     lda y0,x
     cmp y1,x
-    bvc L1
-    eor #$80
-L1:
-    bpl L2
+    bcs L2                      ; Branch if y0 >= y1
     lda SPR_MASKS,x
     ora ydir
     sta ydir
@@ -108,7 +106,7 @@ L1:
     rts
 L2:
     lda SPR_MASKS,x
-    eor #$55
+    eor #$ff                    ; Clear only this sprite's bit
     and ydir
     sta ydir
     lda #1
@@ -174,21 +172,19 @@ L2:
     rts
 .endproc
 
+; posx is a 9-bit position (0-511) that wraps, as the VIC's does.
+; The high byte is always 0 or 1. setSpriteXY copies it to the VIC.
 .proc incPosx
     lda posx,y
     clc
     adc #1
     sta posx,y
-    bcc :+
+    bcc DN
     lda posx+1,y
-    adc #0
+    and #1
+    eor #1
     sta posx+1,y
-    lda VIC_SPR_HI_X
-    eor SPR_MASKS,x
-    sta VIC_SPR_HI_X
-    and SPR_MASKS,x
-    sta posx+1,y
-:   rts
+DN: rts
 .endproc
 
 .proc decPosx
@@ -196,21 +192,10 @@ L2:
     sec
     sbc #1
     sta posx,y
-    cmp #$ff
-    bne DN
+    bcs DN
     lda posx+1,y
-    beq :+
-    lda #0
-    sta posx+1,y
-    lda SPR_MASKS,x
-    eor #$ff
-    and VIC_SPR_HI_X
-    sta VIC_SPR_HI_X
-    jmp DN
-:   lda SPR_MASKS,x
-    ora VIC_SPR_HI_X
-    sta VIC_SPR_HI_X
-    lda #1
+    and #1
+    eor #1
     sta posx+1,y
 DN: rts
 .endproc
