@@ -78,6 +78,43 @@ nav:
     - Write: funcref/write.md
     - WriteLn: funcref/write.md
     - WriteStr: funcref/write.md
+  - Net Library:
+    - Introduction: net/intro.md
+    - DhcpPoll: net/dhcppoll.md
+    - DhcpStart: net/dhcpstart.md
+    - DhcpState: net/dhcpstate.md
+    - DnsResult: net/dnsresult.md
+    - DnsStart: net/dnsstart.md
+    - DnsState: net/dnsstate.md
+    - GetDNS: net/getdns.md
+    - GetGateway: net/getgateway.md
+    - GetLocalIP: net/getlocalip.md
+    - GetRemoteIP: net/getremoteip.md
+    - GetSubnetMask: net/getsubnetmask.md
+    - NetAbiVersion: net/netabiversion.md
+    - NetLoad: net/netload.md
+    - NetPoll: net/netpoll.md
+    - NetReset: net/netreset.md
+    - SetAsciiMode: net/setasciimode.md
+    - SetDNS: net/setdns.md
+    - SetGateway: net/setgateway.md
+    - SetLocalIP: net/setlocalip.md
+    - SetLocalPort: net/setlocalport.md
+    - SetRemoteIP: net/setremoteip.md
+    - SetRemotePort: net/setremoteport.md
+    - SetSubnetMask: net/setsubnetmask.md
+    - TcpAcceptPoll: net/tcpacceptpoll.md
+    - TcpClose: net/tcpclose.md
+    - TcpConnect: net/tcpconnect.md
+    - TcpConnectCancel: net/tcpconnectcancel.md
+    - TcpConnectPoll: net/tcpconnectpoll.md
+    - TcpForceClose: net/tcpforceclose.md
+    - TcpListen: net/tcplisten.md
+    - TcpListenStop: net/tcplistenstop.md
+    - TcpRecv: net/tcprecv.md
+    - TcpSend: net/tcpsend.md
+    - TcpSendByte: net/tcpsendbyte.md
+    - TcpTxIdle: net/tcptxidle.md
   - Screen Library:
     - ClearScreen: screen/clearscreen.md
     - DrawChar: screen/drawchar.md
