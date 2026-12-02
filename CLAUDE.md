@@ -613,7 +613,7 @@ of `memheap.s` runs.
 
 ### Compiler Tests
 
-`compilertestasm` runs as four sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
+`compilertestasm` runs as five sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
 
 Set 4 (`WORKSETS`) runs some of the others' tests again with a work disk on unit 9 (see "Work disks"): the units, `unitlib`, `libtest`, the file tests, the make tests and `mkcycle` and `mkbad`. `initlib.s` sets `workDevice` to `WORKUNIT`. The system disk (`compilertest4.d81`) has the compiler, overlays, libraries and runtime; the work disk (`compilertest4work.d81`) has the marker, `runtimeN` and the sources (`SYSSRC`, `WORKSRC`), and gets the PRGs, TPUs, objects and the programs' files. `wdsearch` uses WdUnit, whose source is on both disks (the system disk's is `wdunitsys.pas`), and must get the work disk's. The system disk's SHA-256 must be the same after the compile step and after the run step. The run step's PRG is `compilertest4-boot.prg` (`mkboot.py`), a BASIC `RUN "unitobjs",U9`, since a program the emulator starts with `-prg` doesn't have `DEVNUM` 9 and would read `runtimeN` and write `testfailed` on the system disk. Set 4's PRGs differ from the other sets' only in the chain loader's device byte and the next program's name.
 
@@ -1078,6 +1078,29 @@ v2 (load address $0000) carries a table of the addresses, written by
 `#>label`. Its BSS isn't in the file; the loader writes zeros for it.
 `demolib2` (demolib's `src2`, tested by compilertestasm's `libtest2`)
 is the v2 twin of demolib.
+
+## Net library
+
+`src/lib/net` gives programs TCP/IP through Mega-IP (`net.pas`). Mega-IP
+is the user's own stack, from the mega-ip repo; `src/lib/net/eth.bin` is a
+copy of its build, and `make refresh-eth` there copies a newer one
+(`MEGAIP`, `../mega-ip` by default). `eth.bin` runs from bank 4
+(`$42000-$47FFF`, assembled for `$2000`) and bank 5 (`$50000-$515FF`),
+which a compiled program doesn't use. `NetLoad` reads it into bank 4 with
+`CHRIN`, from the program's unit or else unit 8.
+
+A call maps `$2000-$7FFF` to bank 4, which hides the program, so the
+library's init copies a trampoline to `$1E00` (`tramp.s`). It turns
+interrupts off, saves `$45-$48` (in `FPBASE`) and `$FB-$FE`, which Mega-IP
+writes, MAPs `$2000-$7FFF` to offset `$40000` keeping MAPHI `$8300`, calls
+with A, X, Y and Z, and puts back the SYS map (`$E000`/`$8300`). KERNAL
+`JSRFAR` would overwrite `sp`, `sreg` and `ptr1` (its arguments are at
+`$02-$09`). The wrappers are in `calls.s`. Mega-IP's byte send doesn't
+translate PETSCII; `SetAsciiMode` only changes what is received.
+
+compilertestasm's set 5 has the library and `eth.bin` on its disk: it runs
+`netspike`, which checks every routine that needs no network, and compiles
+`examples/telnet.pas`. The main disk has them too.
 
 ## Pre-compiled headers
 

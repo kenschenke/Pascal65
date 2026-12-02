@@ -101,6 +101,8 @@ strTooManyImpl: .asciiz "toomanyimpl"
 strMkCycle: .asciiz "mkcycle"
 strMkBad: .asciiz "mkbad"
 strWdSearch: .asciiz "wdsearch"
+strNetSpike: .asciiz "netspike"
+strTelnet: .asciiz "telnet"
 strRun1: .asciiz "Run "
 strRun2: .asciiz " to begin tests"
 
@@ -111,6 +113,8 @@ strRun2: .asciiz " to begin tests"
 ; Set 4 runs some of set 1 and 2's tests again with a work disk on unit 9
 ; (WORKUNIT, see initlib.s): the units, a library only a unit uses, the
 ; file tests, the make tests and a unit found on the work disk first.
+; Set 5 tests the Net library and compiles the telnet example. Only its
+; disk has the library and Mega-IP's eth.bin, so the whole list leaves it out.
 .ifndef TESTSET
 TESTSET = 0
 .endif
@@ -218,6 +222,10 @@ tests:
     .byte .lobyte(strWdSearch), .hibyte(strWdSearch)
     .byte .lobyte(strFileTestA), .hibyte(strFileTestA)
     .byte .lobyte(strFileTestB), .hibyte(strFileTestB)
+.endif
+.if TESTSET = 5
+    ; The Net library (src/lib/net) and Mega-IP's eth.bin
+    .byte .lobyte(strNetSpike), .hibyte(strNetSpike)
 .endif
 .if TESTSET <> 0
     .byte .lobyte(strDone), .hibyte(strDone)
@@ -378,6 +386,10 @@ compileOnlyTests:
     .byte .lobyte(strStereoDemo), .hibyte(strStereoDemo)
     ; The Hangman game, with the Screen and Sound libraries
     .byte .lobyte(strHangman), .hibyte(strHangman)
+.endif
+.if TESTSET = 5
+    ; The telnet example, with the Net library
+    .byte .lobyte(strTelnet), .hibyte(strTelnet)
 .endif
     .byte $00, $00
 

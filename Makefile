@@ -27,6 +27,7 @@ SYSTEMLIBDIR := src/lib/system
 ASMLIBDIR := src/lib/asmlib
 TIMELIBDIR := src/lib/time
 SOUNDLIBDIR := src/lib/sound
+NETLIBDIR := src/lib/net
 TOKENIZERDIR := src/overlays/tokenizerasm
 PARSERDIR := src/overlays/parserasm
 RESOLVERDIR := src/overlays/resolverasm
@@ -57,6 +58,9 @@ SYSTEMLIB = $(SYSTEMLIBDIR)/bin/$(TARGET)/system
 ASMLIB = $(ASMLIBDIR)/bin/$(TARGET)/asmlib
 TIMELIB = $(TIMELIBDIR)/bin/$(TARGET)/time
 SOUNDLIB = $(SOUNDLIBDIR)/bin/$(TARGET)/sound
+# The Net library and Mega-IP's eth.bin, which it loads (src/lib/net)
+NETLIB = $(NETLIBDIR)/bin/$(TARGET)/net
+ETHBIN = $(NETLIBDIR)/bin/$(TARGET)/eth.bin
 LOADPROG = src/lib/loadprog/bin/$(TARGET)/loadprog
 TOKENIZER = $(TOKENIZERDIR)/bin/$(TARGET)/tokenizer
 PARSER = $(PARSERDIR)/bin/$(TARGET)/parser
@@ -88,6 +92,7 @@ BINFILES += $(LOADPROG)
 BINFILES += $(ASMLIB)
 BINFILES += $(TIMELIB)
 BINFILES += $(SOUNDLIB)
+BINFILES += $(NETLIB)
 BINFILES += $(RESOLVER)
 BINFILES += $(TYPECHECK)
 BINFILES += $(ICODE)
@@ -100,9 +105,9 @@ BINFILES += $(THEMES)
 BINFILES += $(WORKDISK)
 BINFILES += $(MKHDR)
 
-TXTFILES := help.petscii title.petscii abortmsgs.petscii errormsgs.petscii runtimemsgs.petscii system.petscii screen.petscii time.petscii screendemo.petscii fivedice.petscii license.petscii bubbles.petscii sprites.petscii spritemove.petscii sound.petscii sfxdemo.petscii tunedemo.petscii stereodemo.petscii
+TXTFILES := help.petscii title.petscii abortmsgs.petscii errormsgs.petscii runtimemsgs.petscii system.petscii screen.petscii time.petscii screendemo.petscii fivedice.petscii license.petscii bubbles.petscii sprites.petscii spritemove.petscii sound.petscii sfxdemo.petscii tunedemo.petscii stereodemo.petscii net.petscii telnet.petscii
 
-all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(TIMELIB) $(SOUNDLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81)
+all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(TIMELIB) $(SOUNDLIB) $(NETLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81)
 
 help.petscii: src/shared/help.txt
 	dos2unix < src/shared/help.txt | petcat -w2 -text -o help.petscii
@@ -130,6 +135,12 @@ spritemove.petscii: $(SPRITEMOVEDIR)/spritemove.pas
 
 sound.petscii: $(SOUNDLIBDIR)/sound.pas
 	dos2unix < $(SOUNDLIBDIR)/sound.pas | petcat -w2 -text -o sound.petscii
+
+net.petscii: $(NETLIBDIR)/net.pas
+	dos2unix < $(NETLIBDIR)/net.pas | petcat -w2 -text -o net.petscii
+
+telnet.petscii: examples/telnet.pas
+	dos2unix < examples/telnet.pas | petcat -w2 -text -o telnet.petscii
 
 sfxdemo.petscii: examples/sfxdemo.pas
 	dos2unix < examples/sfxdemo.pas | petcat -w2 -text -o sfxdemo.petscii
@@ -196,6 +207,10 @@ $(TIMELIB):
 
 $(SOUNDLIB): FORCE
 	cd $(SOUNDLIBDIR) && $(MAKE) TARGET=$(TARGET)
+
+# Builds eth.bin too
+$(NETLIB): FORCE
+	cd $(NETLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
 $(ASMLIB):
 	cd $(ASMLIBDIR) && $(MAKE) TARGET=$(TARGET)
@@ -276,6 +291,8 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 	-write $(ASMLIB) asm.lib,prg \
 	-write $(TIMELIB) time.lib,prg \
 	-write $(SOUNDLIB) sound.lib,prg \
+	-write $(NETLIB) net.lib,prg \
+	-write $(ETHBIN) eth.bin,prg \
 	$(DRVWRITE) \
 	-write abortmsgs.petscii abortmsgs,seq \
 	-write errormsgs.petscii errormsgs.txt,seq \
@@ -289,6 +306,8 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 	-write sprites.petscii sprites.pas,seq \
 	-write spritemove.petscii spritemove.pas,seq \
 	-write sound.petscii sound.pas,seq \
+	-write net.petscii net.pas,seq \
+	-write telnet.petscii telnet.pas,seq \
 	-write sfxdemo.petscii sfxdemo.pas,seq \
 	-write tunedemo.petscii tunedemo.pas,seq \
 	-write stereodemo.petscii stereodemo.pas,seq \
