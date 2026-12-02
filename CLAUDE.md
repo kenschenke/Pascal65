@@ -1087,7 +1087,9 @@ copy of its build, and `make refresh-eth` there copies a newer one
 (`MEGAIP`, `../mega-ip` by default). `eth.bin` runs from bank 4
 (`$42000-$47FFF`, assembled for `$2000`) and bank 5 (`$50000-$515FF`),
 which a compiled program doesn't use. `NetLoad` reads it into bank 4 with
-`CHRIN`, from the program's unit or else unit 8.
+`CHRIN`, from the program's unit or else unit 8. `src/lib/hdr/net.hdr` is
+its pre-compiled header (`checkhdrs.sh` lists `net`). The disks depend on
+`eth.bin` as well as `net.lib`, so a new `eth.bin` rebuilds them.
 
 A call maps `$2000-$7FFF` to bank 4, which hides the program, so the
 library's init copies a trampoline to `$1E00` (`tramp.s`). It turns

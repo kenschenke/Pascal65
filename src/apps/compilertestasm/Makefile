@@ -157,7 +157,7 @@ NETWRITE = -write $(NETLIB) net.lib,prg -write net.petscii net.pas,seq \
 	-write $(ETHBIN) eth.bin,prg \
 	-write $(PETSCIIDIR)/netspike.pas netspike.pas,seq \
 	-write telnet.petscii telnet.pas,seq
-NETFILES = $(NETLIB) net.petscii telnet.petscii
+NETFILES = $(NETLIB) $(ETHBIN) net.petscii telnet.petscii
 endif
 DEMOLIB = ../../lib/demolib/bin/$(TARGET)/demolib
 DEMOLIB2 = ../../lib/demolib/bin/$(TARGET)/demolib2
@@ -352,8 +352,9 @@ $(SPRITEMOVELIB): FORCE
 $(SOUNDLIB): FORCE
 	cd $(SOUNDLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
-# Builds eth.bin too
-$(NETLIB): FORCE
+# The library's make copies eth.bin too. Set 5's disk depends on both, so
+# a new eth.bin (make refresh-eth) rebuilds it.
+$(NETLIB) $(ETHBIN): FORCE
 	cd $(NETLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
 net.petscii: $(NETLIBDIR)/net.pas

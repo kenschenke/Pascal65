@@ -30,9 +30,10 @@ LIBPAS = ../../lib/system/system.pas \
 	../../lib/sprites/sprites.pas \
 	../../lib/spritemove/spritemove.pas \
 	../../lib/time/time.pas \
-	../../lib/sound/sound.pas
+	../../lib/sound/sound.pas \
+	../../lib/net/net.pas
 LIBPETSCII = system.petscii screen.petscii sprites.petscii spritemove.petscii time.petscii \
-	sound.petscii
+	sound.petscii net.petscii
 
 BINFILES += $(TOKENIZER)
 BINFILES += $(PARSER)
@@ -79,6 +80,9 @@ time.petscii: ../../lib/time/time.pas
 	dos2unix < $< | petcat -w2 -text -o $@
 
 sound.petscii: ../../lib/sound/sound.pas
+	dos2unix < $< | petcat -w2 -text -o $@
+
+net.petscii: ../../lib/net/net.pas
 	dos2unix < $< | petcat -w2 -text -o $@
 
 $(BINDIR):
@@ -133,7 +137,8 @@ $(D81FILE): $(BINFILES) $(TXTFILES)
 	-write sprites.petscii sprites.pas,seq \
 	-write spritemove.petscii spritemove.pas,seq \
 	-write time.petscii time.pas,seq \
-	-write sound.petscii sound.pas,seq
+	-write sound.petscii sound.pas,seq \
+	-write net.petscii net.pas,seq
 
 clean:
 	$(RM) $(TXTFILES)

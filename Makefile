@@ -93,6 +93,7 @@ BINFILES += $(ASMLIB)
 BINFILES += $(TIMELIB)
 BINFILES += $(SOUNDLIB)
 BINFILES += $(NETLIB)
+BINFILES += $(ETHBIN)
 BINFILES += $(RESOLVER)
 BINFILES += $(TYPECHECK)
 BINFILES += $(ICODE)
@@ -208,8 +209,9 @@ $(TIMELIB):
 $(SOUNDLIB): FORCE
 	cd $(SOUNDLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
-# Builds eth.bin too
-$(NETLIB): FORCE
+# The library's make copies eth.bin too. The disk depends on both, so a
+# new eth.bin (make refresh-eth) rebuilds it.
+$(NETLIB) $(ETHBIN): FORCE
 	cd $(NETLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
 $(ASMLIB):
