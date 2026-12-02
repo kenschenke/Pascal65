@@ -3,4 +3,5 @@ drv/*
 xref1/*
 .vscode/*
 *.petscii
+/hangman-autoboot.prg
 plans/*
