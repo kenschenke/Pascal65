@@ -104,6 +104,8 @@ rw14: .byte "implementation", tcIMPLEMENTATION
       .byte "dynamicruntime", tcDYNAMICRUNTIME
       .byte $0
 
+; The list for each length from 2 to MAX_RESERVED_LENGTH, indexed by the
+; length. Lengths 0 and 1 have none; checkForReservedWord skips them.
 rwTable: .byte $0, $0
          .byte $0, $0
          .byte .LOBYTE(rw2), .HIBYTE(rw2)
@@ -119,6 +121,7 @@ rwTable: .byte $0, $0
          .byte .LOBYTE(rw12), .HIBYTE(rw12)
          .byte .LOBYTE(rw13), .HIBYTE(rw13)
          .byte .LOBYTE(rw14), .HIBYTE(rw14)
+.assert * - rwTable = (MAX_RESERVED_LENGTH + 1) * 2, error, "rwTable size"
 
 .bss
 
@@ -140,11 +143,16 @@ L1: lda tokenString,x
     inx
     bne L1
 
-    ; Is the length > the max reserved word length?
-    cpx #MAX_RESERVED_LENGTH
-    bcs L5                  ; Branch of length > MAX_RESERVED_LENGTH
+    ; Only words of 2 to MAX_RESERVED_LENGTH characters have a list in
+    ; rwTable. A longer one read a pointer from past the table (the line
+    ; buffer), and the walk could find tokenString itself and take the
+    ; word for a reserved word (tokenizertest test 6).
+L2: cpx #2
+    bcc L5                  ; Branch if shorter than 2
+    cpx #MAX_RESERVED_LENGTH+1
+    bcs L5                  ; Branch if longer than MAX_RESERVED_LENGTH
 
-L2: stx tmp1                ; Keep word length in tmp1
+    stx tmp1                ; Keep word length in tmp1
     txa
     asl a
     tax

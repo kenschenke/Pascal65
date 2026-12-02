@@ -1,0 +1,13 @@
+(* Test6.pas - identifiers of every length: the reserved words go to 14 *)
+
+a ab x1 abcdefghijkl abcdefghijklm
+implementation implementatiox implementations
+SetSoundDoneCallback SetSoundZoneCallback SetCollisionCallback
+Procedure SetSoundDoneCallback(callback : SoundDoneCb);
+Procedure SetCollisionCallback(callback : SpriteCollisionCb);
+abcdefghijklmnop abcdefghijklmnopqrstuvwx
+abcdefghijklmnopqrstuvwxyz12345 abcdefghijklmnopqrstuvwxyz123456
+abcdefghijklmnopqrstuvwxyzabcdefghijklmn
+abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk
+abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl
+End.

@@ -20,7 +20,7 @@ CH_LOWERCASE = 14
 .segment "ENTRY"
 
 .import initLib, initTokenizer, runTest1, runTest2, runTest3
-.import runTest4, runTest5, logError
+.import runTest4, runTest5, runTest6, logError
 
 .import testInit, testPass, testFail, testMemCheck, testLeakCheck
 
@@ -78,6 +78,9 @@ main:
 
     ; Run the fifth test
     jsr runTest5
+
+    ; Identifiers of every length
+    jsr runTest6
 
     ; Everything the tests allocated must be freed
     jsr testLeakCheck

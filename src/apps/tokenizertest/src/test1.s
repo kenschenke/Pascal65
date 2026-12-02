@@ -4,7 +4,7 @@
 .include "4510macros.inc"
 .include "cbm_kernal.inc"
 
-.export runTest1
+.export runTest1, checkTokens
 .import testFail
 
 .import errorNum, errorCount
@@ -13,6 +13,8 @@
 
 memBuf: .res 4
 resultsPtr: .res 2
+resultsBase: .res 2     ; the expected bytes checkTokens compares with
+resultsEnd: .res 2      ; and the end of them
 ch: .res 1
 intBuf: .res 10
 
@@ -25,6 +27,10 @@ failedMsg: .asciiz "Failed, offset "
 expectedMsg: .asciiz "   Expected "
 badErrorNum: .asciiz "Unexpected error"
 sawMsg: .asciiz "   Saw "
+shortMsg: .asciiz "Tokens ended early, offset "
+longMsg: .asciiz "More tokens than expected"
+
+test1Desc: .addr sourceFn, results, resultsEndLbl
 
 results: .byte tzLineNum, $03, $00              ; 0
          .byte tzToken, tcPROGRAM               ; 3
@@ -200,14 +206,11 @@ results: .byte tzLineNum, $03, $00              ; 0
          .byte tzToken, tcEND                   ; 620
          .byte tzToken, tcPeriod                ; 622
          .byte tzToken, tcEndOfFile             ; 624
+resultsEndLbl:
 
 .code
 
 .proc runTest1
-    lda #0
-    sta errorNum
-    sta errorCount
-
     ldx #0
 :   lda test1Msg,x
     beq :+
@@ -215,8 +218,44 @@ results: .byte tzLineNum, $03, $00              ; 0
     inx
     bne :-
 
-:   lda #<sourceFn
-    ldx #>sourceFn
+:   lda #<test1Desc
+    ldx #>test1Desc
+    jmp checkTokens
+.endproc
+
+; This routine tokenizes a file and compares the token stream with the
+; bytes it must make. A/X points to three addresses: the file's name, the
+; expected bytes and their end. It fails the test on an error, a byte
+; that differs, or a stream shorter or longer than the expected bytes.
+.proc checkTokens
+    sta ptr1
+    stx ptr1+1
+    ldy #2
+    lda (ptr1),y
+    sta resultsBase
+    iny
+    lda (ptr1),y
+    sta resultsBase+1
+    iny
+    lda (ptr1),y
+    sta resultsEnd
+    iny
+    lda (ptr1),y
+    sta resultsEnd+1
+    ldy #1
+    lda (ptr1),y
+    tax
+    dey
+    lda (ptr1),y
+    pha
+    phx
+
+    lda #0
+    sta errorNum
+    sta errorCount
+
+    plx
+    pla
     jsr tokenize
     stq memBuf
 
@@ -239,15 +278,32 @@ L1: ldq ptr1
     ldx #0
     jsr setMemBufPos
 
-    lda #<results
+    lda resultsBase
     sta resultsPtr
-    lda #>results
+    lda resultsBase+1
     sta resultsPtr+1
 
 L2: ldq memBuf
     jsr isMemBufAtEnd
     bne :+
     bra L4
+
+    ; A byte in the stream past the expected ones
+:   lda resultsPtr
+    cmp resultsEnd
+    bne :+
+    lda resultsPtr+1
+    cmp resultsEnd+1
+    bne :+
+    ldx #0
+L5: lda longMsg,x
+    beq L6
+    jsr CHROUT
+    inx
+    bne L5
+L6: lda #13
+    jsr CHROUT
+    jmp testFail
 
 :   ldq memBuf
     stq ptr1
@@ -278,7 +334,25 @@ L3: inc resultsPtr
     inc resultsPtr+1
     bra L2
 
-L4: ldx #0
+    ; The stream must end with the expected bytes
+L4: lda resultsPtr
+    cmp resultsEnd
+    bne :+
+    lda resultsPtr+1
+    cmp resultsEnd+1
+    beq L7
+:   ldx #0
+:   lda shortMsg,x
+    beq :+
+    jsr CHROUT
+    inx
+    bne :-
+:   jsr printOffset
+    lda #13
+    jsr CHROUT
+    jmp testFail
+
+L7: ldx #0
 :   lda passedMsg,x
     beq :+
     jsr CHROUT
@@ -298,16 +372,7 @@ L4: ldx #0
     jsr CHROUT
     inx
     bne :-
-:   lda resultsPtr
-    sec
-    sbc #<results
-    sta intOp1
-    lda resultsPtr+1
-    sbc #>results
-    sta intOp1+1
-    lda intOp1
-    ldx intOp1+1
-    jsr printNum
+:   jsr printOffset
     lda #13
     jsr CHROUT
 
@@ -340,6 +405,19 @@ L4: ldx #0
     lda #13
     jsr CHROUT
     jmp testFail
+.endproc
+
+; Print resultsPtr's offset in the expected bytes
+.proc printOffset
+    lda resultsPtr
+    sec
+    sbc resultsBase
+    sta intOp1
+    lda resultsPtr+1
+    sbc resultsBase+1
+    tax
+    lda intOp1
+    jmp printNum
 .endproc
 
 ; Print the number in A/X
