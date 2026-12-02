@@ -177,6 +177,9 @@ results: .byte tzLineNum, $03, $00              ; 0
          .byte $03, "678"                       ; 514
          .byte tzLineNum, $1a, $00              ; 518
          .byte tzIdentifier, $06, "begins"      ; 521
+         ; Overlay is a directive only inside (* $ *)
+         .byte tzIdentifier, $07, "overlay"
+         .byte tzToken, tcOVERLAY
          .byte tzLineNum, $1b, $00              ; 529
          .byte tzToken, tcSTACKSIZE             ; 532
          .byte tzWord, $00, $04, $04, "1024"    ; 534

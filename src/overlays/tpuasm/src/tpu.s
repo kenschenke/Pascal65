@@ -165,7 +165,7 @@ status: .res 1
     jsr CHROUT
     lda #ICODE_VERSION
     jsr CHROUT
-    lda #0                      ; flags
+    jsr tpuFlags
     jsr CHROUT
     lda srcCrc
     jsr CHROUT
@@ -208,6 +208,26 @@ status: .res 1
 ER: jsr closeOut
     sec
     rts
+.endproc
+
+; This routine returns the TPU's flags (TPU_FLAG_*) in A: TPU_FLAG_OVERLAY
+; if the unit's root declaration's type has TYPE_FLAG_ISOVERLAY ($Overlay)
+.proc tpuFlags
+    ldq rootPtr
+    stq ptr1
+    ldz #decl::type
+    neg
+    neg
+    nop
+    lda (ptr1),z
+    stq ptr1
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISOVERLAY
+    beq :+
+    lda #TPU_FLAG_OVERLAY
+:   rts
 .endproc
 
 ; This routine writes <unit>.tpu: zztpu, then the icode section, the

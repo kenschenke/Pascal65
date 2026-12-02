@@ -573,6 +573,11 @@ TYPE_FLAG_CONCAT    = %10000000
 ; a type's flags to an expression. Set on a TYPE_ARRAY declared without
 ; index limits (Array Of T). Its index type is an Integer subrange 0..-1.
 TYPE_FLAG_ISDYNAMIC = %10000000
+; Used only in a unit's TYPE_UNIT type (its root declaration's), so it
+; shares its bit with TYPE_FLAG_ISDYNAMIC. Set by (* $Overlay *)
+; (plans/overlays.md). The type is in the unit's interface header, so a
+; unit loaded from its TPU has it too.
+TYPE_FLAG_ISOVERLAY = %10000000
 
 SHRT_MAX = $7fff
 LONG_MAX = $7fffffff
@@ -667,6 +672,11 @@ LONG_MAX = $7fffffff
 ; The symbol's type belongs to something else, such as its declaration,
 ; which outlives the symbol. freeSymbol doesn't free it.
 SYMBOL_FLAG_SHAREDTYPE = %00000001
+; The symbol is a routine in an overlay unit, or any name a unit that is
+; an overlay puts in its importer's table (injectUnit). Its address can't
+; be taken (errOverlayRoutineAddress, evalAddressOf in the type checker):
+; a routine pointer called later could find another overlay in memory.
+SYMBOL_FLAG_OVERLAY = %00000010
 
 .struct unit
     name .res 13

@@ -21,12 +21,14 @@
 ;    8: A unit that uses a unit with only a TPU (test 5's)
 ;    9: A program that uses units loaded from their TPUs
 ;   10: Routine addresses in a unit loaded from its TPU
+;   11: An overlay unit ($Overlay, TPU_FLAG_OVERLAY)
+;   12: A program that uses an overlay unit loaded from its TPU
 
 .export runTests
 
 .import runTest, clearCrcs
 
-NUM_TESTS = 10
+NUM_TESTS = 12
 
 ; Only some of the tests can be run:
 ; make test TESTSEL="-D FIRST_TEST=n -D LAST_TEST=m"

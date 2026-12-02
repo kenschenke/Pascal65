@@ -83,3 +83,5 @@ Invalid icode file
 Too many variables
 Unit file not written
 Circular unit reference
+Unit-only directive
+Address of overlay rtn

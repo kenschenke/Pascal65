@@ -137,6 +137,9 @@ MAX_LINE_LENGTH = 80
     ; didn't change the codes of the tokens before them.
     tcSTATICRUNTIME
     tcDYNAMICRUNTIME
+    ; Only a directive: "overlay" outside (* $ *) is an identifier
+    ; (handleMultiLineComment in skipwhitespace.s)
+    tcOVERLAY
 .endenum
 
 ; Data Types

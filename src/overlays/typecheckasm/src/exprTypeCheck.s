@@ -1521,7 +1521,11 @@ copyField:
     beq L1
     lda #TYPE_ADDRESS
     bra L2
-L1: lda #TYPE_ROUTINE_ADDRESS
+L1: jsr checkOverlayAddress
+    ldz #typePtrOffset
+    jsr loadStackValue
+    stq ptr1
+    lda #TYPE_ROUTINE_ADDRESS
 L2: ldz #type::kind
     nop
     sta (ptr1),z
@@ -1574,6 +1578,35 @@ L2: ldz #type::kind
     bne :-
 
     rts
+.endproc
+
+; This routine reports errOverlayRoutineAddress if the routine whose
+; address is taken is in an overlay unit (SYMBOL_FLAG_OVERLAY, set by the
+; resolver): a routine pointer called later could find another overlay
+; in memory (plans/overlays.md). It changes ptr1.
+.proc checkOverlayAddress
+    ldz #exprOffset
+    jsr loadStackValue
+    stq ptr1
+    ldz #expr::left
+    jsr followPtr1
+    ldz #expr::kind
+    nop
+    lda (ptr1),z
+    cmp #EXPR_NAME
+    bne DN
+    ldz #expr::node
+    jsr followPtr1
+    jsr isQZero
+    beq DN
+    ldz #symbol::flags
+    nop
+    lda (ptr1),z
+    and #SYMBOL_FLAG_OVERLAY
+    beq DN
+    lda #errOverlayRoutineAddress
+    jmp typeCheckError
+DN: rts
 .endproc
 
 .proc evalField

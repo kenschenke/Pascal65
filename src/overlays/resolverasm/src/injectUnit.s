@@ -26,6 +26,7 @@ interfaceDecl: .res 4
 interfaceSym: .res 4
 newSym: .res 4
 symKey: .res 4
+symFlags: .res 1            ; the new symbols' flags
 
 .code
 
@@ -49,6 +50,23 @@ symKey: .res 4
     lda (ptr1),z
     stq ptr1                ; root decl in ptr1
     stq usesDecl
+
+    ; An overlay unit's names get SYMBOL_FLAG_OVERLAY
+    ldz #decl::type
+    neg
+    neg
+    nop
+    lda (ptr1),z
+    stq ptr2
+    ldx #SYMBOL_FLAG_SHAREDTYPE
+    ldz #type::flags
+    nop
+    lda (ptr2),z
+    and #TYPE_FLAG_ISOVERLAY
+    beq :+
+    ldx #SYMBOL_FLAG_SHAREDTYPE | SYMBOL_FLAG_OVERLAY
+:   stx symFlags
+
     ldz #decl::code
     neg
     neg
@@ -112,7 +130,7 @@ L2: stq ptr1
     stq ptr1
     stq newSym
     ldz #symbol::flags
-    lda #SYMBOL_FLAG_SHAREDTYPE
+    lda symFlags
     nop
     sta (ptr1),z
     ldq usesDecl

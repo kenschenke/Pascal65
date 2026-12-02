@@ -39,4 +39,6 @@ TPU_MAGIC0 = $54            ; "TP", as numbers so no charmap changes them
 TPU_MAGIC1 = $50
 TPU_VERSION = 1
 
-TPU_FLAG_OVERLAY = 1        ; not used yet (plans/overlays.md)
+; The unit is an overlay: its source has (* $Overlay *) (plans/overlays.md).
+; Its interface's root type has TYPE_FLAG_ISOVERLAY too (ast.inc).
+TPU_FLAG_OVERLAY = 1

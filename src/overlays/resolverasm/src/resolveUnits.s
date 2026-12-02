@@ -14,13 +14,22 @@
 .include "zeropage.inc"
 .include "4510macros.inc"
 
-.export resolveUnits
+.export resolveUnits, resolvingOverlay
 
 .import units, declResolve, orderUnits
+
+.data
+
+; Non-zero while an overlay unit ($Overlay) is resolved, so its routines'
+; symbols get SYMBOL_FLAG_OVERLAY (resolveDeclarationName). In .data, so
+; it starts zero when the overlay loads, even on hardware.
+resolvingOverlay: .byte 0
 
 .bss
 
 currentUnit: .res 4
+rootDecl: .res 4
+savedPtr1: .res 4
 
 .code
 
@@ -44,9 +53,12 @@ L1: ldq currentUnit
     neg
     nop
     lda (ptr1),z
+    jsr setResolvingOverlay
     jsr pushQ
     jsr pushQZero
     jsr declResolve
+    lda #0
+    sta resolvingOverlay
 
     ; Get the astRoot for the current unit
     ldq currentUnit
@@ -89,6 +101,34 @@ L8: ldq currentUnit
     bra L1
 
 L9: rts
+.endproc
+
+; This routine sets resolvingOverlay if the unit whose root is in Q is an
+; overlay (TYPE_FLAG_ISOVERLAY in its type). It keeps Q and ptr1.
+.proc setResolvingOverlay
+    stq rootDecl
+    jsr isQZero             ; a unit that wasn't parsed has no root
+    sta resolvingOverlay
+    beq DN
+    ldq ptr1
+    stq savedPtr1
+    ldq rootDecl
+    stq ptr1
+    ldz #decl::type
+    neg
+    neg
+    nop
+    lda (ptr1),z
+    stq ptr1
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISOVERLAY
+    sta resolvingOverlay
+    ldq savedPtr1
+    stq ptr1
+DN: ldq rootDecl
+    rts
 .endproc
 
 .proc setUnitDecl

@@ -72,6 +72,8 @@ ch: .res 1
     cmp #tcSTATICRUNTIME
     beq DN
     cmp #tcDYNAMICRUNTIME
+    beq DN
+    cmp #tcOVERLAY
     bne directiveHasParam
 DN: rts
 .endproc

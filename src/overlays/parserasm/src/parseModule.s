@@ -29,6 +29,7 @@
 .bss
 
 progDecl: .res 4
+overlayLine: .res 2         ; the $Overlay directive's line, or zero
 
 .code
 
@@ -54,41 +55,24 @@ progDecl: .res 4
 :   lda #errMissingSemicolon
     jsr parserError
 
-L1: lda parserModuleType
+L1: lda #0
+    sta overlayLine
+    sta overlayLine+1
+    lda parserModuleType
     cmp #TYPE_UNIT                  ; if (parserModuleType == TYPE_UNIT)
     bne L2
+    ; A unit's directives can come before Interface too ($Overlay)
+    jsr parseDirectives
     lda #tcINTERFACE
     ldx #errMissingINTERFACE
     jsr condGetToken
     lda #1
     sta isInUnitInterface
 
-    ; Look for compiler directives
-L2: lda #<tlGlobalDirectives
-    ldx #>tlGlobalDirectives
-    jsr tokenIn                     ; if (tokenIn(tlGlobalDirectives))
-    bne L3
-    lda parserToken                 ; if (parserToken == tcSTACKSIZE)
-    cmp #tcSTACKSIZE
-    beq :+
-    jsr parseRuntimeDirective       ; $StaticRuntime or $DynamicRuntime
-    bra L2
-:   jsr getToken
-    lda parserToken
-    cmp #tcNumber                   ; if (parserToken != tcNumber)
-    beq :+
-    lda #errInvalidNumber
-    jsr parserError
-    bra L2
-:   lda parserValue
-    sta runtimeStackSize            ; runtimeStackSize = parserValue
-    lda parserValue+1
-    sta runtimeStackSize+1
-    jsr getToken
-    bra L2
+L2: jsr parseDirectives
 
     ; <block>
-L3: lda #1
+    lda #1
     jsr parseBlock
     stq ptr1
     ldq progDecl
@@ -108,7 +92,19 @@ L3: lda #1
     nop
     sta (ptr2),z
 
-    lda parserModuleType
+    ; A library's code isn't the compiler's, so it can't be an overlay.
+    ; The error is on the directive's line.
+    cmp #0
+    beq :+
+    lda overlayLine
+    ora overlayLine+1
+    beq :+
+    lda #errDirectiveUnitOnly
+    ldx overlayLine
+    ldy overlayLine+1
+    jsr compilerError
+
+:   lda parserModuleType
     cmp #TYPE_UNIT                  ; if (parserModuleType == TYPE_UNIT)
     bne :+
     lda #tcEND
@@ -123,6 +119,69 @@ L3: lda #1
 
     ldq progDecl
     rts
+.endproc
+
+; This routine parses the module's directives, while parserToken is one
+.proc parseDirectives
+L1: lda #<tlGlobalDirectives
+    ldx #>tlGlobalDirectives
+    jsr tokenIn                     ; if (tokenIn(tlGlobalDirectives))
+    beq :+
+    rts
+:   lda parserToken
+    cmp #tcOVERLAY
+    bne :+
+    jsr parseOverlayDirective
+    bra L1
+:   cmp #tcSTACKSIZE                ; if (parserToken == tcSTACKSIZE)
+    beq :+
+    jsr parseRuntimeDirective       ; $StaticRuntime or $DynamicRuntime
+    bra L1
+:   jsr getToken
+    lda parserToken
+    cmp #tcNumber                   ; if (parserToken != tcNumber)
+    beq :+
+    lda #errInvalidNumber
+    jsr parserError
+    bra L1
+:   lda parserValue
+    sta runtimeStackSize            ; runtimeStackSize = parserValue
+    lda parserValue+1
+    sta runtimeStackSize+1
+    jsr getToken
+    bra L1
+.endproc
+
+; This routine handles the $Overlay directive in parserToken and gets the
+; next token. It makes the unit an overlay (plans/overlays.md): it sets
+; TYPE_FLAG_ISOVERLAY in its root declaration's type and keeps the line,
+; in case the unit is a library. It's allowed only in a unit.
+.proc parseOverlayDirective
+    lda parserModuleType
+    cmp #TYPE_UNIT
+    beq :+
+    lda #errDirectiveUnitOnly
+    jsr parserError
+    jmp getToken
+:   lda currentLineNumber
+    sta overlayLine
+    lda currentLineNumber+1
+    sta overlayLine+1
+    ldq progDecl
+    stq ptr1
+    ldz #decl::type
+    neg
+    neg
+    nop
+    lda (ptr1),z
+    stq ptr1
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    ora #TYPE_FLAG_ISOVERLAY
+    nop
+    sta (ptr1),z
+    jmp getToken
 .endproc
 
 ; This routine handles the $StaticRuntime or $DynamicRuntime directive in

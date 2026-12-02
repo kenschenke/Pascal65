@@ -112,7 +112,9 @@ errIcodeFileInvalid = 81        ; code generation can't read the icode file
 errTooManyVariables = 82        ; a scope has more than 256 slots
 errUnitNotWritten = 83          ; a unit's TPU couldn't be written
 errCircularUnitReference = 84   ; units that use each other (tpumake.s)
-numParserErrors = 85
+errDirectiveUnitOnly = 85       ; $Overlay in a program
+errOverlayRoutineAddress = 86   ; @ of a routine in an overlay unit
+numParserErrors = 87
 
 rteNone = 0
 rteStackOverflow = 1

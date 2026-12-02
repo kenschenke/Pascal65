@@ -44,7 +44,7 @@ tlFieldDeclFollow: .byte tcSemicolon, tcIdentifier, tcEND, tcDummy
 tlFormalParmsFollow: .byte tcRParen, tcSemicolon, tcDummy
 tlFuncIdFollow: .byte tcLParen, tcColon, tcSemicolon, tcDummy
 tlGlobalDirectives: .byte tcSTACKSIZE, tcSTATICRUNTIME, tcDYNAMICRUNTIME
-                    .byte tcDummy
+                    .byte tcOVERLAY, tcDummy
 tlHeaderFollow: .byte tcSemicolon, tcDummy
 tlIdentifierFollow: .byte tcComma, tcIdentifier, tcColon, tcSemicolon, tcDummy
 tlIdentifierStart: .byte tcIdentifier, tcDummy

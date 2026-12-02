@@ -34,6 +34,7 @@
 ;   22: Constant expressions
 ;   23: String comparison operands
 ;   24: Casts by a type keyword
+;   25: @ of an overlay unit's routine (ovlunit.pas)
 
 .include "asmlib.inc"
 .include "cbm_kernal.inc"
@@ -42,7 +43,7 @@
 
 .import runErrorTest, logExpectedWarning, logExpectedError, printLine
 
-NUM_TESTS = 24
+NUM_TESTS = 25
 
 ; Only some of the tests can be run:
 ; make test TESTSEL="-D FIRST_ERROR_TEST=n -D LAST_ERROR_TEST=m"

@@ -542,6 +542,8 @@ sees the new one. Tests 3 to 5 keep their headers the same length.
 `make TARGET=mega65 savedump` works as in icodetest. A new test's header
 takes two passes: paste the dump in, save again and paste once more,
 since the first paste moves the lines. `TESTSEL` works as in icodetest.
+Once every test passes, `main` clears the screen before the result:
+twelve tests' lines filled it, and `-prgexit` then missed the return.
 
 In icode, `isRead` 0 asks an expression for the address of what it
 names, to write to or pass by reference, and 1 for its value. A
@@ -1173,6 +1175,21 @@ code file), knows its code is the TPU's icode section. `genUnits` opens
 `<unit>.tpu` and skips to that section (`skipToIcode`), and `deleteIcode`
 leaves the TPU. dumpicode shows `IMP TPU name` and dumps the unit's TPU
 (`dumpTpuFile`) after the program.
+
+### Overlay units
+
+`(* $Overlay *)` in a unit, before or after `Interface`, makes it an
+overlay (`plans/overlays.md`; only Phase 1, the front end, is done, and
+code generation ignores it). `overlay` is a directive only inside
+`(* $ *)` (`directiveWord` in the tokenizer), not a reserved word. In a
+program, or a library, it is `errDirectiveUnitOnly`. The parser sets
+`TYPE_FLAG_ISOVERLAY` in the unit's root `TYPE_UNIT` type (the bit
+`TYPE_FLAG_ISDYNAMIC` has on arrays), which is in the interface section,
+so a unit loaded from its TPU has it and the interface CRC changes with
+it. `tpuBegin` writes `TPU_FLAG_OVERLAY`. The resolver gives
+`SYMBOL_FLAG_OVERLAY` to an overlay unit's routines (`resolvingOverlay`
+in `resolveUnits.s`) and to the names `injectUnit` copies from one, and
+`evalAddressOf` reports `errOverlayRoutineAddress` for `@` of one.
 
 ### Make
 

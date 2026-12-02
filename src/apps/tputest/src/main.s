@@ -16,6 +16,7 @@
 .include "4510macros.inc"
 
 CH_LOWERCASE = 14
+CH_CLRSCR = 147
 
 .include "poisonbss.inc"
 
@@ -74,7 +75,13 @@ main:
     jsr testLeakCheck
     bcc :+
     jmp testFail
-:
+
+    ; Every test passed. Clear the tests' lines: once the output fills the
+    ; screen, the emulator's -prgexit can miss the return to READY and
+    ; run to the timeout (CLAUDE.md, "Orphaned emulators"). Twelve tests
+    ; filled it.
+:   lda #CH_CLRSCR
+    jsr CHROUT
 
     lda #<strTotal
     ldx #>strTotal

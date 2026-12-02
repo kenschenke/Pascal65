@@ -23,11 +23,13 @@ kindOffset = 0
 .export resolveDeclarationName
 
 .import getTypeKind, getTypePtr, calcNamePtr, resolverError
+.import resolvingOverlay
 
 .bss
 
 nodePtr: .res 4
 namePtr: .res 4
+symFlags: .res 1
 
 .code
 
@@ -135,8 +137,18 @@ L2: cmp #TYPE_PROGRAM
     bne L3
     rts             ; Nothing to do
 
-    ; The symbol shares the declaration's type, which outlives it
-L3: jsr getTypePtr
+    ; The symbol shares the declaration's type, which outlives it. A
+    ; routine in an overlay unit is marked so.
+L3: ldx #SYMBOL_FLAG_SHAREDTYPE
+    cmp #TYPE_PROCEDURE
+    beq :+
+    cmp #TYPE_FUNCTION
+    bne :++
+:   lda resolvingOverlay
+    beq :+
+    ldx #SYMBOL_FLAG_SHAREDTYPE | SYMBOL_FLAG_OVERLAY
+:   stx symFlags
+    jsr getTypePtr
     stq ptr2            ; decl type in ptr2
     ldz #kindOffset
     nop
@@ -148,7 +160,7 @@ L3: jsr getTypePtr
     stq ptr2            ; symbol in ptr2
     stq nodePtr
     ldz #symbol::flags
-    lda #SYMBOL_FLAG_SHAREDTYPE
+    lda symFlags
     nop
     sta (ptr2),z
     ; Put new symbol in decl::node

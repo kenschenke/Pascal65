@@ -18,6 +18,11 @@
 
 .import getLine, getChar, getCurrentChar, getCharCode, putBackChar
 .import getWordToken, tokenCode, currentLineNumber, isCompilerDirective
+.import tokenString
+
+.rodata
+
+strOverlay: .asciiz "overlay"   ; lowercase, as getWordToken leaves it
 
 .bss
 
@@ -86,6 +91,7 @@ L2: jsr getChar                 ; Get the next character
     jsr getChar
     ; Check for a compiler directive
     jsr getWordToken
+    jsr directiveWord
     ; If a compiler directive was found, skip processing. A is left with
     ; tokenCode, as it was before.
     jsr isCompilerDirective
@@ -100,4 +106,25 @@ L4: cmp #'*'
     cmp #')'
     bne L1
     jmp getChar
+.endproc
+
+; This routine makes the word getWordToken read after a $ in a comment
+; tcOVERLAY if it is "overlay". It isn't a reserved word, so a program can
+; still name something Overlay. A is left with tokenCode.
+.proc directiveWord
+    lda tokenCode
+    cmp #tcIdentifier
+    bne DN
+    ldx #0
+:   lda tokenString,x
+    cmp strOverlay,x
+    bne NO
+    inx
+    cmp #0
+    bne :-
+    lda #tcOVERLAY
+    sta tokenCode
+    rts
+NO: lda tokenCode
+DN: rts
 .endproc
