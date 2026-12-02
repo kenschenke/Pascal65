@@ -9,6 +9,7 @@
          request, instead of reporting out of memory
     FIX: Freeing every block on the heap now frees all of its memory
     FIX: Fix a few edge cases in sprite positioning in sprites and spritemove.
+    NEW: Net library contributed by xlar54 (uses Mega-IP)
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing
