@@ -27,12 +27,14 @@ exprOffset = isReadOffset + 1
 .import lblRoutineEnter, icodeFormatLabel, icodeOper1Label, icodeVar
 
 .import icodeBoolValue, icodeShortValue, icodeWordValue, icodeLongValue, icodeRealValue
-.import icodeCharValue, icodeOper1Word
+.import icodeCharValue, icodeOper1Word, getTypeSize
 
 .bss
 
 rightType: .res .sizeof(type)
 castTargetKind: .res 1
+castSourceKind: .res 1     ; What a cast converts from (exprCast)
+castSize: .res 1           ; The size of what it converts to
 negateKind: .res 1         ; The type kind of a negation (exprNegate)
 symPtr: .res 4
 isByRef: .res 1
@@ -325,6 +327,13 @@ RT: lda #TYPE_ROUTINE_ADDRESS
 ; (TypeName(expr)), rewritten by the type checker into an EXPR_CAST
 ; node whose left child is the expression being cast and whose own
 ; evalTypeKind is the target (cast-to) type.
+;
+; The runtime's conversion to a smaller integer leaves the value's upper
+; bytes, so Byte(-2) is still $FFFFFFFE on the stack. A routine's
+; parameter isn't converted to its type (only a library's is), so a
+; larger one read them: Twice(Byte(l)) passed $FFFE to a Word. A cast to
+; a smaller integer is converted again, to the 32-bit integer of its
+; sign, which clears or sign-extends them, and stays the cast's type.
 .proc exprCast
     ldz #exprOffset
     jsr loadStackValue
@@ -338,8 +347,36 @@ RT: lda #TYPE_ROUTINE_ADDRESS
     cmp castTargetKind
     beq DN                       ; already the target type; nothing to convert
 
+    sta castSourceKind
     jsr icodeOper1Short
     lda castTargetKind
+    jsr icodeOper2Short
+    lda #IC_CVI
+    jsr icodeWriteInstruction
+
+    ; Is it an integer smaller than what it was cast from?
+    lda castTargetKind
+    jsr getTypeSize
+    beq DN                       ; not an integer
+    cmp #4
+    beq DN
+    sta castSize
+    lda castSourceKind
+    jsr getTypeSize
+    cmp castSize
+    bcc DN
+    beq DN
+
+    lda castTargetKind
+    jsr icodeOper1Short
+    ldx #TYPE_CARDINAL
+    lda castTargetKind
+    cmp #TYPE_SHORTINT
+    beq :+
+    cmp #TYPE_INTEGER
+    bne :++
+:   ldx #TYPE_LONGINT
+:   txa
     jsr icodeOper2Short
     lda #IC_CVI
     jsr icodeWriteInstruction

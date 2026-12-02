@@ -18,6 +18,7 @@ rightTypeOffset = exprRightOffset + 4
 leftKindOffset = rightTypeOffset + 4
 
 .export isAssignmentCompatible, checkIntegerPrecisionWarning, isSigned
+.export getIntegerSize
 
 .import isTypeInteger, loadStackValue, typeCheckWarning
 .import evalConstInt, constIntFits

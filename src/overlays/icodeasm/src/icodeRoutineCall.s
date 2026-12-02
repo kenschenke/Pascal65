@@ -29,7 +29,7 @@ typePtrOffset = isLibraryOffset + 1
 symPtrOffset = typePtrOffset + 4
 exprPtrOffset = symPtrOffset + 4
 
-.export icodeRoutineCall
+.export icodeRoutineCall, getTypeSize
 
 .import loadStackValue, lblRoutineReturn, icodeFormatLabel, icodeVar
 .import icodeFormatBlockLabel

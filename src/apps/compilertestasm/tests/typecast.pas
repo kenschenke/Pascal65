@@ -59,6 +59,33 @@ Begin
    If lnum <> -65536 Then Error(402);
 End;
 
+Function Twice(n : Word) : Word;
+Begin
+    Twice := n * 2;
+End;
+
+// A cast as an argument or an operand of a comparison
+Procedure TestCastOperands;
+Var
+    ch : Char;
+Begin
+    i := 321;               // 256 + 65
+    If Twice(Word(i)) <> 642 Then Error(500);
+    ch := Chr(Byte(i));
+    If Ord(ch) <> 65 Then Error(501);
+    If Byte(i) <> 65 Then Error(502);
+    If Byte(i) >= 66 Then Error(503);
+    b := 65;
+    If Byte(i) <> b Then Error(504);
+    b := 200;
+    If ShortInt(b) <> -56 Then Error(505);
+    w := 300;
+    If ShortInt(w) <> 44 Then Error(506);
+    l := -2;
+    If Word(l) <> 65534 Then Error(507);
+    If Twice(Byte(l)) <> 508 Then Error(508);
+End;
+
 Procedure ReportFailure;
 Var
     f : Text;
@@ -87,6 +114,7 @@ Begin
     TestIntAssign;
     TestLongAssign;
     TestTypeDefAssign;
+    TestCastOperands;
 
     If anyErrors Then ReportFailure;
 End.

@@ -27,7 +27,7 @@ exprOffset = recordSymtabOffset + 4
 .import checkBoolOperand, getTypeConversion, getTypeSize, isExprATypeDeclaration
 .import isExprAFuncCall, checkAssignment, checkFuncProcCall, getArrayType, hoistFuncCall
 .import checkTypeCast, isExprARoutineCall, getBinaryExpressionType
-.import isTypeCastable, getRecordSymtab
+.import isTypeCastable, getRecordSymtab, getIntegerSize
 .import followPtr1, loadQPtr1, loadQPtr2, loadQPtr3, loadQPtr4, typeErrIncompatible, typeErrInvalidType
 
 .bss
@@ -1301,7 +1301,10 @@ L5: lda #leftTypeOffset
 
 ; This routine checks a cast by a type keyword, such as Integer(x). The
 ; parser sets its evalTypeKind. What is cast must be castable, as for a
-; cast by a type name (checkTypeCast).
+; cast by a type name (checkTypeCast). The result is the cast's type, an
+; integer type the keyword names. Without it a cast's type was empty
+; wherever the node's evalTypeKind wasn't read: an argument
+; (Chr(Byte(w)), Write(Byte(w))) or a comparison.
 ; This routine replaces the type in the block at the offset in A with its
 ; base type. The block's name is a copy (freeTempType frees it), and
 ; copyToType puts a copy of the base type's in its place, so the old one
@@ -1337,7 +1340,25 @@ L5: lda #leftTypeOffset
     beq :+
     lda #errInvalidTypeCast
     jsr typeCheckError
-:   rts
+:   ldz #exprOffset
+    jsr loadStackValue
+    stq ptr1
+    ldz #expr::evalTypeKind
+    nop
+    lda (ptr1),z
+    pha
+    ldz #typePtrOffset
+    jsr loadStackValue
+    stq ptr1
+    pla
+    ldz #type::kind
+    nop
+    sta (ptr1),z
+    jsr getIntegerSize
+    ldz #type::size
+    nop
+    sta (ptr1),z
+    rts                         ; The size's high byte is still 0
 .endproc
 
 ; This routine loads the left of the assignment expression into Q

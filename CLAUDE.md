@@ -393,6 +393,20 @@ arrays, records, files and the file's type.
 `getBaseType` changes ptr1, ptr2 and ptr4, and `pushQ` doesn't keep Q.
 Several bugs were a pointer used after one of them.
 
+A cast by a type keyword (`Byte(x)`) is an `EXPR_CAST` the parser makes
+with its `evalTypeKind`, and `evalCast` gives it that type and its size.
+It once gave it none: only an assignment, which reads the node's kind
+(`isAssignmentCompatible`), took it, so a cast as an argument
+(`Chr(Byte(w))`, `Write(Byte(w))`) or in a comparison was an error. Error
+test 24 and compilertestasm's `typecast` check this.
+
+The runtime's conversion to a smaller integer (`convertType`) leaves the
+value's upper bytes, and a Pascal routine's argument isn't converted to
+its parameter's type (only a library's is), so a larger parameter read
+them: `Twice(Byte(l))` with l -2 passed $FFFE to a Word. icode's
+`exprCast` converts a cast to a smaller integer again, to Cardinal or
+LongInt by its sign, which clears or sign-extends them (icodetest 23).
+
 ### Icode Tests
 
 `icodetest` runs `tests/testN.pas` (N to `NUM_TESTS` in `runtests.s`).
