@@ -59,6 +59,11 @@ $(BINDIR):
 $(BINTARGETDIR): $(BINDIR)
 	mkdir -p $@
 
+# The asmlib the disk holds, built here so the test runs after a clean.
+# It keeps its last MEMCHECK setting.
+$(ASMLIB): FORCE
+	cd ../../lib/asmlib && $(MAKE) TARGET=$(TARGET)
+
 include ../debug.mk
 
 vpath %.s $(SRCDIR) ../testcommon

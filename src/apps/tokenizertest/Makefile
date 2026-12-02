@@ -75,6 +75,14 @@ $(BINDIR):
 $(BINTARGETDIR): $(BINDIR)
 	mkdir -p $@
 
+# The tokenizer and asmlib the disk holds, built here so the test runs
+# after a clean. asmlib keeps its last MEMCHECK setting.
+$(TOKENIZER): FORCE
+	cd ../../overlays/tokenizerasm && $(MAKE) TARGET=$(TARGET)
+
+$(ASMLIB): FORCE
+	cd ../../lib/asmlib && $(MAKE) TARGET=$(TARGET)
+
 include ../debug.mk
 
 vpath %.s $(SRCDIR) ../testcommon
