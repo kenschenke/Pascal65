@@ -38,6 +38,7 @@ Uses Net;
 
 Var
     r : Integer;
+    ch : Byte;
 
 Begin
     If NetLoad Then Begin
@@ -45,7 +46,10 @@ Begin
         SetAsciiMode(True);
         // ...connect, then:
         r := TcpRecv;
-        If r >= 0 Then Write(Chr(Byte(r)));
+        If r >= 0 Then Begin
+            ch := Byte(r);
+            Write(Chr(ch));
+        End;
     End;
 End.
 ```

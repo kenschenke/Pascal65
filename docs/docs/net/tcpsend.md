@@ -38,8 +38,7 @@ Uses Net;
 
 Var
     s : String;
-    n : Byte;
-    ev : Byte;
+    n, ev, ch : Byte;
 
 Begin
     If NetLoad Then Begin
@@ -50,7 +49,8 @@ Begin
         // If the queue filled, let some go and send the rest
         While n < Length(s) Do Begin
             ev := NetPoll;
-            If TcpSendByte(Ord(s[n + 1])) Then n := n + 1;
+            ch := Byte(Ord(s[n + 1]));
+            If TcpSendByte(ch) Then n := n + 1;
         End;
     End;
 End.

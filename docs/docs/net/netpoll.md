@@ -50,7 +50,7 @@ Program example;
 Uses Net;
 
 Var
-    ev : Byte;
+    ev, ch : Byte;
     r : Integer;
     open : Boolean;
 
@@ -64,7 +64,10 @@ Begin
             If ev <> 0 Then open := False;
             Repeat
                 r := TcpRecv;
-                If r >= 0 Then Write(Chr(Byte(r)));
+                If r >= 0 Then Begin
+                    ch := Byte(r);
+                    Write(Chr(ch));
+                End;
             Until r < 0;
         End;
         If (ev & NetPeerClosed) <> 0 Then Writeln('Closed by the host');

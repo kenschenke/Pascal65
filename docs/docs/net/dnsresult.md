@@ -27,7 +27,7 @@ Program example;
 Uses Net;
 
 Var
-    st, ev : Byte;
+    st, ev, a, b, c, d : Byte;
     ip : Cardinal;
 
 Begin
@@ -41,8 +41,11 @@ Begin
             Until st <> DnsWait;
             If st = DnsDone Then Begin
                 ip := DnsResult;
-                SetRemoteIP(Byte(ip Mod 256), Byte(ip Div 256 Mod 256),
-                    Byte(ip Div 65536 Mod 256), Byte(ip Div 65536 Div 256));
+                a := Byte(ip Mod 256);
+                b := Byte(ip Div 256 Mod 256);
+                c := Byte(ip Div 65536 Mod 256);
+                d := Byte(ip Div 65536 Div 256);
+                SetRemoteIP(a, b, c, d);
             End;
         End;
     End;

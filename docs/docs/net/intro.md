@@ -155,7 +155,7 @@ Var
     ok : Boolean;
 Begin
     For i := 1 To Length(s) Do Begin
-        c := Ord(s[i]);
+        c := Byte(Ord(s[i]));
         If (c >= 65) And (c <= 90) Then
             c := Byte(c + 32)       // a to z
         Else If (c >= 193) And (c <= 218) Then
@@ -377,7 +377,7 @@ Var
     i, ch : Byte;
 Begin
     For i := 1 To Length(s) Do Begin
-        ch := Ord(s[i]);
+        ch := Byte(Ord(s[i]));
         If (ch >= 65) And (ch <= 90) Then
             ch := Byte(ch + 32)
         Else If (ch >= 193) And (ch <= 218) Then
@@ -444,7 +444,7 @@ End;
 Procedure PrintReply;
 Var
     r : Integer;
-    ev : Byte;
+    ev, ch : Byte;
     open : Boolean;
 Begin
     open := True;
@@ -453,7 +453,10 @@ Begin
         If ev <> 0 Then open := False;
         Repeat
             r := TcpRecv;
-            If r >= 0 Then Write(Chr(Byte(r)));
+            If r >= 0 Then Begin
+                ch := Byte(r);
+                Write(Chr(ch));
+            End;
         Until r < 0;
     End;
 End;

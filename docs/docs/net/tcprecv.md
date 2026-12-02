@@ -35,7 +35,7 @@ Uses Net;
 
 Var
     r : Integer;
-    ev : Byte;
+    ev, ch : Byte;
 
 Begin
     If NetLoad Then Begin
@@ -46,7 +46,10 @@ Begin
             ev := NetPoll;
             Repeat
                 r := TcpRecv;
-                If r >= 0 Then Write(Chr(Byte(r)));
+                If r >= 0 Then Begin
+                    ch := Byte(r);
+                    Write(Chr(ch));
+                End;
             Until r < 0;
         Until ev <> 0;
     End;
