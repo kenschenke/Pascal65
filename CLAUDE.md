@@ -636,11 +636,11 @@ of `memheap.s` runs.
 
 ### Compiler Tests
 
-`compilertestasm` runs as five sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
+`compilertestasm` runs as six sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
 
 Set 4 (`WORKSETS`) runs some of the others' tests again with a work disk on unit 9 (see "Work disks"): the units, `unitlib`, `libtest`, the file tests, the make tests and `mkcycle` and `mkbad`. `initlib.s` sets `workDevice` to `WORKUNIT`. The system disk (`compilertest4.d81`) has the compiler, overlays, libraries and runtime; the work disk (`compilertest4work.d81`) has the marker, `runtimeN` and the sources (`SYSSRC`, `WORKSRC`), and gets the PRGs, TPUs, objects and the programs' files. `wdsearch` uses WdUnit, whose source is on both disks (the system disk's is `wdunitsys.pas`), and must get the work disk's. The system disk's SHA-256 must be the same after the compile step and after the run step. The run step's PRG is `compilertest4-boot.prg` (`mkboot.py`), a BASIC `RUN "unitobjs",U9`, since a program the emulator starts with `-prg` doesn't have `DEVNUM` 9 and would read `runtimeN` and write `testfailed` on the system disk. Set 4's PRGs differ from the other sets' only in the chain loader's device byte and the next program's name.
 
-A program the compiler must refuse goes in `errorTests` in `compiletests.s` instead, followed by the error number it must report. These are compiled first and never run. The make walk reports some errors (`mkcycle`), a unit's compile some (`mkbad`), the resolver some (`toomanyvars`), and one that code generation passes is linked, since the linker reports some errors. The compile step fails unless each one reports exactly that one error and leaves no object file and no PRG. `toolarge.pas` checks `errCodeSegmentOverflow`, which the linker reports when the program, a 256-byte minimum heap and the runtime stack don't fit below $C000 (static) or `rtLow` (dynamic). A dynamic program gets `errCodeSegmentOverflowDyn` ("Too big; try static") instead, so set 1 expects that and set 2 the other. Either is followed by a line, printed by the linker, saying how many bytes too large the program is.
+A program the compiler must refuse goes in `errorTests` in `compiletests.s` instead, followed by the error number it must report. These are compiled first and never run. The make walk reports some errors (`mkcycle`), a unit's compile some (`mkbad`), the resolver some (`toomanyvars`), the type checker some (`ovladdr`: `runCompiler` checks the error after type checking and stops, as the compiler does), and one that code generation passes is linked, since the linker reports some errors. The compile step fails unless each one reports exactly that one error and leaves no object file and no PRG. `toolarge.pas` checks `errCodeSegmentOverflow`, which the linker reports when the program, a 256-byte minimum heap and the runtime stack don't fit below $C000 (static) or `rtLow` (dynamic). A dynamic program gets `errCodeSegmentOverflowDyn` ("Too big; try static") instead, so set 1 expects that and set 2 the other. Either is followed by a line, printed by the linker, saying how many bytes too large the program is.
 
 The Pascal units the tests use aren't listed. `runCompiler` makes them as `compilerasm` does (see "Make"): the first program that uses a unit compiles it on its own to its TPU (unit mode, `compileUnit` in `runcompiler.s`), so every program that uses it is built with it loaded from its TPU. Each disk holds the `tpu` overlay and the TPUs. The PRGs are the same as when the units were parsed from source, so the checksums didn't change. Linking each module from its own object (`plans/objcode.md` Phase 3) changed only the unit-using programs' checksums: a unit's literals and data follow its own code.
 
@@ -1207,8 +1207,8 @@ leaves the TPU. dumpicode shows `IMP TPU name` and dumps the unit's TPU
 ### Overlay units
 
 `(* $Overlay *)` in a unit, before or after `Interface`, makes it an
-overlay (`plans/overlays.md`; Phases 1 to 4, the front end, the call
-form, the linker's placement and the overlay manager, are done). `overlay` is a directive only inside
+overlay (`plans/overlays.md`; Phases 1 to 5, the front end, the call
+form, the linker's placement, the overlay manager and the tests, are done). `overlay` is a directive only inside
 `(* $ *)` (`directiveWord` in the tokenizer), not a reserved word. In a
 program, or a library, it is `errDirectiveUnitOnly`. The parser sets
 `TYPE_FLAG_ISOVERLAY` in the unit's root `TYPE_UNIT` type (the bit
@@ -1277,7 +1277,18 @@ back. An error prints "overlay " and raises `rteFileIOFailed` or
 stub and the manager's place. compilertestasm's `ovlrun` (set 1's first
 program) runs overlay units: init blocks, calls from resident code,
 overlay to overlay, overlay to resident to overlay, String results and
-switches in a loop.
+switches in a loop. Set 1 (dynamic) and set 6 (static) run it and
+`ovlbasic` (unit variables, Var parameters), `ovlcross` (overlay to
+overlay to resident and back into the first), `ovlrecur` (mutual
+recursion, 51 return stack entries) and `ovlstr` (literals and String
+results across switches, with a leak loop). A unit can't use a unit
+that uses it and `@` can't name an overlay routine, so a call back into
+an overlay goes through a routine pointer to a resident program
+function. `ovladdr` and `ovlbig` are error tests: `ovlbig`'s units, made
+by `mkovlbig.py`, overflow the cache. `ovltest.sh` (sets 1 and 6) runs
+the compile-only `ovlfail` without its `.ovl`, with one a byte short or
+long, and with the right one, which overflows the return stack; each
+must print the manager's error and return to BASIC.
 
 ### Make
 

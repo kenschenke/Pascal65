@@ -300,8 +300,15 @@ RE: jsr scopeExit
     ldq unitList
     jsr typeCheckUnits
 
+    ; A program the compiler must refuse may be refused by the type
+    ; checker (errOverlayRoutineAddress). The compiler stops there too.
+    lda errorCount
+    beq :+
+    lda expectedError
+    bne RE
+
     ; Generate the intermediate code
-    lda #'I'
+:   lda #'I'
     jsr CHROUT
     jsr initIcode
     ldq unitList
@@ -574,8 +581,8 @@ FL: jmp failTests
 .endproc
 
 ; This routine finishes a program the compiler must refuse. It fails the
-; tests unless the resolver, code generation or the linker reported
-; exactly one error,
+; tests unless the resolver, the type checker, code generation or the
+; linker reported exactly one error,
 ; expectedError, and left no object file and no PRG.
 .proc checkExpectedError
     lda errorCount

@@ -27,16 +27,17 @@ RUNTIMEDIR := ../../lib/runtime
 PROGRAM := compilertest
 TARGET := mega65
 
-# The test target builds and runs the tests in three sets (see
+# The test target builds and runs the tests in sets (see
 # compiletests.s) because the programs produced by the whole list do not fit
 # on one disk image. A set's disk also needs room for the files its tests
 # write (filetesta and filetestb in set 2).
-TESTSETS := 1 2 3 4 5
-FIRSTTEST1 := ovlrun
+TESTSETS := 1 2 3 4 5 6
+FIRSTTEST1 := ovlbasic
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
 FIRSTTEST5 := netspike
+FIRSTTEST6 := ovlbasic
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
 # compiler, overlays, libraries and runtime are on the system disk (unit
 # 8), and the sources, the marker and runtimeN on the work disk, where
@@ -49,9 +50,15 @@ ifneq ($(filter $(TESTSET),$(WORKSETS)),)
 WORKSET := 1
 endif
 # Programs are built for the dynamic runtime unless they say
-# $StaticRuntime. Set 2 builds every program with the static runtime
-# (FORCESTATIC in runcompiler.s), so static mode is tested as widely.
-STATICSETS := 2
+# $StaticRuntime. Sets 2 and 6 build every program with the static
+# runtime (FORCESTATIC in runcompiler.s), so static mode is tested as
+# widely.
+STATICSETS := 2 6
+# Set 6 runs the overlay tests (OVLPAS) again, with the static runtime.
+# Set 2's disk has no room for them.
+OVLSET := 6
+# ovltest.sh runs ovlfail, as each of these sets compiled it
+OVLTESTSETS := 1 $(OVLSET)
 # Set 3 also tests the dynamic runtime's loader (rtdyntest.sh)
 RTDYNSET := 3
 ifdef TESTSET
@@ -92,12 +99,21 @@ comma := ,
 # toomanyvars, toomanyimpl, mkcycle and mkbad are four of set 1's
 # errorTests.
 # The mk files are its makeTests; mkstale.tpu is a TPU of an old icode
-# version. ovlcall and its units are its objTests. ovlrun, the set's first
-# program, runs overlay units.
+# version. ovlcall and its units are its objTests.
 SET1PAS = slots256 s256u toomanyvars tmvunit toomanyimpl tmvimpl unitlib \
 	ulib unituses uusea uuseb unitrefs urefs mkprog mka1 mka2 mka3 mkb mkc \
 	mkcycle cyca cycb mkbad mkerr unitobjs uobjs uobjl uobjr \
-	ovlcall ovla ovlb ovlr ovlrun ovlra ovlrb ovlrr
+	ovlcall ovla ovlb ovlr
+# The overlay tests (plans/overlays.md) and their units, which sets 1 and
+# 6 run: ovlbasic, ovlcross, ovlrecur, ovlstr and ovlrun. ovladdr is an
+# error test, and ovlfail is compiled for ovltest.sh.
+OVLPAS = ovlrun ovlra ovlrb ovlrr ovlbasic ovlba ovlbb ovlcross ovlxa \
+	ovlxb ovlxr ovlrecur ovlev ovlod ovlrc ovlstr ovlsa ovlsb ovlfail \
+	ovladdr
+# Set 6's error test ovlbig, whose overlay units mkovlbig.py makes
+OVLBIGPAS = ovlbig
+OVLGEN = ovlg1 ovlg2 ovlg3
+OVLGENFILES = $(foreach t,$(OVLGEN),$(PETSCIIDIR)/$(t).pas)
 # The object files set 1's objTests leave, which must match their dumps
 # in objdumps/ (objdumps.py)
 OBJDUMPSET := 1
@@ -106,7 +122,7 @@ OBJDUMPS = ovlcall.pob ovla.obj ovlb.obj ovlr.obj
 # match the layout their object files give (ovllayout.py)
 OVLLAYOUTS = ovlcall
 MKSTALE = $(BINTARGETDIR)/mkstale.tpu
-ifeq ($(filter $(TESTSET),2 3),)
+ifeq ($(filter $(TESTSET),2 3 $(OVLSET)),)
 SET1WRITE = $(foreach t,$(SET1PAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
 	-write $(MKSTALE) mkstale.tpu$(comma)seq
@@ -116,7 +132,7 @@ SET3PAS = libtest2 soundtest soundfx soundseq irqcb soundcalls dynarraya \
 	dynarrayb dynarrayc \
 	rtpkgnone rtpkga rtpkgb rtpkgc rtdyn rtdyna rtdynb rterrexit \
 	strovf
-ifeq ($(filter $(TESTSET),1 2 4),)
+ifeq ($(filter $(TESTSET),1 2 4 $(OVLSET)),)
 SET3WRITE = -write fivedice.petscii fivedice.pas$(comma)seq \
 	-write bubbles.petscii bubbles.pas$(comma)seq \
 	-write sfxdemo.petscii sfxdemo.pas$(comma)seq \
@@ -142,9 +158,21 @@ SET1ONLYPAS = add assign varinit bitwisea bitwiseb ifthen loops \
 ifeq ($(TESTSET),2)
 COMMONPAS := $(filter-out $(SET1ONLYPAS),$(COMMONPAS))
 endif
+# Set 6's disk has only the overlay tests, ending with done
+ifeq ($(TESTSET),$(OVLSET))
+COMMONPAS := done
+endif
+ifeq ($(filter $(TESTSET),2 3 4 5),)
+OVLWRITE = $(foreach t,$(OVLPAS), \
+	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
+endif
+ifeq ($(filter $(TESTSET),1 2 3 4 5),)
+OVLWRITE += $(foreach t,$(OVLBIGPAS) $(OVLGEN), \
+	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
+endif
 SRCWRITE = $(foreach t,$(COMMONPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
-	$(SET1WRITE) $(SET3WRITE)
+	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE)
 # A work set's sources are on the work disk, with wdsearch's unit, and
 # the system disk has the other wdunit.pas, which must not be found
 ifdef WORKSET
@@ -258,6 +286,7 @@ TESTS := $(wildcard $(TESTSDIR)/*.pas)
 ERRORTESTS := $(wildcard $(ERRORTESTSDIR)/*.pas)
 TXTFILES += $(patsubst $(TESTSDIR)/%.pas, $(PETSCIIDIR)/%.pas, $(TESTS))
 TXTFILES += $(patsubst $(ERRORTESTSDIR)/%.pas, $(PETSCIIDIR)/%.pas, $(ERRORTESTS))
+TXTFILES += $(OVLGENFILES)
 
 all: $(BINTARGETDIR) $(OBJTARGETDIR) $(PRGFILE) $(D81FILE) $(WORKD81) \
 	$(BOOTPRG)
@@ -389,6 +418,10 @@ $(OBJTARGETDIR)/%.o: %.s $(FLAGSFILE) | $(OBJTARGETDIR)
 vpath %.pas $(TESTSDIR)
 $(PETSCIIDIR)/%.pas: %.pas | $(PETSCIIDIR)
 	dos2unix < $< | petcat -w2 -text -o $@
+
+# ovlbig's overlay units (mkovlbig.py)
+$(OVLGENFILES): $(PETSCIIDIR)/ovlg%.pas: mkovlbig.py | $(PETSCIIDIR)
+	python3 mkovlbig.py $* | petcat -w2 -text -o $@
 
 $(PRGFILE): $(OBJECTS)
 	ld65 -o $(PRGFILE) -C $(CONFIG) $(OBJECTS)
@@ -547,6 +580,7 @@ testset:
 	$(if $(filter $(TESTSET),$(OBJDUMPSET)),$(foreach p,$(OVLLAYOUTS), \
 		python3 ovllayout.py $(OUTD81) $(p) &&) true)
 	$(if $(filter $(TESTSET),$(RTDYNSET)),sh rtdyntest.sh $(D81FILE) $(RTABI))
+	$(if $(filter $(TESTSET),$(OVLTESTSETS)),sh ovltest.sh $(OUTD81) $(RTABI))
 ifdef WORKSET
 	../testcommon/runtest.sh $(PROGRAM)-run $(BOOTPRG) $(D81FILE) $(UNIT9)
 	$(CHECKSYS)

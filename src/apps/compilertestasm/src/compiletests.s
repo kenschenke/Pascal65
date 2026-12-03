@@ -38,6 +38,13 @@ strWriteWidth: .asciiz "writewidth"
 strStrTests: .asciiz "strtests"
 strStrComp: .asciiz "strcomp"
 strOvlRun: .asciiz "ovlrun"
+strOvlBasic: .asciiz "ovlbasic"
+strOvlCross: .asciiz "ovlcross"
+strOvlRecur: .asciiz "ovlrecur"
+strOvlStr: .asciiz "ovlstr"
+strOvlFail: .asciiz "ovlfail"
+strOvlAddr: .asciiz "ovladdr"
+strOvlBig: .asciiz "ovlbig"
 strRecArray: .asciiz "recarray"
 strScopeTest: .asciiz "scopetest"
 strCaseTest: .asciiz "casetest"
@@ -116,13 +123,23 @@ strRun2: .asciiz " to begin tests"
 ; file tests, the make tests and a unit found on the work disk first.
 ; Set 5 tests the Net library and compiles the telnet example. Only its
 ; disk has the library and Mega-IP's eth.bin, so the whole list leaves it out.
+; Set 6 runs the overlay tests again, with the static runtime (set 1's
+; are dynamic). Set 2's disk has no room for them.
 .ifndef TESTSET
 TESTSET = 0
 .endif
 
 tests:
+.if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
+    ; Overlay units (plans/overlays.md Phase 5). First, so adding them
+    ; changed no other program's chain target.
+    .byte .lobyte(strOvlBasic), .hibyte(strOvlBasic)
+    .byte .lobyte(strOvlCross), .hibyte(strOvlCross)
+    .byte .lobyte(strOvlRecur), .hibyte(strOvlRecur)
+    .byte .lobyte(strOvlStr), .hibyte(strOvlStr)
+.endif
 .if TESTSET = 0 || TESTSET = 1
-    ; Overlay units run through the runtime's overlay manager
+    ; Overlay units run through the overlay manager
     .byte .lobyte(strOvlRun), .hibyte(strOvlRun)
     ; String comparisons, with the dynamic runtime. First, so adding it
     ; changed no other program's chain target.
@@ -229,6 +246,9 @@ tests:
 .if TESTSET = 5
     ; The Net library (src/lib/net) and Mega-IP's eth.bin
     .byte .lobyte(strNetSpike), .hibyte(strNetSpike)
+.endif
+.if TESTSET = 6
+    .byte .lobyte(strOvlRun), .hibyte(strOvlRun)
 .endif
 .if TESTSET <> 0
     .byte .lobyte(strDone), .hibyte(strDone)
@@ -347,10 +367,18 @@ errorTests:
     ; compile must erase its temporary files (runcompiler.s).
     .byte .lobyte(strMkBad), .hibyte(strMkBad)
     .byte errIncompatibleAssignment
+    ; @ of a routine in an overlay unit
+    .byte .lobyte(strOvlAddr), .hibyte(strOvlAddr)
+    .byte errOverlayRoutineAddress
 .endif
 .if TESTSET = 2
     .byte .lobyte(strTooLarge), .hibyte(strTooLarge)
     .byte errCodeSegmentOverflow
+.endif
+.if TESTSET = 0 || TESTSET = 6
+    ; Overlay units the cache can't hold together. The linker reports it.
+    .byte .lobyte(strOvlBig), .hibyte(strOvlBig)
+    .byte errOverlayCacheOverflow
 .endif
 .if TESTSET = 4
     ; The make walk and a unit's failed compile, with the sources, TPUs
@@ -393,6 +421,10 @@ compileOnlyTests:
 .if TESTSET = 5
     ; The telnet example, with the Net library
     .byte .lobyte(strTelnet), .hibyte(strTelnet)
+.endif
+.if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
+    ; Ends with an error from the overlay manager. ovltest.sh runs it.
+    .byte .lobyte(strOvlFail), .hibyte(strOvlFail)
 .endif
     .byte $00, $00
 
