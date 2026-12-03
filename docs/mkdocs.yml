@@ -265,6 +265,7 @@ nav:
       - NEQ: icode/mne/neq.md
       - NEW: icode/mne/new.md
       - NOT: icode/mne/not.md
+      - OIC: icode/mne/oic.md
       - ONL: icode/mne/onl.md
       - ORA: icode/mne/ora.md
       - OUT: icode/mne/out.md

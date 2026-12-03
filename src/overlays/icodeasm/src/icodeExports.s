@@ -25,13 +25,14 @@
 .include "ast.inc"
 .include "asmlib.inc"
 .include "linker.inc"
+.include "icode.inc"
 .include "zeropage.inc"
 .include "4510macros.inc"
 
 .export entryStart, entryNext, entryNum, formatEntryLabel
-.export icodeFormatDeclLabel, icodeFormatBlockLabel
+.export icodeFormatDeclLabel, icodeFormatBlockLabel, overlayCallKind
 
-.import units, icodeLabel, icodeFormatLabel
+.import units, icodeLabel, icodeFormatLabel, moduleUnit
 
 .bss
 
@@ -42,6 +43,8 @@ key: .res 4                 ; for icodeFormatDeclLabel
 prefix: .res 2
 thisUnit: .res 4
 blockOnly: .res 1            ; non-zero for icodeFormatBlockLabel
+entryUnit: .res 4           ; the unit of the last label formatLabel made
+                            ; an entry, or zero if it wasn't one
 savedZp: .res 24            ; ptr1 to intOp2
 
 .code
@@ -150,6 +153,27 @@ RT: lda #OBJLIB_ROUTINE
     jmp writeInt16
 .endproc
 
+; This routine returns in A the kind of a call (JSR's third operand,
+; ICODE_CALL_*) to an overlay unit's routine (SYMBOL_FLAG_OVERLAY), whose
+; label icodeFormatDeclLabel has just made. Another module's call to one
+; of the unit's entries goes through the overlay manager. A call inside
+; the unit, to an entry or to a routine that isn't one, is a plain call.
+.proc overlayCallKind
+    ldq entryUnit
+    jsr isQZero
+    beq PS                  ; not an entry, so the module's own
+    ldx #3
+:   lda entryUnit,x
+    cmp moduleUnit,x
+    bne OV
+    dex
+    bpl :-
+PS: lda #ICODE_CALL_PASCAL
+    rts
+OV: lda #ICODE_CALL_OVERLAY
+    rts
+.endproc
+
 ; This routine formats the label of the declaration in intOp32 in
 ; icodeLabel, with the prefix in A/X, as icodeFormatLabel does. A routine
 ; or variable of a unit's or library's interface is an entry, so it is
@@ -228,6 +252,7 @@ L2: jsr entryNext
 :   cpq key
     bne L2
     ldq thisUnit            ; unit::name is its first member
+    stq entryUnit
     jsr formatEntryLabel
     bra DN
 
@@ -241,7 +266,8 @@ NX: ldq thisUnit
     bra L1
 
     ; Not an entry
-NF: ldq key
+NF: stq entryUnit           ; Q is zero
+    ldq key
     stq intOp32
     lda prefix
     ldx prefix+1

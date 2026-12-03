@@ -4,18 +4,18 @@ IMP LIB system 22
    RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 IMP TPU test11
 FRM test11 1
-UIC LBL test11.0
+OIC LBL test11.0
 BRA LBL xxxxx
 LOC LBL xxxxx
 PUF IBS 2 LBL xxxxx
 ASF IBS 2
-JSR LBL test11.3 IBS 2 IBS 0
+JSR LBL test11.3 IBS 2 IBS 2
 LOC LBL xxxxx
 POF IBS 0 IBS 0
 PUF IBS 2 LBL xxxxx
 PSH VDR 4 1 0 test11
 ASF IBS 2
-JSR LBL test11.4 IBS 2 IBS 0
+JSR LBL test11.4 IBS 2 IBS 2
 LOC LBL xxxxx
 POP
 POF IBS 1 IBS 0
@@ -29,11 +29,11 @@ OUT IBS 4
 ONL
 SFH IBS 0 IBS 0
 EOM IBU 0
-TPU 1 6 1 xxxx ad0f
+TPU 1 7 1 xxxx ad0f
 USE system bf05
 INT 209 c
 COD a3
-HDR UNIT test11 0 0 1
+HDR OVL test11 0 0 1
 IMP LIB system 22
    RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 LOC LBL test11.0
@@ -56,8 +56,8 @@ RTS
 EOM IBU 0
 *)
 
-// Calls into an overlay unit are the same as into any unit until code
-// generation learns the overlay call form (plans/overlays.md).
+// A call into an overlay unit from outside it is an overlay call (JSR's
+// third operand 2), and the startup calls its init block with OIC.
 
 Program Test12;
 

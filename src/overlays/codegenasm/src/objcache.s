@@ -43,7 +43,7 @@ strObj: .asciiz ".obj,s,r"
 ; The start of a current unit object's header
 objStart:
     .byte OBJ_MAGIC0, OBJ_MAGIC1, OBJ_VERSION, RT_ABI_VERSION
-    .byte OBJ_KIND_UNIT, OBJ_FLAG_CACHED
+    .byte OBJ_KIND_UNIT
 objStart2:
 
 .bss
@@ -147,7 +147,8 @@ L1: asl crc
 
 ; This routine returns the carry clear if the object file of the unit
 ; named at A/X (null-terminated) is current: it is there, it is a unit's
-; of this object format and runtime, and its key is the one tpuKey made.
+; of this object format and runtime, cached, and its key is the one tpuKey
+; made.
 .proc objCurrent
     ldy #1
     jsr openFile
@@ -158,6 +159,12 @@ L1: jsr readIcodeByte
     inx
     cpx #objStart2 - objStart
     bne L1
+    ; The flags: cached, and an overlay or not. Whether it is an overlay
+    ; is in the TPU's interface, so the key covers it.
+    jsr readIcodeByte
+    and #<~OBJ_FLAG_OVERLAY
+    cmp #OBJ_FLAG_CACHED
+    bne NO
     jsr readIcodeByte
     cmp keySrc
     bne NO

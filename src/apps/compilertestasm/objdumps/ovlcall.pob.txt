@@ -1,0 +1,40 @@
+OBJ PRG ovlcall v6 rt4
+HDR features=00 mode=0 stack=512 slots=1
+IMP zpbackup
+IMP rtinit
+IMP stacktop
+IMP heaptop
+IMP heapbottom
+IMP inputbuf
+IMP intbuf
+IMP tenstable
+IMP system.0
+IMP ovla.ovl
+IMP ovla.0
+IMP ovlb.ovl
+IMP ovlb.0
+IMP ovlr.0
+IMP ovlr.2
+IMP ovla.3
+IMP ovla.4
+IMP ovlb.3
+IMP ovla.frame
+IMP ovlb.frame
+IMP system.1
+LIB system RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+FRM ovla 1
+FRM ovlb 1
+UNT ovla
+UNT ovlb
+UNT ovlr
+CALL JSR rtinit
+CALL JSR system.0
+CALL CALLOVLINIT ovla.ovl ovla.0
+CALL CALLOVLINIT ovlb.ovl ovlb.0
+CALL JSR ovlr.0
+CALL CALLROUTINE2 ovlr.2
+CALL CALLOVLROUTINE2 ovla.ovl ovla.3
+CALL CALLOVLROUTINE2 ovla.ovl ovla.4
+CALL CALLROUTINE2 local
+CALL CALLOVLROUTINE2 ovlb.ovl ovlb.3
+CALL JSR system.1

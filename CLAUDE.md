@@ -641,6 +641,19 @@ The make tests (`makeTests` in `compiletests.s`, sets 1 and 4, run after `compil
 
 A program that only has to compile and link, without an error or warning, goes in `compileOnlyTests`. It isn't run. `examples/fivedice.pas` is there, with the Screen library on the D81, to check the runtime leaves it room.
 
+A program whose object files are checked goes in `objTests` (set 1, after
+the make tests). It is compiled through code generation and not linked
+(`objOnly` in `runcompiler.s`), must compile and generate the units named
+as a make step's (`checkMade`), and is followed by a DOS command, such as
+`r0:ovlcall.pob=zztmp` to keep the program's object from the next compile
+(MEGA65 DOS needs the `0` in a rename). After the compile step the
+Makefile runs `objdumps.py check` on the files in `OBJDUMPS`: it reads
+each from the D81 (as `name,s`), dumps the header, symbols, imports and
+each call through the runtime's call routines or JSR, without offsets,
+and compares the dump with `objdumps/<name>.txt`. `make savesums` saves
+them too. Object files are PETSCII: the magic is $CF $C2 and names are
+lower case.
+
 `make TARGET=mega65 load` builds every set's images and copies them to a
 real MEGA65 with `mega65_ftp`, as `CTn.D81` (and `CTnW.D81` for a work
 disk): the MEGA65 mounts by 8.3 name, and long names that share a prefix
@@ -1179,8 +1192,9 @@ leaves the TPU. dumpicode shows `IMP TPU name` and dumps the unit's TPU
 ### Overlay units
 
 `(* $Overlay *)` in a unit, before or after `Interface`, makes it an
-overlay (`plans/overlays.md`; only Phase 1, the front end, is done, and
-code generation ignores it). `overlay` is a directive only inside
+overlay (`plans/overlays.md`; Phases 1 and 2, the front end and the call
+form, are done, and the linker doesn't place overlays yet, so no program
+with one links). `overlay` is a directive only inside
 `(* $ *)` (`directiveWord` in the tokenizer), not a reserved word. In a
 program, or a library, it is `errDirectiveUnitOnly`. The parser sets
 `TYPE_FLAG_ISOVERLAY` in the unit's root `TYPE_UNIT` type (the bit
@@ -1190,6 +1204,20 @@ it. `tpuBegin` writes `TPU_FLAG_OVERLAY`. The resolver gives
 `SYMBOL_FLAG_OVERLAY` to an overlay unit's routines (`resolvingOverlay`
 in `resolveUnits.s`) and to the names `injectUnit` copies from one, and
 `evalAddressOf` reports `errOverlayRoutineAddress` for `@` of one.
+
+Code generation doesn't use the AST, so icode marks overlays: the unit's
+icode file has `ICODE_KIND_OVERLAY` (dumpicode's `HDR OVL`), which
+`writeObjFile` makes `OBJ_FLAG_OVERLAY`; a `JSR` into an overlay unit
+from another module has `ICODE_CALL_OVERLAY` (2) as its third operand
+(`overlayCallKind` in `icodeExports.s`); and the program's startup calls
+the unit's init block with `OIC`, not `UIC`. A call inside the unit is a
+plain call. Codegen (`ovlCall.s`) makes them calls to the runtime's
+overlay manager, `RT_CALLOVLROUTINE2` (or `RT_CALLOVLROUTINE` with a
+level) and `RT_CALLOVLINIT`, followed by the overlay's number, a
+`LINKADDR_LOW` relocation against the import `name.ovl`, and the
+address. The runtime has no entries for them yet (Phase 4).
+`objCurrent` ignores the overlay bit when it checks a unit's object's
+flags. tputest 11 to 14 and compilertestasm's `objTests` check this.
 
 ### Make
 

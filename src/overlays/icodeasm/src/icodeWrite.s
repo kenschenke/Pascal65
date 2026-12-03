@@ -159,7 +159,7 @@ nameIndex: .res 1
     lda #ICODE_VERSION
     jsr CHROUT
 
-    ; The kind: a unit or the program
+    ; The kind: an overlay unit, another unit or the program
     ldq hdrRoot
     stq ptr1
     ldz #decl::type
@@ -175,6 +175,12 @@ nameIndex: .res 1
     cmp #TYPE_UNIT
     bne :+
     ldx #ICODE_KIND_UNIT
+    ldz #type::flags
+    nop
+    lda (ptr2),z
+    and #TYPE_FLAG_ISOVERLAY
+    beq :+
+    ldx #ICODE_KIND_OVERLAY
 :   txa
     jsr CHROUT
 

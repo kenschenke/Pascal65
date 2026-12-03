@@ -17,7 +17,7 @@
 
 .export compileTests, nextTestPrg, expectedError
 
-.import runCompiler, madeUnits, failTests, makeRebuild, genUnits
+.import runCompiler, madeUnits, failTests, makeRebuild, genUnits, objOnly
 
 .data
 
@@ -393,6 +393,29 @@ compileOnlyTests:
 .endif
     .byte $00, $00
 
+; Programs compiled through code generation but not linked (objOnly in
+; runcompiler.s). Each is the program, the DOS command run after it (to
+; rename the program's object file, zztmp, before the next compile
+; deletes it) or 0, and the units it must compile and generate the code
+; of, as a make test's (checkMade). The Makefile dumps the objects they
+; leave (objdumps.py) and compares them with objdumps/. They aren't run or
+; part of the chain.
+objTests:
+.if TESTSET = 0 || TESTSET = 1
+    ; Calls into overlay units (plans/overlays.md) from the program, a
+    ; resident unit and another overlay unit. No program with overlays
+    ; links until the linker places them.
+    .word strOvlCall, strOvlCallRen, strOvlAll, strOvlGen
+    ; Compiled again, every unit's object is current, an overlay's too
+    .word strOvlCall, 0, strMkNone, strMkNone
+.endif
+    .word 0
+
+strOvlCall: .asciiz "ovlcall"
+strOvlCallRen: .asciiz "r0:ovlcall.pob=zztmp"
+strOvlAll: .asciiz "ovlb ovlr ovla "
+strOvlGen: .asciiz "ovla ovlb ovlr "
+
 .bss
 
 testNum: .res 1
@@ -408,9 +431,11 @@ mkGenExpected: .res 2       ; and generate the code of
 .proc compileTests
     lda #0
     sta makeRebuild
+    sta objOnly
     jsr compileErrorTests
     jsr compileOnly
     jsr compileMakeTests
+    jsr compileObjTests
 
     lda #0
     sta testNum
@@ -736,6 +761,84 @@ L1: lda testNum                 ; Y = testNum * 2
     bra L1
 
 DN: rts
+.endproc
+
+; This routine compiles the programs in objTests without linking them,
+; checks the units each compiled and generated (checkMade) and runs its
+; DOS command. runCompiler fails the tests if any reports an error or a
+; warning.
+.proc compileObjTests
+    lda #0
+    sta expectedError
+    sta nextTestPrg             ; not part of the chain
+    lda #<objTests
+    sta mkPtr
+    lda #>objTests
+    sta mkPtr+1
+
+L1: lda mkPtr
+    sta ptr3
+    lda mkPtr+1
+    sta ptr3+1
+    ldy #0
+    lda (ptr3),y
+    iny
+    ora (ptr3),y
+    bne :+
+    rts
+
+:   ldy #0
+    lda (ptr3),y
+    sta ptr1
+    iny
+    lda (ptr3),y
+    sta ptr1+1
+    ldy #4
+    lda (ptr3),y
+    sta mkExpected
+    iny
+    lda (ptr3),y
+    sta mkExpected+1
+    iny
+    lda (ptr3),y
+    sta mkGenExpected
+    iny
+    lda (ptr3),y
+    sta mkGenExpected+1
+    jsr makeSourceFilename
+
+    lda #1
+    sta objOnly
+    lda #<sourceFn
+    ldx #>sourceFn
+    jsr runCompiler
+    lda #0
+    sta objOnly
+    jsr checkMade
+
+    ; The DOS command, if there is one
+    lda mkPtr
+    sta ptr3
+    lda mkPtr+1
+    sta ptr3+1
+    ldy #2
+    lda (ptr3),y
+    iny
+    ora (ptr3),y
+    beq NX
+    lda (ptr3),y
+    tax
+    dey
+    lda (ptr3),y
+    jsr dosCommand
+
+NX: lda mkPtr
+    clc
+    adc #8
+    sta mkPtr
+    bcc L1
+    inc mkPtr+1
+    bra L1
 .endproc
 
 ; This routine expects ptr1 to point to the null-terminated test name.

@@ -24,7 +24,7 @@ exprOffset = symPtrOffset + 4
 .export icodeDeclaredSubroutineCall
 
 .import icodeRoutineCall, icodeFormatLabel, icodeWriteInstruction
-.import icodeFormatDeclLabel
+.import icodeFormatDeclLabel, overlayCallKind
 .import icodeOper1Label, icodeOper1Short, icodeOper2Short, icodeOper3Short
 .import icodeRoutineParamsCleanup, loadStackValue, lblRoutineEnter, lblRoutineReturn
 
@@ -129,8 +129,15 @@ exprOffset = symPtrOffset + 4
     nop
     lda (stackPointer),z
     jsr icodeOper2Short
-    lda #0
-    jsr icodeOper3Short
+    ; A call into an overlay unit from outside it goes through the
+    ; overlay manager. The symbol is still in ptr1.
+    ldz #symbol::flags
+    nop
+    lda (ptr1),z
+    and #SYMBOL_FLAG_OVERLAY
+    beq :+
+    jsr overlayCallKind     ; ICODE_CALL_PASCAL is 0
+:   jsr icodeOper3Short
     lda #IC_JSR
     jsr icodeWriteInstruction
 

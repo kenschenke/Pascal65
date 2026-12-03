@@ -20,7 +20,7 @@
 .import pshOper, outOper, inpOper, strbuf, dataInstruction
 .import genOneInstruction, genTwoInstruction, genThreeAddr, operand1
 .import genArrayInit, genRecordInit, operand2, operand3
-.import pendingAsf
+.import pendingAsf, ovlTags, genOvlBytes
 
 .proc genTrinary
     cmp #IC_ADD
@@ -132,6 +132,11 @@
 .proc jsrOper
     lda pendingAsf
     beq NA
+    lda operand3+1
+    cmp #ICODE_CALL_OVERLAY
+    bne :+
+    jmp ovlCall
+:   lda pendingAsf
     cmp #3                  ; level 2, plus one
     bne L3
 
@@ -183,6 +188,34 @@ NA:
 
 :   genThree OC_JMP, 0
     rts
+.endproc
+
+; A call into an overlay unit from outside the unit (ICODE_CALL_OVERLAY).
+; The overlay manager loads the unit's overlay, then does what
+; callRoutine does (plans/overlays.md). Its inline bytes are the level,
+; unless the routine is at level 2, the overlay's number and the
+; routine's address:
+;    JSR RT_CALLOVLROUTINE2, overlay, address
+;    JSR RT_CALLOVLROUTINE, level, overlay, address
+.proc ovlCall
+    lda pendingAsf
+    cmp #3                  ; level 2, plus one
+    bne L3
+    ldz #3                  ; the overlay's number, after the JSR
+    jsr ovlTags
+    genThree OC_JSR, RT_CALLOVLROUTINE2
+    bra OV
+
+L3: ldz #4                  ; past the JSR and the level
+    jsr ovlTags
+    genThree OC_JSR, RT_CALLOVLROUTINE
+    lda pendingAsf
+    dec a                   ; the level
+    jsr genOneInstruction
+
+OV: lda #0
+    sta pendingAsf
+    jmp genOvlBytes
 .endproc
 
 .proc prpOper

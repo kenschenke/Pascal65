@@ -21,7 +21,7 @@
 .import pshOper, outOper, inpOper, strbuf
 .import genOneInstruction, genTwoInstruction, genThreeAddr, operand1
 .import genDeclInit, addStringLiteral
-.import pendingAsf, addRuntimeFeatures, setLabel
+.import pendingAsf, addRuntimeFeatures, setLabel, ovlTags, genOvlBytes
 
 .data
 
@@ -93,6 +93,16 @@ label: .res 16
     jsr linkAddressLookup
     genThree OC_JSR, 0
     rts
+
+    ; An overlay unit's init block, through the overlay manager, which
+    ; loads the unit's overlay first (ovlCall.s):
+    ;    JSR RT_CALLOVLINIT, overlay, address
+:   cmp #IC_OIC
+    bne :+
+    ldz #3                  ; the overlay's number, after the JSR
+    jsr ovlTags
+    genThree OC_JSR, RT_CALLOVLINIT
+    jmp genOvlBytes
 
 :   cmp #IC_BIF
     bne :+

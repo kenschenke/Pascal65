@@ -92,10 +92,15 @@ comma := ,
 # toomanyvars, toomanyimpl, mkcycle and mkbad are four of set 1's
 # errorTests.
 # The mk files are its makeTests; mkstale.tpu is a TPU of an old icode
-# version.
+# version. ovlcall and its units are its objTests.
 SET1PAS = slots256 s256u toomanyvars tmvunit toomanyimpl tmvimpl unitlib \
 	ulib unituses uusea uuseb unitrefs urefs mkprog mka1 mka2 mka3 mkb mkc \
-	mkcycle cyca cycb mkbad mkerr unitobjs uobjs uobjl uobjr
+	mkcycle cyca cycb mkbad mkerr unitobjs uobjs uobjl uobjr \
+	ovlcall ovla ovlb ovlr
+# The object files set 1's objTests leave, which must match their dumps
+# in objdumps/ (objdumps.py)
+OBJDUMPSET := 1
+OBJDUMPS = ovlcall.pob ovla.obj ovlb.obj ovlr.obj
 MKSTALE = $(BINTARGETDIR)/mkstale.tpu
 ifeq ($(filter $(TESTSET),2 3),)
 SET1WRITE = $(foreach t,$(SET1PAS), \
@@ -517,6 +522,8 @@ test:
 # After the compile step, each compiled program must match the checksum in
 # prgsums/setN.txt (prgsums.sh), so a change that must not change the
 # programs (plans/objcode.md) is checked.
+# Set 1's objTests leave object files that must match their dumps in
+# objdumps/ (objdumps.py).
 #
 # A work set (WORKSETS) compiles to its work disk, which runtest.sh mounts
 # on unit 9, and its checksums are of the programs there. The system
@@ -531,6 +538,7 @@ testset:
 	../testcommon/runtest.sh $(PROGRAM)-compile $(PRGFILE) $(D81FILE) $(UNIT9)
 	$(if $(WORKSET),$(CHECKSYS))
 	sh prgsums.sh check $(OUTD81) $(PRGSBEFORE) $(PRGSUMS)
+	$(if $(filter $(TESTSET),$(OBJDUMPSET)),$(call OBJDUMPCMD,check))
 	$(if $(filter $(TESTSET),$(RTDYNSET)),sh rtdyntest.sh $(D81FILE) $(RTABI))
 ifdef WORKSET
 	../testcommon/runtest.sh $(PROGRAM)-run $(BOOTPRG) $(D81FILE) $(UNIT9)
@@ -540,7 +548,11 @@ else
 	../testcommon/runtest.sh $(PROGRAM)-run $(BINTARGETDIR)/$(PROGRAM)-first.prg $(D81FILE)
 endif
 
-# Compiles each set and records its programs' checksums in prgsums/setN.txt,
+# The object dump check: objdumps.py check|save, then the disk and files
+OBJDUMPCMD = python3 objdumps.py $(1) $(OUTD81) $(OBJDUMPS)
+
+# Compiles each set and records its programs' checksums in prgsums/setN.txt
+# (and set 1's object dumps in objdumps/),
 # for a change that is meant to change the programs. Check that it does only
 # what it should first. Like test, it needs asmlib built with MEMCHECK=1.
 savesums:
@@ -554,6 +566,7 @@ savesumsset:
 	sh prgsums.sh list $(OUTD81) > $(PRGSBEFORE)
 	../testcommon/runtest.sh $(PROGRAM)-compile $(PRGFILE) $(D81FILE) $(UNIT9)
 	sh prgsums.sh save $(OUTD81) $(PRGSBEFORE) $(PRGSUMS)
+	$(if $(filter $(TESTSET),$(OBJDUMPSET)),$(call OBJDUMPCMD,save))
 
 .PHONY: test testset load hwimages hwimage savesums savesumsset
 

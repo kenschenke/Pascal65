@@ -1,9 +1,9 @@
 (* Test 11 - An overlay unit
-TPU 1 6 1 xxxx ad0f
+TPU 1 7 1 xxxx ad0f
 USE system bf05
 INT 209 c
 COD a3
-HDR UNIT test11 0 0 1
+HDR OVL test11 0 0 1
 IMP LIB system 22
    RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 LOC LBL test11.0
@@ -26,9 +26,9 @@ RTS
 EOM IBU 0
 *)
 
-// $Overlay sets TPU_FLAG_OVERLAY in the TPU's flags, and the flag in the
+// $Overlay sets TPU_FLAG_OVERLAY in the TPU's flags, the flag in the
 // unit's type, so the interface's CRC differs from the same unit's
-// without it. Code generation ignores it for now.
+// without it, and the icode header's kind (HDR OVL).
 
 Unit Test11;
 

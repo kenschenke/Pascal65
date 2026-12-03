@@ -47,7 +47,7 @@ OUT IBS 4
 ONL
 SFH IBS 0 IBS 0
 EOM IBU 0
-TPU 1 6 0 xxxx 9652
+TPU 1 7 0 xxxx 9652
 USE system bf05
 INT 3fd 18
 COD f2
@@ -100,7 +100,7 @@ PSH VDW 4 1 0
 SET IBS 4 IBS 4
 RTS
 EOM IBU 0
-TPU 1 6 0 xxxx 1f5f
+TPU 1 7 0 xxxx 1f5f
 USE system bf05
 USE tpuunit 8556
 USE tpulib 53ee

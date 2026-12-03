@@ -57,7 +57,7 @@ skip:
 .export setRuntimeFeatures, setRuntimeMode, nameBuf, nameLen, addRuntimeFeatures
 
 .import runtimeStackSize, writeLibraries, writeUnits, deleteIfExists
-.import writeFrames, freeFrames, globalSlots, keyValid, keySrc
+.import writeFrames, freeFrames, globalSlots, keyValid, keySrc, modFlags
 
 .data
 
@@ -192,12 +192,13 @@ expName: .res OBJ_NAME_MAX+1
     lda #OBJ_KIND_UNIT
 :   jsr CHROUT
 
-    ; The flags, and the key of the TPU a unit's object was made from
-    ; (objcache.s), so the next build can keep it
-    lda #0
+    ; The flags: an overlay unit's (its icode header), and the key of the
+    ; TPU a unit's object was made from (objcache.s), so the next build
+    ; can keep it
+    lda modFlags
     ldx keyValid
     beq :+
-    lda #OBJ_FLAG_CACHED
+    ora #OBJ_FLAG_CACHED
 :   jsr CHROUT
     ldx #0
 :   lda keySrc,x

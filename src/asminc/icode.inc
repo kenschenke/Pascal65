@@ -51,12 +51,23 @@ setIcodeGlobalSlots = ICODE_BASE + 18   ; the program's level 1 slots in A/X
 ;
 ; The runtime features (RTF_* in asm.inc) are known only once the code is
 ; written, so they are EOM's operand. Code generation ORs the modules'.
+;
+; An overlay unit's (plans/overlays.md) file has ICODE_KIND_OVERLAY. Code
+; outside it reaches it through the runtime's overlay manager: a JSR to one
+; of its routines has ICODE_CALL_OVERLAY as its third operand, and the
+; program's startup calls its init block with OIC, not UIC. Code
+; generation makes the overlay's number the import "name.ovl".
 ICODE_MAGIC0 = $49      ; "IC", as numbers so no charmap changes them
 ICODE_MAGIC1 = $43
-ICODE_VERSION = 6
+ICODE_VERSION = 7
 ICODE_HDR_SLOTS = 7     ; the header's offset of the level 1 slots
 ICODE_KIND_PROGRAM = 0
 ICODE_KIND_UNIT = 1
+ICODE_KIND_OVERLAY = 2  ; an overlay unit
+; JSR's third operand: the kind of routine it calls
+ICODE_CALL_PASCAL = 0   ; a routine of the module, or of a resident unit
+ICODE_CALL_LIBRARY = 1  ; a library's routine
+ICODE_CALL_OVERLAY = 2  ; an overlay unit's routine, from outside the unit
 ICODE_IMPORT_LIBRARY = 1
 ICODE_IMPORT_UNIT = 2
 ICODE_IMPORT_TPU = 3
@@ -158,6 +169,8 @@ IC_SAL          = $3b  ; 0011 1011  1:label of the array declaration block
 IC_UIC          = $3c  ; 0011 1100  1:label - call a unit's init block, which
                        ; pushes the unit's variables (no stack frame)
 IC_EOM          = $3d  ; 0011 1101  1:runtime features (RTF_*) - end of module
+IC_OIC          = $3e  ; 0011 1110  1:label - call an overlay unit's init
+                       ; block through the overlay manager (as UIC)
 
 ; These instructions take two operands
 IC_MASK_BINARY  = $40  ; 0100 0000
@@ -188,7 +201,7 @@ IC_BWA          = $85  ; 1000 0101  1:leftType, 2:rightType, 3:resultType (bitwi
 IC_BWO          = $86  ; 1000 0110  1:leftType, 2:rightType, 3:resultType (bitwise or)
 IC_BSL          = $87  ; 1000 0111  1:leftType, 2:rightType, 3:resultType (bitwise left-shift)
 IC_BSR          = $88  ; 1000 1000  1:leftType, 2:rightType, 3:resultType (bitwise right-shift)
-IC_JSR          = $89  ; 1000 1001  1:routineLabel, 2:routineLevel, 3:isLibraryRtn
+IC_JSR          = $89  ; 1000 1001  1:routineLabel, 2:routineLevel, 3:ICODE_CALL_*
 IC_PRP          = $8a  ; 1000 1010  1:routineLabel, 2:routineLevel, 3:isLibraryRtn
 IC_BWX          = $8b  ; 1000 1011  1:leftType, 2:rightType, 3:resultType (bitwise xor)
 IC_DAT          = $8c  ; 1000 1100  1:type, 2:label, 3:length - data segment

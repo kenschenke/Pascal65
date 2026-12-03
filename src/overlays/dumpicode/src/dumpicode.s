@@ -20,6 +20,7 @@ tempFn2:
 strHdr: .asciiz "HDR "
 strPrg: .asciiz "PRG "
 strUnit: .asciiz "UNIT "
+strOvl: .asciiz "OVL "
 strBadHdr: .asciiz "BAD HEADER"
 strImpLib: .asciiz "IMP LIB "
 strImpUnit: .asciiz "IMP UNIT "
@@ -195,7 +196,7 @@ L3: lda #1
 .endproc
 
 ; This routine dumps the icode file's header (icode.inc) as one line:
-;    HDR PRG|UNIT name mode stacksize slots
+;    HDR PRG|UNIT|OVL name mode stacksize slots
 ; with the mode, stack size and level 1 slots in hex. If the file isn't
 ; icode of this version it dumps BAD HEADER and returns with the carry set.
 .proc dumpHeader
@@ -216,11 +217,16 @@ BX: jmp BD
     jsr CHRIN
     cmp #ICODE_KIND_UNIT
     beq :+
+    cmp #ICODE_KIND_OVERLAY
+    beq :++
     lda #<strPrg
     ldx #>strPrg
-    bra :++
+    bra :+++
 :   lda #<strUnit
     ldx #>strUnit
+    bra :++
+:   lda #<strOvl
+    ldx #>strOvl
 :   jsr printz
 
     ; The mode, the stack size and the slots, read before the name that

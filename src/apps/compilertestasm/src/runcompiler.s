@@ -24,7 +24,7 @@
 .include "ast.inc"
 .include "tpu.inc"
 
-.export runCompiler, unitList, madeUnits, makeRebuild, genUnits
+.export runCompiler, unitList, madeUnits, makeRebuild, genUnits, objOnly
 
 .import initTokenizer, initParser, initResolver, initTypeCheck, errorCount
 .import initIcode, initCodeGen, initLinker, freeUnits, tokenizeAndParseUnits
@@ -59,6 +59,7 @@ madeLen: .res 1
 GEN_MAX = 64
 genUnits: .res GEN_MAX + 1     ; the units the last code generation made
 makeRebuild: .res 1             ; non-zero: rebuild every unit, then clear
+objOnly: .res 1                 ; non-zero: no linking (objTests)
 
 .code
 
@@ -369,6 +370,17 @@ L2: jsr setCodeGenProgramChain
     jsr astFree
 
     jsr freeUnits
+
+    ; An object test (objTests in compiletests.s) stops before the
+    ; linker, leaving the object files on the disk
+    lda objOnly
+    beq :+
+    lda errorCount
+    beq L0
+    jmp failTests
+L0: lda #13
+    jmp CHROUT
+:
 
     ; A program the compiler must refuse may be refused by the linker
     lda expectedError

@@ -321,3 +321,13 @@ RT_SUBINLINE            = RT_BASE + 417
 RT_PUSHFRAMECALL2       = RT_BASE + 420
 RT_CALLROUTINE2         = RT_BASE + 423
 RT_CALLLIBROUTINE2      = RT_BASE + 426
+; The overlay manager's calls (plans/overlays.md). Code generation writes
+; them, but the runtime has no entries for them until Phase 4, which grows
+; RT_JMPTBL_SIZE, so no program that uses one links yet. Each JSR is
+; followed by inline bytes, the overlay's number filled in by the linker:
+;    RT_CALLOVLROUTINE   level, overlay, address (2 bytes)
+;    RT_CALLOVLROUTINE2  overlay, address (2): a routine at level 2
+;    RT_CALLOVLINIT      overlay, address (2): a unit's init block (OIC)
+RT_CALLOVLROUTINE       = RT_BASE + 429
+RT_CALLOVLROUTINE2      = RT_BASE + 432
+RT_CALLOVLINIT          = RT_BASE + 435

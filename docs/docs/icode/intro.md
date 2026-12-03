@@ -40,8 +40,8 @@ byte first.
 |Offset|Size|Contents                                               |
 |------|----|-------------------------------------------------------|
 |0     |2   |"IC" ($49, $43)                                        |
-|2     |1   |The format's version, 5                                |
-|3     |1   |The kind: 0 for a program, 1 for a unit                |
+|2     |1   |The format's version, 7                                |
+|3     |1   |The kind: 0 a program, 1 a unit, 2 an overlay unit     |
 |4     |1   |The runtime mode: 0 dynamic, 1 static (a unit's is 0)   |
 |5     |2   |The runtime stack size (a unit's is 0)                 |
 |7     |2   |The module's own global (level 1) slots                |
@@ -192,6 +192,7 @@ The following instructions take one operand.
 |[MEM](../mne/mem)    |3a       |0011 1010   |Reads a value from a memory location |
 |[NEG](../mne/neg)    |22       |0010 0010   |Negate value at top of stack         |
 |[NEW](../mne/new)    |2b       |0010 1011   |Allocate memory from the heap        |
+|[OIC](../mne/oic)    |3e       |0011 1110   |Call an overlay unit's init block    |
 |[OUT](../mne/out)    |2a       |0010 1010   |Output a value                       |
 |[PPF](../mne/ppf)    |24       |0010 0100   |Push stack frame for a routine ptr   |
 |[PRE](../mne/pre)    |28       |0010 1000   |Calcuate the predecessor of the value|

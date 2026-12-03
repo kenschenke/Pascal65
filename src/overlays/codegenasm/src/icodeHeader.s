@@ -11,9 +11,10 @@
 
 .include "icode.inc"
 .include "ast.inc"
+.include "linker.inc"
 .include "zeropage.inc"
 
-.export readIcodeHeader, readUnitHeader, modName
+.export readIcodeHeader, readUnitHeader, modName, modFlags
 
 .import readIcodeByte, readStatus, runtimeStackSize, setRuntimeMode
 .import nameBuf, nameLen
@@ -25,6 +26,7 @@
 globalSlots: .res 2         ; the module's own level 1 slots
 modName: .res ICODE_MAX_NAME+1 ; a unit file's module name, null-terminated
 modLen: .res 1
+modFlags: .res 1            ; the object file's OBJ_FLAG_OVERLAY, or 0
 
 .code
 
@@ -48,6 +50,7 @@ modLen: .res 1
     jsr readIcodeByte
     cmp #ICODE_KIND_PROGRAM
     bne BD
+    sta modFlags                ; a program isn't an overlay
 
     jsr readIcodeByte
     jsr setRuntimeMode
@@ -88,7 +91,8 @@ BD: sec
 
 ; This routine reads the header of a Pascal unit's own icode file. It
 ; keeps only the unit's name, null-terminated in modName: its frame is
-; "name.frame". The runtime mode, stack size and slots are the program's.
+; "name.frame", and whether it is an overlay, in modFlags for its object
+; file. The runtime mode, stack size and slots are the program's.
 ; The carry is set if it isn't a unit's icode of this version.
 .proc readUnitHeader
     jsr readIcodeByte
@@ -101,8 +105,13 @@ BD: sec
     cmp #ICODE_VERSION
     bne BD
     jsr readIcodeByte
+    ldx #0
     cmp #ICODE_KIND_UNIT
+    beq :+
+    cmp #ICODE_KIND_OVERLAY
     bne BD
+    ldx #OBJ_FLAG_OVERLAY
+:   stx modFlags
 
     ; The mode, stack size and slots
     ldx #5

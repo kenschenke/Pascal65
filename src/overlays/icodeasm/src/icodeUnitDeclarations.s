@@ -55,10 +55,26 @@ L1: ldq thisUnit
     jsr unitVariables
     bra NX
 
-    ; UIC: the unit's init block
-UN: jsr formatInitLabel
+    ; UIC: the unit's init block, or OIC for an overlay unit's, which
+    ; isn't in memory until the overlay manager loads it
+UN: ldz #decl::type
+    neg
+    neg
+    nop
+    lda (ptr1),z
+    stq ptr2
+    ldz #type::flags
+    nop
+    lda (ptr2),z
+    and #TYPE_FLAG_ISOVERLAY
+    pha
+    jsr formatInitLabel
     jsr icodeOper1Label
-    lda #IC_UIC
+    pla
+    beq :+
+    lda #IC_OIC - IC_UIC
+:   clc
+    adc #IC_UIC
     jsr icodeWriteInstruction
 
 NX: ldq thisUnit

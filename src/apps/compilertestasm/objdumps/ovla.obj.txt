@@ -1,0 +1,13 @@
+OBJ UNIT ovla v6 rt4 OVERLAY CACHED
+SYM ovla.0
+SYM ovla.4
+SYM ovla.3
+IMP ovlb.ovl
+IMP ovlb.3
+IMP ovlb.frame
+IMP ovlr.2
+IMP ovla.frame
+CALL CALLOVLROUTINE2 ovlb.ovl ovlb.3
+CALL CALLROUTINE2 local
+CALL CALLROUTINE2 ovlr.2
+CALL CALLROUTINE2 ovla.4
