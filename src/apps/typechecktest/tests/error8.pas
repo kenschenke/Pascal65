@@ -9,7 +9,13 @@ Type
 Var
     d1, d2 : TDyn;
     a : Array Of Integer;
+    db : Array Of Byte;
     s1, s2 : TStat;
+    s3 : Array[1..5] Of Integer;
+    s0 : Array[0..4] Of Integer;
+    s6 : Array[1..6] Of Integer;
+    sb : Array[1..5] Of Byte;
+    sc : Array['a'..'e'] Of Integer;
     i : Integer;
     lit : Array Of Integer = (1, 2, 3, 4, 5, 6, 7);
     litd : TDyn = (10, 20);
@@ -32,10 +38,34 @@ Begin
     d1[0] := s1[2];
     a[i] := lit[i] + litd[i];
 
-    // Whole-array assignment is not
-    d1 := d2;                   (* $ExpectError 70 *)
-    s1 := s2;                   (* $ExpectError 70 *)
-    a := d1;                    (* $ExpectError 70 *)
+    // So is whole-array assignment, with the same element type and,
+    // if static, the same bounds. The declared type needn't match.
+    d1 := d2;
+    s1 := s2;
+    a := d1;
+    d1 := a;
+    s1 := s3;
+    s3 := s2;
+
+    // Static to dynamic and dynamic to static
+    s1 := d1;                   (* $ExpectError 72 *)
+    d1 := s1;                   (* $ExpectError 72 *)
+    a := s3;                    (* $ExpectError 72 *)
+
+    // Different bounds or index types
+    s1 := s0;                   (* $ExpectError 38 *)
+    s1 := s6;                   (* $ExpectError 38 *)
+    s6 := s1;                   (* $ExpectError 38 *)
+    s1 := sc;                   (* $ExpectError 38 *)
+
+    // Different element types
+    s1 := sb;                   (* $ExpectError 38 *)
+    d1 := db;                   (* $ExpectError 38 *)
+    db := a;                    (* $ExpectError 38 *)
+
+    // An array takes only an array
+    s1 := i;                    (* $ExpectError 38 *)
+    d1 := 5;                    (* $ExpectError 38 *)
 
     // Static and dynamic array arguments must match the parameter
     TakeDyn(d1);

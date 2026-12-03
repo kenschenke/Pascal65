@@ -26,7 +26,7 @@ exprOffset = rtnTypePtrOffset + 4
 .import getTypeConversion, checkArraysSameType, isTypeInteger
 .import checkIntegerPrecisionWarning
 .import checkForwardVsFormalDeclaration, isAssignableToString
-.import isDynamicArray
+.import isDynamicArray, isSameType
 .import followPtr1, loadQPtr1, loadQPtr2, loadQPtr3, loadQPtr4, typeErrIncompatible, typeErrInvalidType, typeErrParamCount
 
 .bss
@@ -613,26 +613,20 @@ OK: clc
     rts
 .endproc
 
-; A record's fields are in its symbol table, so two record types are the
-; same if they have the same table. ptr1 is the parameter's base type.
+; The argument's record type must be the parameter's (isSameType). ptr1
+; is the parameter's base type, and the argument's type is on top of the
+; stack.
 .proc checkRecordParam
-    ; Compare paramType.symtab with argType's
-    ldz #type::symtab
-    jsr loadQPtr1
-    stq paramSub
     ldq stackPointer
-    jsr getRecordSymtab
-    stq ptr4
-    ldx #0
-:   lda paramSub,x
-    cmp ptr4,x
-    bne :+
-    inx
-    cpx #4
-    bne :-
-    rts
-:   jsr typeErrInvalidType
-    rts
+    stq ptr2
+    ldq ptr1
+    jsr pushQ
+    ldq ptr2
+    jsr pushQ
+    jsr isSameType
+    beq :+
+    jsr typeErrInvalidType
+:   rts
 .endproc
 
 ; This routine returns the symbol table of the record type in Q, or zero

@@ -47,7 +47,8 @@
 .export runTest, unitList, printLine
 .import testFail
 
-.import initTokenizer, initParser, viewDump, getKey, errorCount
+.import initTokenizer, initParser, viewDump, getKey, errorCount, errorNum
+.import errorLine
 .import tokenizeAndParseUnits, initResolver, initShowTree, freeUnits, resetTicks, getTicks
 .import initTypeCheck, initDumpAst, printMilliseconds, totalTicks
 
@@ -86,7 +87,8 @@ strResolving: .asciiz "Resolving, "
 strTypeChecking: .asciiz "Type Checking, "
 strDumping: .asciiz "Dumping AST, "
 strPass: .asciiz "Pass"
-strErrorCount: .asciiz "Errors encountered - press a key"
+strErrorCount: .asciiz "Errors encountered"
+strFirstError: .asciiz "First error, number and line: "
 
 .code
 
@@ -350,7 +352,40 @@ strErrorCount: .asciiz "Errors encountered - press a key"
     lda #<strErrorCount
     ldx #>strErrorCount
     jsr printLine
+    lda #13
+    jsr CHROUT
+
+    ; The first error's number and line, so the screen dump says why
+    lda #<strFirstError
+    ldx #>strFirstError
+    jsr printLine
+    lda errorNum
+    jsr printInt8
+    lda #' '
+    jsr CHROUT
+    lda errorLine
+    sta intOp1
+    lda errorLine+1
+    sta intOp1+1
+    lda #<intBuf
+    ldx #>intBuf
+    jsr writeInt16
+    lda #<intBuf
+    ldx #>intBuf
+    jsr printLine
     jmp testFail
+
+; Prints the byte in A as a decimal number
+printInt8:
+    sta intOp1
+    lda #0
+    sta intOp1+1
+    lda #<intBuf
+    ldx #>intBuf
+    jsr writeInt16
+    lda #<intBuf
+    ldx #>intBuf
+    jmp printLine
 .endproc
 
 .proc compareLines

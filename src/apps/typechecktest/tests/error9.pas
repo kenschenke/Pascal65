@@ -8,7 +8,9 @@ Type
     Colors = (Red, Green, Blue);
     Shades = (Light, Dark);
     TRec1 = Record a : Integer; End;
-    TRec2 = Record a : Integer; End;
+    PRec1 = ^TRec1;
+    Small = 1..10;
+    Medium = 1..1000;
 
 Var
     i : Integer;
@@ -22,10 +24,10 @@ Procedure OtherType(a : Integer); Forward;
 Procedure OtherArray(a : TStat); Forward;
 Function RetStr : String; Forward;
 Function RetColor : Colors; Forward;
-Function RetRec : TRec1; Forward;
+Function RetPtr : PRec1; Forward;
 Function RetReal : Integer; Forward;
 Function RetEnum : Colors; Forward;
-Function RetOtherRec : TRec1; Forward;
+Function RetSub : Small; Forward;
 Function RetChar(a : Integer) : Char; Forward;
 
 Procedure Same(a : Integer; b : Char); Begin i := 1; End;
@@ -39,10 +41,12 @@ Procedure OtherArray(a : TOther); Begin i := 1; (* $ExpectError 35 *) End;
 // Return types
 Function RetStr : String; Begin RetStr := 'a'; End;
 Function RetColor : Colors; Begin RetColor := Red; End;
-Function RetRec : TRec1; Begin i := 1; End;
+// A function can't return a record (error test 26), so RetPtr and RetSub
+// stand in for the records these were
+Function RetPtr : PRec1; Begin i := 1; End;
 Function RetReal : Real; Begin i := 1; (* $ExpectError 35 *) End;
 Function RetEnum : Shades; Begin i := 1; (* $ExpectError 35 *) End;
-Function RetOtherRec : TRec2; Begin i := 1; (* $ExpectError 35 *) End;
+Function RetSub : Medium; Begin i := 1; (* $ExpectError 35 *) End;
 Function RetChar(a : Integer) : Byte; Begin i := 1; (* $ExpectError 35 *) End;
 
 // A routine without a forward declaration
