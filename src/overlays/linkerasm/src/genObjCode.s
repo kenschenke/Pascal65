@@ -19,18 +19,21 @@
 ;      libraries (loadLibrary.s), frames (frames.s) and units. The code is
 ;      read last, in step 3.
 ;   2. Lay out. Place the runtime (runtime.s), then each library, which
-;      defines a symbol at each of its slots, then the modules, the program
-;      first, then the runtime's BSS (runtimeBss.s). The modules' exports
-;      and the frames are defined once the modules are placed. Every import
-;      must then have an address, and the program must fit below the
-;      ceiling.
+;      defines a symbol at each of its slots, then the resident modules,
+;      the program first, then the runtime's BSS (runtimeBss.s). With
+;      overlay units, the overlay table follows, then the window, at the
+;      next page, where every overlay unit is placed (layoutOverlays). The
+;      modules' exports and the frames are defined once the modules are
+;      placed. Every import must then have an address, and the program
+;      must fit below the ceiling.
 ;   3. Write. The BASIC line, the runtime and the libraries, then each
-;      module's code, patching each relocation with its address, then the
-;      BSS.
+;      resident module's code, patching each relocation with its address,
+;      then the BSS and the overlay table. Then each overlay unit's code,
+;      patched the same way, to the overlay file (rtlayout.inc).
 ;
 ; A bad object file is errObjFileInvalid. Any error stops the link. The
-; program's object file is deleted, and an error leaves no PRG. A unit's
-; stays beside its TPU, for the next build.
+; program's object file is deleted, and an error leaves no PRG and no
+; overlay file. A unit's stays beside its TPU, for the next build.
 
 .include "c64.inc"
 .include "asm.inc"
@@ -44,6 +47,7 @@
 
 OBJ_FILENUM = 2
 PRG_FILENUM = 3
+OVL_FILENUM = 4
 
 MAX_UNITS = 16              ; as code generation's (imports.s there)
 MAX_MODULES = MAX_UNITS + 1 ; the program, then its units
@@ -54,13 +58,13 @@ UNIT_NAME_SIZE = 13         ; a unit's name and a zero
 
 .import sortLinkerTags
 .import initImports, readImports, importAddress, checkImports, freeImports
-.import symName, allocImports, deferSymbol, defineDeferred
+.import symName, allocImports, deferSymbol, defineDeferred, defineSymbol
 .import mapImport, setImportMap
 .import initLibraries, readLibraryList, layoutLibraries, writeLibraries
 .import freeLibraries
 .import readFrames, setGlobalSlots, checkSlots
 .import layoutRuntime, writeRuntime, codeCeiling
-.import defineLinkerSymbols, writeRuntimeBss, RTBSS_LEN: zp
+.import defineLinkerSymbols, writeRuntimeBss
 
 .bss
 
@@ -85,6 +89,8 @@ modBase: .res MAX_MODULES * 2   ; its address
 modStart: .res MAX_MODULES * 2  ; the offset of its code in its file
 modTags: .res MAX_MODULES * 4   ; its relocations, sorted (a membuf)
 modMap: .res MAX_MODULES * 4    ; its imports' numbers (imports.s)
+modOvl: .res MAX_MODULES        ; its overlay's number, or 0 if resident
+modOvlOff: .res MAX_MODULES * 2 ; an overlay's offset in the cache
 filePos: .res 2             ; bytes read from the object file
 bssLeft: .res 2
 qTmp: .res 4
@@ -96,6 +102,18 @@ tagToFix: .res .sizeof(TAGTOFIX)
 prgFilename: .res 17
 strbuf: .res 22
 readStatus: .res 1
+outFile: .res 1             ; the file writeModule writes to
+
+; The overlays (rtlayout.inc)
+numOvls: .res 1
+imageEnd: .res 3            ; the heap's bottom: the image's or window's end
+winBase: .res 2             ; the window's address
+winSize: .res 2             ; its size, the largest overlay's
+cacheSize: .res 2           ; the overlays' total length
+ovlLen: .res 2              ; an overlay's length (modLength)
+baseLen: .res 1             ; prgFilename's length without ".prg"
+ovlFilename: .res OVLTAB_NAME_LEN
+delName: .res 2             ; the file deleteFile deletes
 
 .data
 
@@ -105,6 +123,9 @@ objHeader2:
 
 pasExt: .asciiz ".pas"
 prgExt: .asciiz ".prg"
+ovlExt: .asciiz ".ovl"
+strOvlTable: .asciiz "ovltable"
+strHeapBottom: .asciiz "heapbottom"
 strProgObj: .asciiz "zztmp"
 strObjExt: .asciiz ".obj"
 strRead: .asciiz ",s,r"
@@ -142,9 +163,14 @@ prgStub2:
     lda #0
     sta numUnits
     sta objFeatures
+    sta numOvls
     ldx #MAX_MODULES * 4 - 1
 :   sta modTags,x
     sta modMap,x
+    dex
+    bpl :-
+    ldx #MAX_MODULES - 1
+:   sta modOvl,x
     dex
     bpl :-
 
@@ -163,8 +189,8 @@ L1: jsr readModule
     bra :+
 BD: jmp objFileInvalid
 
-    ; 2. Lay out: the runtime, the libraries, the modules and the BSS. The
-    ; level 1 slots must fit first (frames.s).
+    ; 2. Lay out: the runtime, the libraries, the resident modules, the
+    ; BSS, then the overlays. The level 1 slots must fit first (frames.s).
 :   jsr checkSlots
     bcs ER
     jsr layoutRuntime
@@ -179,10 +205,12 @@ BD: jmp objFileInvalid
     jsr layoutLibraries
     bcs ER
     jsr layoutModules
-    jsr defineDeferred
     lda modEnd
     ldx modEnd+1
     jsr defineLinkerSymbols
+    jsr layoutOverlays          ; after the BSS, at A/X
+    bcs ER
+    jsr defineDeferred
     jsr checkImports
     bcs ER
     jsr checkCodeSize
@@ -191,6 +219,8 @@ ER: jmp finish
 
     ; 3. Write the PRG: its load address and the BASIC line
 :   jsr openPrgFile
+    lda #PRG_FILENUM
+    sta outFile
     ldx #PRG_FILENUM
     jsr CHKOUT
     lda #<LINK_CODE_BASE
@@ -222,24 +252,29 @@ ER: jmp finish
     jmp prgError
 :   jsr writeLibraries
 
-    ; Each module's code and BSS
+    ; Each resident module's code and BSS
     lda #0
     sta curMod
-L2: jsr writeModule
-    lda curMod
+L2: ldx curMod
+    lda modOvl,x
+    bne :+
+    jsr writeModule
+:   lda curMod
     cmp numUnits
     beq :+
     inc curMod
     bra L2
 
-    ; The runtime's BSS
+    ; The runtime's BSS and the overlay table
 :   ldx #PRG_FILENUM
     jsr CHKOUT
     jsr writeRuntimeBss
+    jsr writeOvlTable
 
-    ; Close the output PRG file
+    ; Close the output PRG file, then write the overlays
     lda #PRG_FILENUM
     jsr CLOSE
+    jsr writeOvlFile
     ; Fall through
 .endproc
 
@@ -343,22 +378,9 @@ L1: jsr modOffset4
     inx
     bra :-
 
-    ; ptr1 = unitNames + (curMod - 1) * UNIT_NAME_SIZE
-UN: lda #<unitNames
-    sta ptr1
-    lda #>unitNames
-    sta ptr1+1
-    ldx curMod
-:   dex
-    beq :+
-    lda ptr1
-    clc
-    adc #UNIT_NAME_SIZE
-    sta ptr1
-    bcc :-
-    inc ptr1+1
-    bra :-
-:   ldy #0
+UN: jsr unitNamePtr
+    ldx #0
+    ldy #0
 :   lda (ptr1),y
     beq :+
     sta strbuf,x
@@ -373,6 +395,26 @@ UN: lda #<unitNames
     iny
     bra :-
 DN: rts
+.endproc
+
+; This routine points ptr1 at unit module curMod's name in unitNames:
+; unitNames + (curMod - 1) * UNIT_NAME_SIZE
+.proc unitNamePtr
+    lda #<unitNames
+    sta ptr1
+    lda #>unitNames
+    sta ptr1+1
+    ldx curMod
+:   dex
+    beq :+
+    lda ptr1
+    clc
+    adc #UNIT_NAME_SIZE
+    sta ptr1
+    bcc :-
+    inc ptr1+1
+    bra :-
+:   rts
 .endproc
 
 ; This routine opens module curMod's object file to read, on OBJ_FILENUM,
@@ -521,9 +563,10 @@ DN: sec
     rts
 .endproc
 
-; This routine lays out the modules from the address in A/X: each one's
-; code, then its BSS, the program first. Their addresses go in modBase and
-; the address after them in modEnd.
+; This routine lays out the resident modules from the address in A/X: each
+; one's code, then its BSS, the program first. Their addresses go in
+; modBase and the address after them in modEnd. layoutOverlays places the
+; overlay units.
 .proc layoutModules
     sta modEnd
     stx modEnd+1
@@ -531,7 +574,10 @@ DN: sec
     stx progBase+1
     lda #0
     sta curMod
-L1: jsr modOffset2
+L1: ldx curMod
+    lda modOvl,x
+    bne NX
+    jsr modOffset2
     lda modEnd
     sta modBase,x
     clc
@@ -548,12 +594,276 @@ L1: jsr modOffset2
     lda modEnd+1
     adc modBss+1,x
     sta modEnd+1
-    lda curMod
+NX: lda curMod
     cmp numUnits
     beq :+
     inc curMod
     bra L1
 :   rts
+.endproc
+
+; This routine places the overlay units, once the runtime's BSS ends at
+; the address in A/X (rtlayout.inc). With none, that is the heap's
+; bottom. Otherwise the overlay table goes there ("ovltable") and the
+; window at the next page, as large as the largest overlay. Each overlay
+; unit is placed at the window, numbered from 1 in the units' order
+; ("name.ovl") and given the next offset in the cache. The heap's bottom
+; ("heapbottom") is the window's end. If the overlays don't fit the cache,
+; errOverlayCacheOverflow is reported and the carry is set.
+.proc layoutOverlays
+    sta imageEnd
+    stx imageEnd+1
+    lda #0
+    sta imageEnd+2
+    lda numOvls
+    bne :+
+    clc
+    rts
+
+    ; The table, where the BSS ends
+:   ldx #0
+:   lda strOvlTable,x
+    sta symName,x
+    beq :+
+    inx
+    bra :-
+:   lda imageEnd
+    ldx imageEnd+1
+    jsr defineSymbol
+
+    ; The window, at the page after the table
+    lda numOvls
+    asl a
+    asl a
+    .assert OVLENT_SIZE = 4, error, "layoutOverlays multiplies by 4"
+    clc
+    adc #OVLTAB_ENTRIES
+    clc
+    adc imageEnd
+    sta winBase
+    lda imageEnd+1
+    adc #0
+    sta winBase+1
+    lda winBase
+    beq :+
+    lda #0
+    sta winBase
+    inc winBase+1
+
+:   lda #0
+    sta winSize
+    sta winSize+1
+    sta cacheSize
+    sta cacheSize+1
+    sta curMod
+L1: ldx curMod
+    lda modOvl,x
+    beq NX
+    jsr placeOverlay
+    bcs OV
+NX: lda curMod
+    cmp numUnits
+    beq :+
+    inc curMod
+    bra L1
+
+    ; The heap's bottom, the window's end
+:   lda winBase
+    clc
+    adc winSize
+    sta imageEnd
+    lda winBase+1
+    adc winSize+1
+    sta imageEnd+1
+    lda #0
+    adc #0
+    sta imageEnd+2
+    ldx #0
+:   lda strHeapBottom,x
+    sta symName,x
+    beq :+
+    inx
+    bra :-
+:   lda imageEnd
+    ldx imageEnd+1
+    jsr defineSymbol
+    clc
+    rts
+
+OV: lda #errOverlayCacheOverflow
+    ldx #0
+    ldy #0
+    jsr compilerError
+    sec
+    rts
+.endproc
+
+; This routine places overlay unit curMod at the window, at the cache's
+; end, and defines "name.ovl" as its number. The carry is set if the
+; cache overflows.
+.proc placeOverlay
+    ; Its address is the window's, and its offset the cache's length
+    jsr modOffset2
+    lda winBase
+    sta modBase,x
+    lda winBase+1
+    sta modBase+1,x
+    lda cacheSize
+    sta modOvlOff,x
+    lda cacheSize+1
+    sta modOvlOff+1,x
+
+    ; It must fit the cache
+    jsr modLength
+    bcs OV
+    lda cacheSize
+    clc
+    adc ovlLen
+    sta cacheSize
+    lda cacheSize+1
+    adc ovlLen+1
+    sta cacheSize+1
+    bcs OV
+    .assert <OVL_CACHE_SIZE = 0, error, "OVL_CACHE_SIZE isn't whole pages"
+    cmp #>OVL_CACHE_SIZE
+    bcc :+
+    bne OV
+    lda cacheSize
+    bne OV
+
+    ; The window is the largest overlay's size
+:   lda winSize
+    cmp ovlLen
+    lda winSize+1
+    sbc ovlLen+1
+    bcs :+
+    lda ovlLen
+    sta winSize
+    lda ovlLen+1
+    sta winSize+1
+
+    ; "name.ovl" is its number
+:   jsr unitNamePtr
+    ldy #0
+:   lda (ptr1),y
+    beq :+
+    sta symName,y
+    iny
+    bra :-
+:   ldx #0
+:   lda ovlExt,x
+    sta symName,y
+    beq :+
+    inx
+    iny
+    bra :-
+:   ldx curMod
+    lda modOvl,x
+    ldx #0
+    jsr defineSymbol
+    clc
+    rts
+
+OV: sec
+    rts
+.endproc
+
+; This routine puts module curMod's length, its code and BSS, in ovlLen.
+; The carry is set if it is 64K or more.
+.proc modLength
+    jsr modOffset2
+    lda modCode,x
+    clc
+    adc modBss,x
+    sta ovlLen
+    lda modCode+1,x
+    adc modBss+1,x
+    sta ovlLen+1
+    rts
+.endproc
+
+; This routine writes the overlay table (rtlayout.inc) to the PRG, if
+; there are overlays
+.proc writeOvlTable
+    lda numOvls
+    bne :+
+    rts
+:   ldx #PRG_FILENUM
+    jsr CHKOUT
+    lda numOvls
+    jsr CHROUT
+    lda winBase
+    jsr CHROUT
+    lda winBase+1
+    jsr CHROUT
+    lda cacheSize
+    jsr CHROUT
+    lda cacheSize+1
+    jsr CHROUT
+    ldx #0
+:   lda ovlFilename,x
+    jsr CHROUT
+    inx
+    cpx #OVLTAB_NAME_LEN
+    bne :-
+    .assert OVLTAB_ENTRIES = 5 + OVLTAB_NAME_LEN, error, "table moved"
+
+    ; Each overlay's offset and length, in number order
+    lda #0
+    sta curMod
+L1: ldx curMod
+    lda modOvl,x
+    beq NX
+    jsr modLength
+    jsr modOffset2
+    lda modOvlOff,x
+    jsr CHROUT
+    jsr modOffset2
+    lda modOvlOff+1,x
+    jsr CHROUT
+    lda ovlLen
+    jsr CHROUT
+    lda ovlLen+1
+    jsr CHROUT
+NX: lda curMod
+    cmp numUnits
+    beq :+
+    inc curMod
+    bra L1
+:   rts
+.endproc
+
+; This routine writes the overlay file, if there are overlays: a load
+; address of $0000, then each overlay unit's code and BSS, in number order
+.proc writeOvlFile
+    lda numOvls
+    bne :+
+    rts
+:   lda #<ovlFilename
+    ldx #>ovlFilename
+    ldy #OVL_FILENUM
+    jsr openWrite
+    lda #OVL_FILENUM
+    sta outFile
+    ldx #OVL_FILENUM
+    jsr CHKOUT
+    lda #0
+    jsr CHROUT
+    lda #0
+    jsr CHROUT
+    lda #0
+    sta curMod
+L1: ldx curMod
+    lda modOvl,x
+    beq :+
+    jsr writeModule
+:   lda curMod
+    cmp numUnits
+    beq :+
+    inc curMod
+    bra L1
+:   lda #OVL_FILENUM
+    jmp CLOSE
 .endproc
 
 ; This routine writes module curMod's code to the PRG, patching each
@@ -617,7 +927,7 @@ L1: lda readStatus
     ; Copy a byte from the object file
     jsr readByte
     pha
-    ldx #PRG_FILENUM
+    ldx outFile
     jsr CHKOUT
     pla
     jsr CHROUT
@@ -634,7 +944,7 @@ L2: lda toGo
     ; Copy a byte from the object file
 L3: jsr readByte
     pha
-    ldx #PRG_FILENUM
+    ldx outFile
     jsr CHKOUT
     pla
     jsr CHROUT
@@ -658,7 +968,7 @@ L3: jsr readByte
     ; The module's BSS
 DN: lda #OBJ_FILENUM
     jsr CLOSE
-    ldx #PRG_FILENUM
+    ldx outFile
     jsr CHKOUT
     jsr modOffset2
     lda modBss,x
@@ -697,7 +1007,7 @@ B2: rts
     bra :+
 BD2: jmp BD
 
-    ; The kind and the flags, which aren't used yet
+    ; The kind and the flags: an overlay unit gets the next number
 :   jsr readByte
     ldx curMod
     beq :+
@@ -707,6 +1017,14 @@ BD2: jmp BD
 :   cmp #OBJ_KIND_PROGRAM
     bne BD2
 :   jsr readByte
+    ldx curMod
+    beq RK
+    and #OBJ_FLAG_OVERLAY
+    beq RK
+    inc numOvls
+    lda numOvls
+    sta modOvl,x
+RK:
 
     ; A unit's TPU's key, which only code generation reads
     ldx #4
@@ -831,31 +1149,34 @@ DN: rts
 
 ; This routine checks that the program fits in memory. The runtime stack
 ; grows down from the ceiling (codeCeiling) and the heap runs from the end
-; of the image up to the heap's MAT, four bytes below the stack. If less
+; of the image (imageEnd, which layoutOverlays set: the overlay window's
+; end, if there are overlays) up to the heap's MAT, four bytes below the
+; stack. If less
 ; than MIN_HEAP_SIZE bytes are left for the heap, errCodeSegmentOverflow
 ; (static) or errCodeSegmentOverflowDyn (dynamic) is reported, followed by
 ; a line saying how many bytes too large the program is, and the carry is
 ; set. Otherwise the carry is clear.
 .proc checkCodeSize
-    ; intOp1/intOp2 (32 bits) = the modules' end + the runtime's BSS +
-    ; the stack + 4 + MIN_HEAP_SIZE
+    ; intOp1/intOp2 (32 bits) = the image's end (the runtime's BSS's, or
+    ; the overlay window's) + the stack + 4 + MIN_HEAP_SIZE
     lda #0
-    sta intOp2
     sta intOp2+1
     sta intOp32+2
     sta intOp32+3
-    lda modEnd
+    lda imageEnd+2
+    sta intOp2
+    lda imageEnd
     sta intOp1
-    lda modEnd+1
+    lda imageEnd+1
     sta intOp1+1
     lda stackSize
     sta intOp32
     lda stackSize+1
     sta intOp32+1
     jsr addOp32
-    lda #<(RTBSS_LEN + 4 + MIN_HEAP_SIZE)
+    lda #<(4 + MIN_HEAP_SIZE)
     sta intOp32
-    lda #>(RTBSS_LEN + 4 + MIN_HEAP_SIZE)
+    lda #>(4 + MIN_HEAP_SIZE)
     sta intOp32+1
     jsr addOp32
 
@@ -970,6 +1291,9 @@ ER: ldq intOp1
 ;
 ; If the source filename ends in ".pas",
 ; drop the extension and use that for the PRG filename.
+;
+; The overlay file's name (ovlFilename) is the PRG's without ".prg", at
+; most 12 characters, and ".ovl", null-filled.
 .proc formatPrgFilename
     sta ptr1
     stx ptr1+1
@@ -987,7 +1311,11 @@ L1: lda (ptr1),y
 L2: jsr doesFilenameEndWithPas
     bne L3
     jsr dropPasExtension
-    rts
+    ldy #0
+:   lda prgFilename,y
+    beq L5
+    iny
+    bne :-
 
     ; Is the filename > 12 characters long?
 L3: ldy #0
@@ -998,13 +1326,40 @@ L3: ldy #0
 :   cpy #12
     bcc L4
     ldy #12
-L4: ldx #0
+L4: sty baseLen
+    ldx #0
 :   lda prgExt,x
     sta prgFilename,y
     beq :+
     inx
     iny
     bne :-
+:   bra OV
+
+    ; A ".pas" name is at most 12 characters without it
+L5: sty baseLen
+
+    ; The overlay file's name
+OV: ldx #0
+    lda #0
+:   sta ovlFilename,x
+    inx
+    cpx #OVLTAB_NAME_LEN
+    bne :-
+    ldx #0
+:   cpx baseLen
+    beq :+
+    lda prgFilename,x
+    sta ovlFilename,x
+    inx
+    bra :-
+:   ldy #0
+:   lda ovlExt,y
+    sta ovlFilename,x
+    beq :+
+    inx
+    iny
+    bra :-
 :   rts
 .endproc
 
@@ -1078,18 +1433,29 @@ L8: rts
 DN: rts
 .endproc
 
+; This routine deletes the output PRG file and the overlay file, if they
+; exist, so an error or a program without overlays leaves neither
 .proc deletePrgFile
-    ; First, see if the output PRG filename already exists
     lda #<prgFilename
     ldx #>prgFilename
+    jsr deleteFile
+    lda #<ovlFilename
+    ldx #>ovlFilename
+    ; Fall through
+.endproc
+
+; This routine deletes the file named at A/X if it exists
+.proc deleteFile
+    sta delName
+    stx delName+1
     ldy #0
     ldz #0
     jsr doesFileExist
     beq :+
     ; The file does exist. Delete it.
-    lda #<prgFilename
+    lda delName
     sta ptr1
-    lda #>prgFilename
+    lda delName+1
     sta ptr1+1
     lda #0
     sta ptr1+2
@@ -1099,13 +1465,29 @@ DN: rts
 :   rts
 .endproc
 
+; This routine opens the output PRG file to write
 .proc openPrgFile
-    ; Copy the filename from prgFilename to strbuf
+    lda #<prgFilename
+    ldx #>prgFilename
+    ldy #PRG_FILENUM
+    ; Fall through
+.endproc
+
+; This routine opens the file named at A/X to write, as a PRG, on the
+; file number in Y (its secondary address too)
+.proc openWrite
+    sta ptr1
+    stx ptr1+1
+    sty outFile
+
+    ; Copy the filename to strbuf
+    ldy #0
     ldx #0
-L1: lda prgFilename,x
+L1: lda (ptr1),y
     beq L2
     sta strbuf,x
     inx
+    iny
     bne L1
 
     ; Add the ",p,w" extension
@@ -1120,7 +1502,7 @@ L3: lda writeExt,y
     ; Call SETLFS
 L4: phx                 ; X contains length of filename (including ",p,w")
     ldx workDevice
-    lda #PRG_FILENUM
+    lda outFile
     tay
     jsr SETLFS
     ; Call SETNAM
@@ -1233,13 +1615,13 @@ ST: ldy #TAGTOFIX::address
     beq FR
 
     ; Update both bytes
-    ldx #PRG_FILENUM
+    ldx outFile
     jsr CHKOUT
     ldx #TAGTOFIX::address
     lda tagToFix,x
     jsr CHROUT
     jsr readByte        ; discard the next byte too
-    ldx #PRG_FILENUM
+    ldx outFile
     jsr CHKOUT
     ldx #TAGTOFIX::address+1
     lda tagToFix,x
@@ -1248,7 +1630,7 @@ ST: ldy #TAGTOFIX::address
     bra RN
 
     ; Update just the low byte
-LO: ldx #PRG_FILENUM
+LO: ldx outFile
     jsr CHKOUT
     ldx #TAGTOFIX::address
     lda tagToFix,x
@@ -1262,7 +1644,7 @@ FR: lda curByte
     ldx #TAGTOFIX::address
     adc tagToFix,x
     pha
-    ldx #PRG_FILENUM
+    ldx outFile
     jsr CHKOUT
     pla
     jsr CHROUT
@@ -1270,7 +1652,7 @@ FR: lda curByte
     bra RN
 
     ; Update just the high byte
-HI: ldx #PRG_FILENUM
+HI: ldx outFile
     jsr CHKOUT
     ldx #TAGTOFIX::address+1
     lda tagToFix,x

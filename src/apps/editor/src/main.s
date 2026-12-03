@@ -79,7 +79,7 @@ main:
     ; Initialize the runtime stack
     jsr stackInit
 
-    ; Delete "zzprg.prg" if it exists
+    ; Delete "zzprg.prg" and "zzprg.ovl" if they exist
     jsr deleteZzprg
 
     ; Launch the editor

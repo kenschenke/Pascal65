@@ -654,6 +654,14 @@ and compares the dump with `objdumps/<name>.txt`. `make savesums` saves
 them too. Object files are PETSCII: the magic is $CF $C2 and names are
 lower case.
 
+`linkTests` (set 1, after `objTests`, in their format) are compiled and
+linked. After the compile step the Makefile runs `ovllayout.py` on each
+program in `OVLLAYOUTS`: from the program's object (kept by its
+`objTests` as `name.pob`) and its units' it works out where every module
+must be and checks the PRG, the overlay table and `name.ovl`, relocation
+by relocation. The overlay file is a PRG file, so `prgsums.sh` records
+its checksum with the program's.
+
 `make TARGET=mega65 load` builds every set's images and copies them to a
 real MEGA65 with `mega65_ftp`, as `CTn.D81` (and `CTnW.D81` for a work
 disk): the MEGA65 mounts by 8.3 name, and long names that share a prefix
@@ -1192,9 +1200,9 @@ leaves the TPU. dumpicode shows `IMP TPU name` and dumps the unit's TPU
 ### Overlay units
 
 `(* $Overlay *)` in a unit, before or after `Interface`, makes it an
-overlay (`plans/overlays.md`; Phases 1 and 2, the front end and the call
-form, are done, and the linker doesn't place overlays yet, so no program
-with one links). `overlay` is a directive only inside
+overlay (`plans/overlays.md`; Phases 1 to 3, the front end, the call
+form and the linker's placement, are done, and the runtime has no
+overlay manager yet, so a program with one links but can't run). `overlay` is a directive only inside
 `(* $ *)` (`directiveWord` in the tokenizer), not a reserved word. In a
 program, or a library, it is `errDirectiveUnitOnly`. The parser sets
 `TYPE_FLAG_ISOVERLAY` in the unit's root `TYPE_UNIT` type (the bit
@@ -1218,6 +1226,22 @@ level) and `RT_CALLOVLINIT`, followed by the overlay's number, a
 address. The runtime has no entries for them yet (Phase 4).
 `objCurrent` ignores the overlay bit when it checks a unit's object's
 flags. tputest 11 to 14 and compilertestasm's `objTests` check this.
+
+The linker (`layoutOverlays` in `genObjCode.s`) numbers the overlay
+units from 1 in the units list's order and defines `name.ovl` as the
+number. It places the resident modules, the runtime's BSS, then the
+overlay table (`ovltable`, `OVLTAB_*` in `rtlayout.inc`: the count, the
+window, the cache bytes used, the overlay file's name and each overlay's
+offset and length), and the window at the next page, as large as the
+largest overlay. Every overlay unit is linked at the window, and
+`heapbottom` is the window's end, so the size check and the dynamic
+loader cover it. The overlays go back to back, after a load address of
+$0000, to the PRG's name with `.ovl` (`zzprg.ovl` in the IDE, which
+`deleteZzprg` deletes); they must fit the cache at `OVL_CACHE_BASE`
+($52000, `OVL_CACHE_SIZE` $E000), or it's `errOverlayCacheOverflow`. A
+program without overlays links as before. compilertestasm's `linkTests`
+link `ovlcall`, and `ovllayout.py` checks its PRG and `ovlcall.ovl`
+against the object files.
 
 ### Make
 

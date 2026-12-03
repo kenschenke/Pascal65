@@ -114,7 +114,8 @@ errUnitNotWritten = 83          ; a unit's TPU couldn't be written
 errCircularUnitReference = 84   ; units that use each other (tpumake.s)
 errDirectiveUnitOnly = 85       ; $Overlay in a program
 errOverlayRoutineAddress = 86   ; @ of a routine in an overlay unit
-numParserErrors = 87
+errOverlayCacheOverflow = 87    ; the overlays don't fit OVL_CACHE_SIZE
+numParserErrors = 88
 
 rteNone = 0
 rteStackOverflow = 1

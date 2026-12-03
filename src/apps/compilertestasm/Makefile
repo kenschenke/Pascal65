@@ -101,6 +101,9 @@ SET1PAS = slots256 s256u toomanyvars tmvunit toomanyimpl tmvimpl unitlib \
 # in objdumps/ (objdumps.py)
 OBJDUMPSET := 1
 OBJDUMPS = ovlcall.pob ovla.obj ovlb.obj ovlr.obj
+# The programs set 1's linkTests link, whose PRG and overlay file must
+# match the layout their object files give (ovllayout.py)
+OVLLAYOUTS = ovlcall
 MKSTALE = $(BINTARGETDIR)/mkstale.tpu
 ifeq ($(filter $(TESTSET),2 3),)
 SET1WRITE = $(foreach t,$(SET1PAS), \
@@ -523,7 +526,8 @@ test:
 # prgsums/setN.txt (prgsums.sh), so a change that must not change the
 # programs (plans/objcode.md) is checked.
 # Set 1's objTests leave object files that must match their dumps in
-# objdumps/ (objdumps.py).
+# objdumps/ (objdumps.py), and its linkTests programs with overlays whose
+# layout must match their object files (ovllayout.py).
 #
 # A work set (WORKSETS) compiles to its work disk, which runtest.sh mounts
 # on unit 9, and its checksums are of the programs there. The system
@@ -539,6 +543,8 @@ testset:
 	$(if $(WORKSET),$(CHECKSYS))
 	sh prgsums.sh check $(OUTD81) $(PRGSBEFORE) $(PRGSUMS)
 	$(if $(filter $(TESTSET),$(OBJDUMPSET)),$(call OBJDUMPCMD,check))
+	$(if $(filter $(TESTSET),$(OBJDUMPSET)),$(foreach p,$(OVLLAYOUTS), \
+		python3 ovllayout.py $(OUTD81) $(p) &&) true)
 	$(if $(filter $(TESTSET),$(RTDYNSET)),sh rtdyntest.sh $(D81FILE) $(RTABI))
 ifdef WORKSET
 	../testcommon/runtest.sh $(PROGRAM)-run $(BOOTPRG) $(D81FILE) $(UNIT9)

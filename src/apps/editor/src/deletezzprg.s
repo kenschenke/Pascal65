@@ -14,16 +14,34 @@
 
 .export deleteZzprg
 
+.bss
+
+name: .res 2
+
 .data
 
 filename: .asciiz "zzprg.prg"
+; The program's overlays, if it has any (plans/overlays.md)
+ovlFilename: .asciiz "zzprg.ovl"
 
 .code
 
+; This routine deletes the last program run, zzprg.prg, and its overlay
+; file, zzprg.ovl, if they exist
 .proc deleteZzprg
-    ; See if the file exists
     lda #<filename
     ldx #>filename
+    jsr deleteIfExists
+    lda #<ovlFilename
+    ldx #>ovlFilename
+    ; Fall through
+.endproc
+
+; This routine deletes the file named at A/X if it exists
+.proc deleteIfExists
+    ; See if the file exists
+    sta name
+    stx name+1
     ldy #0
     ldz #0
     jsr doesFileExist
@@ -31,14 +49,12 @@ filename: .asciiz "zzprg.prg"
     rts
 
     ; Delete the file
-L1: lda #<filename
+L1: lda name
     sta ptr1
-    lda #>filename
+    lda name+1
     sta ptr1+1
     lda #0
     sta ptr1+2
     sta ptr1+3
-    jsr scratchFile
-
-    rts
+    jmp scratchFile
 .endproc

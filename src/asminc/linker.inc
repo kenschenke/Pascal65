@@ -51,7 +51,9 @@ LINKADDR_IMPORT = $80
 ;                               them: its name, .word its slot count
 ;    .byte unit count           then each unit module, in the order to
 ;                               place them after the program: its name
-;                               (its file is name.obj)
+;                               (its file is name.obj). An overlay unit
+;                               is placed at the overlay window instead
+;                               (rtlayout.inc).
 ;    .word relocation count     then each: OBJRELOC
 ;    the code, to the end of the file
 ;
@@ -72,7 +74,10 @@ LINKADDR_IMPORT = $80
 ;
 ;    zpbackup, intbuf,       the runtime's BSS, after the last module
 ;    tenstable, inputbuf
-;    heapbottom              the end of the image, where the heap starts
+;    heapbottom              the end of the image, where the heap starts:
+;                            with overlay units, the overlay window's end
+;    ovltable                the overlay table (rtlayout.inc), if the
+;                            program has overlay units
 ;    stacktop                the ceiling, where the runtime stack starts
 ;    heaptop                 the heap's top: ceiling - stack size - 4
 ;    rtinit                  the runtime's first call: RT_RUNTIMEERRORINIT,
@@ -84,6 +89,8 @@ LINKADDR_IMPORT = $80
 ;    name.frame              the first level 1 slot of a frame: the
 ;                            module's global slots, then each frame's
 ;                            count, in order
+;    name.ovl                an overlay unit's number, from 1 in the
+;                            program's unit order (OBJ_FLAG_OVERLAY)
 ;
 ; An import that resolves to neither is errUndefinedLabel, with its name.
 OBJ_MAGIC0 = 'O'

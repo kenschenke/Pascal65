@@ -21,7 +21,18 @@
 ;        dynamic, an empty jump table and the loader (loader.s)
 ;    the libraries, in the program's Uses order
 ;    the program module, which starts with the program header
+;    the resident units, in the program's order
 ;    the runtime's BSS (the linker symbols in linker.inc)
+;    with overlay units, the overlay table (below)
+;
+; A program with overlay units (plans/overlays.md) has an overlay window
+; after the PRG's last byte, at the next page, as large as the largest
+; overlay unit's code and BSS. The linker links every overlay unit at the
+; window and writes them back to back, after a load address of $0000, to
+; the PRG's name with ".ovl" in place of ".prg" (or added). The heap's
+; bottom (heapbottom) is the window's end. At startup the runtime loads
+; the file into the cache at OVL_CACHE_BASE, and copies an overlay from
+; there to the window to switch to it.
 LINK_CODE_BASE = $2001
 LINK_STUB_SIZE = 39         ; the BASIC line, the JMP and the DMA block
 .assert LINK_CODE_BASE + LINK_STUB_SIZE = RT_BASE, error, "RT_BASE moved"
@@ -47,6 +58,26 @@ PRG_HEADER_STACKSIZE1_H = 49
 PRG_HEADER_STACKSIZE2_L = 54    ; the heap's top
 PRG_HEADER_STACKSIZE2_H = 58
 PRG_HEADER_STACKTOP_H = 41      ; the stack's top, high byte
+
+; The overlay cache, past Mega-IP's $50000-$515FF (src/lib/net), to the
+; end of bank 5. The overlays must fit it (errOverlayCacheOverflow).
+OVL_CACHE_BASE = $52000
+OVL_CACHE_SIZE = $E000
+
+; The overlay table, which the linker writes after the runtime's BSS and
+; defines the linker symbol "ovltable" at. An overlay's number, from 1 in
+; the program's unit order, is its unit's "name.ovl" (linker.inc).
+OVLTAB_COUNT = 0            ; .byte the number of overlays
+OVLTAB_WINDOW = 1           ; .word the window's address
+OVLTAB_SIZE = 3             ; .word the cache bytes used: the file's length
+                            ; after its load address
+OVLTAB_NAME = 5             ; the file's name, null-filled
+OVLTAB_NAME_LEN = 17
+OVLTAB_ENTRIES = OVLTAB_NAME + OVLTAB_NAME_LEN
+                            ; then for each overlay, from number 1:
+OVLENT_OFFSET = 0           ; .word its offset in the cache
+OVLENT_LENGTH = 2           ; .word its length
+OVLENT_SIZE = 4
 
 ; A static runtime package's header, before its entries (rtpkg.inc)
 PKG_HEADER_SIZE = 5

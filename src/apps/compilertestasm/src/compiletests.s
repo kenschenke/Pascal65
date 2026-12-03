@@ -411,6 +411,17 @@ objTests:
 .endif
     .word 0
 
+; Programs compiled and linked after objTests, each as an objTests entry.
+; The Makefile checks what they leave (ovllayout.py). They aren't run or
+; part of the chain.
+linkTests:
+.if TESTSET = 0 || TESTSET = 1
+    ; Overlay units placed at the window and written to ovlcall.ovl
+    ; (plans/overlays.md Phase 3). Its units are current.
+    .word strOvlCall, 0, strMkNone, strMkNone
+.endif
+    .word 0
+
 strOvlCall: .asciiz "ovlcall"
 strOvlCallRen: .asciiz "r0:ovlcall.pob=zztmp"
 strOvlAll: .asciiz "ovlb ovlr ovla "
@@ -425,6 +436,7 @@ nextTestPrg: .res 16        ; null-terminated PRG filename of the next test
 mkPtr: .res 2               ; the make test step
 mkExpected: .res 2          ; the units its compile must compile
 mkGenExpected: .res 2       ; and generate the code of
+tableObjOnly: .res 1        ; runObjTable's objOnly
 
 .code
 
@@ -764,17 +776,29 @@ DN: rts
 .endproc
 
 ; This routine compiles the programs in objTests without linking them,
-; checks the units each compiled and generated (checkMade) and runs its
-; DOS command. runCompiler fails the tests if any reports an error or a
-; warning.
+; then those in linkTests, linked (runObjTable)
 .proc compileObjTests
+    lda #<objTests
+    ldx #>objTests
+    ldy #1
+    jsr runObjTable
+    lda #<linkTests
+    ldx #>linkTests
+    ldy #0
+    ; Fall through
+.endproc
+
+; This routine compiles the programs in the table at A/X (objTests'
+; format), without linking them if Y is non-zero, checks the units each
+; compiled and generated (checkMade) and runs its DOS command.
+; runCompiler fails the tests if any reports an error or a warning.
+.proc runObjTable
+    sta mkPtr
+    stx mkPtr+1
+    sty tableObjOnly
     lda #0
     sta expectedError
     sta nextTestPrg             ; not part of the chain
-    lda #<objTests
-    sta mkPtr
-    lda #>objTests
-    sta mkPtr+1
 
 L1: lda mkPtr
     sta ptr3
@@ -807,7 +831,7 @@ L1: lda mkPtr
     sta mkGenExpected+1
     jsr makeSourceFilename
 
-    lda #1
+    lda tableObjOnly
     sta objOnly
     lda #<sourceFn
     ldx #>sourceFn
