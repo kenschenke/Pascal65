@@ -1,5 +1,15 @@
 Program FileTest;
 
+Type
+    FileRec = Record
+        n : Integer;
+        f : Text;
+    End;
+    FileArrRec = Record
+        n : Integer;
+        files : Array[1..2] Of Text;
+    End;
+
 Var
 	anyErrors : Boolean;
     errList : String;
@@ -164,6 +174,95 @@ Begin
     Close(f);
 End;
 
+// Files in arrays and records are freed with them (issue 17): each one's
+// name is freed and, if it is open, it is closed.
+
+// Assigns files in an array and a record without opening any. A name
+// that isn't freed with them runs the heap out of memory in the loop.
+Procedure AssignOnly;
+Var
+    a : Array[1..8] Of Text;
+    r : FileRec;
+    i : ShortInt;
+Begin
+    For i := 1 To 8 Do Assign(a[i], 'sixteencharname1');
+    Assign(r.f, 'sixteencharname2');
+End;
+
+// Each of these leaves a file open, written to but not closed.
+Procedure OpenInRecord(name : String);
+Var r : FileRec;
+Begin
+    Assign(r.f, name);
+    Rewrite(r.f);
+    Writeln(r.f, name);
+End;
+
+Procedure OpenInArray(name : String);
+Var a : Array[1..3] Of Text;
+Begin
+    Assign(a[1], 'neveropened');
+    Assign(a[2], name);
+    Rewrite(a[2]);
+    Writeln(a[2], name);
+End;
+
+Procedure OpenInArrayOfRecords(name : String);
+Var a : Array[1..2] Of FileRec;
+Begin
+    Assign(a[2].f, name);
+    Rewrite(a[2].f);
+    Writeln(a[2].f, name);
+End;
+
+Procedure OpenInRecordArray(name : String);
+Var r : FileArrRec;
+Begin
+    Assign(r.files[2], name);
+    Rewrite(r.files[2]);
+    Writeln(r.files[2], name);
+End;
+
+// The file must have been closed when it was freed, so its line was
+// written, and freeing it must not have set IOResult.
+Procedure CheckClosed(name : String; num : Integer);
+Var
+    f : Text;
+    s : String;
+Begin
+    If IOResult <> 0 Then Error(num);
+    s := '';
+    Assign(f, name);
+    Reset(f);
+    If IOResult <> 0 Then Error(num + 1);
+    Readln(f, s);
+    If s <> name Then Error(num + 2);
+    Close(f);
+    Erase(f);
+    If IOResult <> 0 Then Error(num + 3);
+End;
+
+Procedure TestFreeFileHandles;
+Var
+    i, bad : Integer;
+Begin
+    bad := 0;
+    For i := 1 To 1000 Do Begin
+        AssignOnly;
+        If IOResult <> 0 Then Inc(bad);
+    End;
+    If bad <> 0 Then Error(140);
+
+    OpenInRecord('frrec');
+    CheckClosed('frrec', 141);
+    OpenInArray('frarr');
+    CheckClosed('frarr', 145);
+    OpenInArrayOfRecords('frarrrec');
+    CheckClosed('frarrrec', 149);
+    OpenInRecordArray('frrecarr');
+    CheckClosed('frrecarr', 153);
+End;
+
 Procedure ReportFailure;
 Var
     f : Text;
@@ -196,6 +295,7 @@ Begin
     TestNotOpenForWriting;
     TestFileCurrentlyOpen;
     TestTooManyOpen;
+    TestFreeFileHandles;
 
     If anyErrors Then ReportFailure;
 End.

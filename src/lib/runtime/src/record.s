@@ -15,7 +15,7 @@
 
 .export calcRecordOffset
 .export initRecordDeclaration, freeRecordDeclaration, cloneRecordDeclaration
-.export getRecordSize
+.export getRecordSize, freeFileHandle
 
 RECDECL_RECORD = 2
 RECDECL_STRING = 3
@@ -303,22 +303,40 @@ DN: rts
 .proc freeRecordFile
     ; Add field offset to heap pointer
     jsr addFieldOffset
-    ; Is the file open?
-    ldy #2
-    lda (ptr1),y
-    beq DN                      ; Branch if not opened
-    ; Is the file handle cloned?
+    lda ptr1
+    ldx ptr1+1
+    jmp freeFileHandle
+.endproc
+
+; This routine frees a file handle in an array or record, as fileFree
+; frees a file variable: it frees the name Assign gave it and closes the
+; file if it is open. A handle cloned with its array or record (fhCloned
+; in fileops.s) shares the original's name and file, so it is left alone.
+; A/X - pointer to the file handle
+; Destroys ptr1, ptr2 and ptr3
+.proc freeFileHandle
+    sta ptr3
+    stx ptr3+1
+    ldy #3
+    lda (ptr3),y
+    and #1                      ; fhCloned
+    bne DN                      ; Branch if cloned
+    ldy #0                      ; Has a name been assigned?
+    lda (ptr3),y
     iny
-    lda (ptr1),y
-    and #1                      ; Branch if cloned
-    bne DN
-    ; Close the file
-    ldy #1
-    lda (ptr1),y
+    ora (ptr3),y
+    beq CL                      ; Branch if not
+    lda (ptr3),y                ; Free the name
     tax
     dey
-    lda (ptr1),y
-    jsr rtFileClose
+    lda (ptr3),y
+    jsr heapFree                ; Changes only ptr1 and ptr2
+CL: ldy #2                      ; Is the file open?
+    lda (ptr3),y
+    beq DN                      ; Branch if not
+    lda ptr3                    ; Close it
+    ldx ptr3+1
+    jmp rtFileClose
 DN: rts
 .endproc
 

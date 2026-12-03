@@ -72,13 +72,11 @@ L1: dec varIndex
     nop
     lda (ptr1),z
     cmp #LOCALVARS_ARRAY
-    bne :+
-    jsr handleArray
+    beq :+
+    cmp #LOCALVARS_RECORD
+    bne :++
+:   jsr handleDecl
     bra L1
-:   cmp #LOCALVARS_RECORD
-    bne :+
-    lda #IC_DEL
-    jmp L2
 :   cmp #LOCALVARS_DEL
     bne :+
     lda #IC_DEL
@@ -98,9 +96,12 @@ DN: jsr popA
     rts
 .endproc
 
-; The array's declaration is varIndex * 4 bytes into localDecls, which
-; needs 16 bits past 63 locals.
-.proc handleArray
+; Frees an array or record (LOCALVARS_ARRAY or LOCALVARS_RECORD in A)
+; with its declaration block (DCF), which frees its strings, files and
+; arrays too. The declaration is varIndex * 4 bytes into localDecls,
+; which needs 16 bits past 63 locals.
+.proc handleDecl
+    pha                     ; The kind, for DCF's second operand
     ldz #localDeclsOffset
     jsr loadStackValue
     stq ptr1
@@ -132,7 +133,7 @@ DN: jsr popA
     lda (ptr1),z
     jsr formatDeclLabel
     jsr icodeOper1Label
-    lda #LOCALVARS_ARRAY
+    pla
     jsr icodeOper2Short
     lda #IC_DCF
     jsr icodeWriteInstruction

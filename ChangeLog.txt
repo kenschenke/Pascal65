@@ -15,6 +15,7 @@
          IOResult to 108 (file type mismatch)
     NEW: Add overlays
     FIX: Fix left-to-right multiplication and division operator precedence
+    FIX: File handles in records and arrays not properly freed.
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing

@@ -489,6 +489,12 @@ L1: jsr icodeOper1Int
 :   jsr icodeOper1Label
     lda #IC_DIR
     jsr icodeWriteInstruction
+
+    ; Save the decl in localDecls, so the cleanup frees the record's
+    ; strings, files and arrays with it
+    ldz #declPtrOffset
+    jsr loadStackValue
+    jsr storeLocalDeclValue
     rts
 .endproc
 

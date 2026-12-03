@@ -966,6 +966,16 @@ left two holes per step, each too small for the next, and a dynamic
 program's 8K heap ran out (`strcomp`'s 255-character strings). `strleak`
 builds such strings in both orders.
 
+A file in an array or record is freed with it (`freeFileHandle` in
+`record.s`), as `fileFree` frees a file variable: its name is freed and,
+if it is open, it is closed. A handle cloned with its array or record is
+left alone. A routine's local records are freed through their declaration
+blocks (`DCF` with `LOCALVARS_RECORD`), as its arrays are, so their
+strings, files and arrays are freed too. They were once `DEL`ed, which
+freed the block alone (issue 17). `filetestb`'s `TestFreeFileHandles`
+checks this: names that aren't freed run the heap out of memory, and a
+file left open is closed when it is freed, so its line can be read back.
+
 `trimFreeBlocks` trims the first entry too, so a heap whose blocks are
 all free is empty. A new block goes after the last entry's block, free or
 not, and `checkFreeSpace` measures from there, in 17 bits: it once

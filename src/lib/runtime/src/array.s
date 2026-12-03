@@ -36,6 +36,7 @@ ARRAYDECL_ARRAY = 5
 .import memcopy, popax, pushax, FPINP, COMPLM, pusheax, popeax
 .import runtimeError, convertString, heapAlloc, heapFree
 .import freeRecordDeclaration, cloneRecordDeclaration, writeByte
+.import freeFileHandle
 .import initPtr, isRealNeg, numElems, ndxElems, numLiterals, charPtr, charCount    ; irqcall.s
 
 .struct ARRAYDECL
@@ -1104,18 +1105,13 @@ L1: lda ndxElems
     lda ndxElems+1
     cmp numElems+1
     beq DN
-L2: ldy #3                          ; Look at bit 0 - if 1 then this is a cloned file handle.
-    lda (ptr1),y
-    and #1
-    bne :+                          ; Branch if a cloned file handle
-    ; Close the file
-    jsr saveArrayLocals
+L2: jsr saveArrayLocals
     lda ptr1
     ldx ptr1+1
-    jsr rtFileClose
+    jsr freeFileHandle              ; Free its name and close it
     jsr restoreArrayLocals
     ; Move ptr1 to the next file in the array
-:   lda ptr1
+    lda ptr1
     clc
     adc #4
     sta ptr1

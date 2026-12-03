@@ -46,7 +46,7 @@ SET IBS 4 IBS 4
 POP
 DEF
 DEL
-DEL
+DCF LBL xxxxx IBS 2
 DCF LBL xxxxx IBS 5
 RTS
 LOC LBL xxxxx
