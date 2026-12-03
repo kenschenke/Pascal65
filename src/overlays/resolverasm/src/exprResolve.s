@@ -99,13 +99,15 @@ L1: jsr scopeLookup
     lda (ptr3),z
     and #TYPE_FLAG_ISRETVAL
     beq L4
-    ; This is a return value type. Look in the parent scope
+    ; This is a return value type. Look in the parent scope: the call
+    ; names the function's symbol, not its return value's.
     jsr scopeLookupParent
     jsr isQZero
-    bne L4
+    bne :+
     lda #errUndefinedIdentifier
     jsr resolverError
     jmp L9
+:   stq ptr2
 
     ; Set the expression's node to the symbol table node
 L4: ldz #exprOffset

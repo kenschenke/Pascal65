@@ -284,6 +284,13 @@ table in `runerrortests.s` gives the line of its first error, the error
 and the number of errors (`NUM_TESTS` there too). The parser's errors
 count. A failed program test names its first error and line.
 
+In a function's body its name finds the result, a declaration the parser
+makes (`TYPE_FLAG_ISRETVAL`). A call (`isRtnCall`) looks the name up again
+in the parent scope and makes that symbol, the function's, its node, which
+icode names the call by. Keeping the result's gave a function that calls
+itself an undefined `rtnenter` label at link time (compilertestasm's
+`ovlrun` recurses in a program, a unit and an overlay).
+
 A name in an expression is reported by `exprResolve` alone, once.
 `getRecordSymtab` and the routines it calls return NULL for a name that
 isn't declared. A field with no record table isn't looked up: if

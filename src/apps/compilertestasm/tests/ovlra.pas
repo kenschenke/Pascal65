@@ -48,17 +48,12 @@ Begin
     RAChain := n + 100;
 End;
 
-// Each pass of the loop calls OvlRB, which must put this unit back.
-// (A routine here that calls itself gets an undefined label at link
-// time, so this doesn't recurse: plans/overlays.md, Phase 4.)
+// Each call calls OvlRB, which must put this unit back, then calls
+// itself with a plain call.
 Function RADeep(n : Integer) : Integer;
-Var
-    i, t : Integer;
 Begin
-    t := 0;
-    For i := 1 To n Do
-        t := t + RBTriple(1);
-    RADeep := t;
+    If n = 0 Then RADeep := 0
+    Else RADeep := RBTriple(1) + RADeep(n - 1);
 End;
 
 End.

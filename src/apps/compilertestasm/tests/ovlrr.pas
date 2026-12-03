@@ -6,6 +6,7 @@ Unit OvlRR;
 Interface
 
 Function RRChain : Integer;
+Function RRSum(n : Integer) : Integer;
 
 Implementation
 
@@ -15,6 +16,12 @@ Function RRChain : Integer;
 Begin
     RBHit;
     RRChain := rbHits;
+End;
+
+// A unit's function that calls itself
+Function RRSum(n : Integer) : Integer;
+Begin
+    If n = 0 Then RRSum := 0 Else RRSum := RRSum(n - 1) + n;
 End;
 
 End.

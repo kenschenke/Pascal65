@@ -22,6 +22,23 @@ Begin
     If Length(errList) < 60 Then errList := errList + WriteStr(' ', num);
 End;
 
+// A function that calls itself: the call names the function, not its
+// result (the resolver once left it on the result, an undefined label)
+Function Fact(n : Integer) : Integer;
+Begin
+    If n <= 1 Then Fact := 1 Else Fact := n * Fact(n - 1);
+End;
+
+// The same at level 2, in a function that calls itself too
+Function Outer(n : Integer) : Integer;
+    Function Inner(k : Integer) : Integer;
+    Begin
+        If k = 0 Then Inner := 0 Else Inner := 2 + Inner(k - 1);
+    End;
+Begin
+    If n = 0 Then Outer := 0 Else Outer := Inner(n) + Outer(n - 1);
+End;
+
 Procedure ReportFailure;
 Var
     f : Text;
@@ -67,7 +84,7 @@ Begin
     // OvlRA, which must be back in the window
     If RAChain <> 202 Then Error(8);
 
-    // Each pass of a loop in OvlRA calls OvlRB
+    // A routine in OvlRA that calls OvlRB, then itself, ten deep
     If RADeep(10) <> 30 Then Error(9);
 
     // Calls that switch overlays every time
@@ -82,6 +99,12 @@ Begin
     // A unit variable the program writes
     raCount := 40;
     If RAAdd(2) <> 42 Then Error(12);
+
+    // Functions that call themselves: the program's, at levels 1 and 2,
+    // and a resident unit's
+    If Fact(7) <> 5040 Then Error(13);
+    If Outer(4) <> 20 Then Error(14);
+    If RRSum(10) <> 55 Then Error(15);
 
     If anyErrors Then ReportFailure;
 End.
