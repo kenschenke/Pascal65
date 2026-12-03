@@ -31,11 +31,14 @@ exprOffset = 0
     jsr parseFactor
     jsr pushQ
 
-    lda #<tlMulOps
+    ; Operators of equal precedence group to the left: loop, building
+    ; each node with the previous one as its left (a Div b * c is
+    ; (a Div b) * c).
+L0: lda #<tlMulOps
     ldx #>tlMulOps
     jsr tokenIn             ; if (tokenIn(tlMulOps))
     beq :+
-    bra L2
+    jmp L2
 
 :   lda parserToken
     cmp #tcStar
@@ -69,7 +72,7 @@ L1: pha
     ldz #isVarInitOffset
     nop
     lda (stackPointer),z
-    jsr parseTerm
+    jsr parseFactor
     stq ptr2
     ldz #exprOffset
     neg
@@ -96,6 +99,7 @@ L1: pha
     inx
     cpx #4
     bne :-
+    jmp L0
 
 L2: jsr popQ
     stq ptr1

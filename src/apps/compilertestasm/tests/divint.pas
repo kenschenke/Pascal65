@@ -72,6 +72,26 @@ Begin
     If 0 <> 0 Div 12345 Then Error(20);
 End;
 
+// Multiplying operators group to the left (issue 25). Grouped to the
+// right, each of these gives a different answer.
+Procedure TestLeftToRight;
+Begin
+	If 7 - 24 Div 8 * 4 + 6 <> 1 Then Error(21);
+	i2 := 24;
+	i3 := 8;
+	If 7 - i2 Div i3 * 4 + 6 <> 1 Then Error(22);
+	If 100 Div 10 Div 5 <> 2 Then Error(23);
+	If 17 Mod 5 * 3 <> 6 Then Error(24);
+	i2 := 5;
+	If i2 * 3 Div 4 <> 3 Then Error(25);
+	If i2 * 9 Mod 4 * 2 <> 2 Then Error(26);
+	b2 := 12;
+	b3 := 10;
+	If b2 & b3 ! 1 <> 9 Then Error(27);
+	r := 12.0 / 3.0 * 2.0;
+	If Abs(r - 8.0) > 0.001 Then Error(28);
+End;
+
 Procedure ReportFailure;
 Var
     f : Text;
@@ -100,6 +120,7 @@ Begin
 	TestCardinalDivide;
 	TestIntegerDivide;
 	TestWordDivide;
+	TestLeftToRight;
 
     If anyErrors Then ReportFailure;
 End.
