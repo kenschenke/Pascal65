@@ -108,6 +108,12 @@ Begin
     If IOResult <> 7 Then Error(103);
     Assign(f, 'validfn');
     If IOResult <> 0 Then Error(104);
+    Assign(f, 'file,name');
+    If IOResult <> 7 Then Error(122);
+    Assign(f, 'fifteencharname');
+    If IOResult <> 0 Then Error(123);
+    Assign(f, 'sixteencharnames');
+    If IOResult <> 0 Then Error(124);
 End;
 
 Procedure TestTooManyOpen;

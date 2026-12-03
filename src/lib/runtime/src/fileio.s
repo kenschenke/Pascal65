@@ -39,8 +39,10 @@ currentFhIn: .res 1             ; file number, fhStdio, or fhString
 currentFhOut: .res 1            ; file number, fhStdio, or fhString
 ioResult: .res 1                ; last file I/O error status
 errChannelOpen: .res 1          ; non-zero if error channel is open
+; The longest command fileops.s builds is a rename of two 16-character
+; names: "r0:", the new name, "=" and the old name.
 fileBuffer:
-buffer: .res 34
+buffer: .res 36
 
 ; Array of file flags
 ;    Bit 0 - 1 if file number is open

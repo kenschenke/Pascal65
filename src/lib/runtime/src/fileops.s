@@ -224,13 +224,15 @@ ER: jsr CLRCHN
 .endproc
 
 ; This routine checks the filename for length and invalid characters.
+; A comma is invalid: the scratch command takes commas between names, so
+; erasing "foo,p" would scratch "foo" and "p".
 ; On entry, ptr2 points to the string object
 ; On exit, A is non-zero if the filename is invalid.
 ; If invalid, IOResult is set.
 .proc checkFilename
     ldy #0
     lda (ptr2),y                ; Load filename length
-    cmp #maxFilename-1          ; Compare it to DOS maximum length
+    cmp #maxFilename+1          ; Compare it to DOS maximum length
     bcs ER                      ; Branch if > max length
     cmp #0                      ; Is the filename empty?
     beq ER                      ; Branch if so
@@ -240,6 +242,8 @@ ER: jsr CLRCHN
     cmp #'*'                    ; Compare it to '*'
     beq ER                      ; Branch if equal
     cmp #'?'                    ; Compare it to '?'
+    beq ER                      ; Branch if equal
+    cmp #','                    ; Compare it to ','
     beq ER                      ; Branch if equal
     dex                         ; Decrement length
     bne :-                      ; Loop if length is still > 0

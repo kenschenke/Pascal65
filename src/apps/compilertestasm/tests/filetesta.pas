@@ -156,6 +156,8 @@ Begin
 
     Rename(f, 'bad*name');
     IF IOResult <> 7 Then Error(133);
+    Rename(f, 'bad,name');
+    IF IOResult <> 7 Then Error(134);
     Rename(f, 'newname');
     If IOResult <> 0 Then Error(34);
     Reset(f);
@@ -181,6 +183,34 @@ Begin
     Assign(f, 'missing');
     Rename(f, 'wontwork');
     If IOResult <> 2 Then Error(391);
+End;
+
+// A name can have 16 characters. Renaming one to another sends the
+// longest DOS command the runtime builds.
+Procedure TestLongName;
+Var
+    f : Text;
+    s : String;
+Begin
+    Assign(f, 'sixteencharnamea');
+    If IOResult <> 0 Then Error(140);
+    Rewrite(f);
+    If IOResult <> 0 Then Error(141);
+    Writeln(f, 'long name');
+    Close(f);
+
+    Rename(f, 'sixteencharnameb');
+    If IOResult <> 0 Then Error(142);
+    Reset(f);
+    If IOResult <> 0 Then Error(143);
+    Readln(f, s);
+    If CompareStr(s, 'long name') <> 0 Then Error(144);
+    Close(f);
+
+    Erase(f);
+    If IOResult <> 0 Then Error(145);
+    Reset(f);
+    If IOResult <> 2 Then Error(146);
 End;
 
 Procedure ReportFailure;
@@ -214,6 +244,7 @@ Begin
     TestOverwrite;
     TestErase;
     TestRename;
+    TestLongName;
 
     If anyErrors Then ReportFailure;
 End.
