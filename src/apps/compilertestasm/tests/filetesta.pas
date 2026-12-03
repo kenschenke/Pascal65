@@ -311,6 +311,46 @@ Begin
     Close(f);
 End;
 
+// Opening a file as the wrong type is IOResult 108. The handle isn't
+// left open, so its file number is free again: twelve refusals would use
+// up the nine file numbers if each kept one.
+Procedure TestTypeMismatch;
+Var
+    f : File Of Integer;
+    t : Text;
+    i, n : Integer;
+Begin
+    Assign(f, 'prgfile');
+    Reset(f);
+    If IOResult <> 108 Then Error(171);
+    Reset(f);
+    If IOResult <> 108 Then Error(172);
+    Close(f);
+    If IOResult <> 103 Then Error(173);
+
+    Assign(t, 'seqtext,p');
+    Reset(t);
+    If IOResult <> 108 Then Error(174);
+    Assign(t, 'usrtext,s');
+    Reset(t);
+    If IOResult <> 108 Then Error(175);
+    Assign(t, 'prgtext,u');
+    Reset(t);
+    If IOResult <> 108 Then Error(176);
+
+    For i := 1 To 12 Do Begin
+        Reset(t);
+        If IOResult <> 108 Then Error(177);
+    End;
+
+    Assign(f, 'prgfile,p');
+    Reset(f);
+    If IOResult <> 0 Then Error(178);
+    Read(f, n);
+    If n <> 100 Then Error(179);
+    Close(f);
+End;
+
 // Erase sends the name without its suffix: "s:prgdel,p" would also have
 // scratched a file named "p".
 Procedure TestPrgErase;
@@ -371,6 +411,7 @@ Begin
     TestPrgFile;
     TestTypeLetters;
     TestPrgRename;
+    TestTypeMismatch;
     TestPrgErase;
 
     If anyErrors Then ReportFailure;

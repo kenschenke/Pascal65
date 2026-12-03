@@ -191,6 +191,11 @@ DN: pla                     ; Pop R/W flag
     lda #2
     jsr setIOResult
     jmp ER
+:   cmp #$64                ; File type mismatch
+    bne :+
+    lda #108
+    jsr setIOResult
+    jmp ER
 :   jsr CLRCHN
     lda #0
     rts
@@ -470,7 +475,8 @@ DN: rts
     ldx ptr4 + 1
     jsr fileErase               ; Erase the file
     lda ioResult                ; Load IOResult
-    bne DN                      ; Branch if non-zero (error)
+    beq NE                      ; Branch if no error
+    rts                         ; Return with the error
 NE: lda #0
     jsr setIOResult             ; Clear IOResult
     lda tmp3                    ; Load R/W flag into A
@@ -535,6 +541,14 @@ NE: lda #0
     beq :+                      ; Branch if writing
     jsr clearInputBuf
 :   jsr driveErrorCheck
+    cmp #0
+    beq DN                      ; Branch if the DOS opened it
+    ; The DOS refused the file (a type mismatch, say). Close it, so the
+    ; handle isn't left open and its file number is free again. Close
+    ; doesn't change IOResult when it succeeds.
+    lda ptr4
+    ldx ptr4 + 1
+    jmp fileClose
 DN: rts
 .endproc
 
