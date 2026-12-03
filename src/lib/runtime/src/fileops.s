@@ -25,6 +25,15 @@ maxFiles = 9
 fileMaskOpen = 1
 maxFilename = 16
 
+; Byte 3 of a file handle. Bit 0 marks a handle cloned with its array or
+; record (array.s, record.s), which isn't closed when the copy is freed.
+; Bits 1 and 2 are the file type Assign took from the name's suffix.
+fhCloned = $01
+fhTypeMask = $06
+fhTypeSeq = $00
+fhTypePrg = $02
+fhTypeUsr = $04
+
 .export fileOpen, fileClose, readBytes, writeBytes, fileErase, fileAssign
 .export fileRename, fileFree
 
@@ -232,6 +241,14 @@ ER: jsr CLRCHN
 .proc checkFilename
     ldy #0
     lda (ptr2),y                ; Load filename length
+    ; Fall through to checkNameLen
+.endproc
+
+; This routine checks the first A characters of the string object at
+; ptr2, as checkFilename does. Assign uses it to check a name without its
+; file type suffix.
+.proc checkNameLen
+    ldy #0
     cmp #maxFilename+1          ; Compare it to DOS maximum length
     bcs ER                      ; Branch if > max length
     cmp #0                      ; Is the filename empty?
@@ -255,13 +272,66 @@ ER: lda #7
     rts
 .endproc
 
+; This routine looks for a file type suffix (",s", ",p" or ",u", either
+; case) at the end of the string object at ptr2.
+; On exit, the carry is clear, A is the length of the name without the
+; suffix and X is the type (fhTypeSeq, fhTypePrg or fhTypeUsr). A comma
+; second from the end with any other letter is an invalid name: IOResult
+; is set and the carry is set.
+.proc parseFileType
+    ldy #0
+    lda (ptr2),y                ; Load the length
+    sta buffer + 5
+    cmp #2
+    bcc NS                      ; Too short for a suffix
+    tay
+    dey                         ; Second-to-last character
+    lda (ptr2),y
+    cmp #','
+    bne NS                      ; No suffix
+    iny
+    lda (ptr2),y                ; The type letter
+    ; The DOS only knows the unshifted letters ($50, $53, $55), so map
+    ; $70-$7F and the shifted $D0-$DF onto them.
+    and #$7f
+    cmp #$60
+    bcc :+
+    sbc #$20                    ; Carry is set
+:   ldx #fhTypeSeq
+    cmp #$53                    ; S
+    beq OK
+    ldx #fhTypePrg
+    cmp #$50                    ; P
+    beq OK
+    ldx #fhTypeUsr
+    cmp #$55                    ; U
+    beq OK
+    lda #7                      ; Invalid filename
+    jsr setIOResult
+    sec
+    rts
+OK: lda buffer + 5
+    sec
+    sbc #2                      ; Drop the suffix
+    sta buffer + 5
+    clc
+    rts
+NS: ldx #fhTypeSeq
+    lda buffer + 5
+    clc
+    rts
+.endproc
+
 ; This routine handles the Pascal Assign procedure.
 ; A/X point to the file handle
 ; ptr2 points to the string object to assign
 .proc fileAssign
     sta buffer                  ; Store pointer to file handle
     stx buffer + 1              ; in buffer[0] and buffer[1]
-    jsr checkFilename           ; Check for invalid filename
+    jsr parseFileType           ; Look for a file type suffix
+    bcs DN                      ; Branch if invalid
+    stx buffer + 4              ; Keep the type in buffer[4]
+    jsr checkNameLen            ; Check the name without the suffix
     cmp #0
     bne DN                      ; Branch if invalid
     lda ptr2
@@ -270,6 +340,11 @@ ER: lda #7
     jsr rtConvertString         ; Make a copy
     sta buffer + 2              ; Store converted filename in buffer[2] and buffer[3]
     stx buffer + 3
+    sta ptr1                    ; Shorten the copy to the name
+    stx ptr1 + 1                ; without its suffix
+    ldy #0
+    lda buffer + 5
+    sta (ptr1),y
     ; If file handle already has assigned filename, free it first
     lda buffer
     sta ptr1
@@ -294,6 +369,11 @@ ER: lda #7
     sta (ptr1),y                ; Store pointer to copy
     iny
     lda buffer + 3
+    sta (ptr1),y
+    ldy #3                      ; Store the type, keeping the cloned bit
+    lda (ptr1),y
+    and #fhCloned
+    ora buffer + 4
     sta (ptr1),y
 DN: rts
 .endproc
@@ -382,10 +462,11 @@ DN: rts
                                 ; 1 in A = does not exist, 1 in tmp3 = reading
     bne NE                      ; Branch if no error
     lda tmp3                    ; Load R/W flag into A
-    bne DN                      ; Branch if reading (return with error)
+    beq :+                      ; Branch if writing
+    rts                         ; Reading: return with the error
     ; File is being opened for writing and the file already exists.
     ; Delete the file and clear IOResult.
-    lda ptr4
+:   lda ptr4
     ldx ptr4 + 1
     jsr fileErase               ; Erase the file
     lda ioResult                ; Load IOResult
@@ -403,7 +484,7 @@ NE: lda #0
     tay                         ; Copy file number is Y
     iny                         ; Increment by 1
     jsr SETLFS
-    ; Copy filename to buffer and add ",s,r/w"
+    ; Copy filename to buffer and add the type and ",r" or ",w"
     ldy #0
     lda (ptr4),y
     sta ptr2
@@ -424,7 +505,12 @@ NE: lda #0
 :   lda #','                    ; Add a comma to the buffer
     sta buffer,x                ; Store it in the buffer
     inx                         ; Next buffer index
-    lda #'s'                    ; Add an 's'
+    ldy #3                      ; Load the handle's type
+    lda (ptr4),y
+    and #fhTypeMask
+    lsr                         ; 0, 1 or 2
+    tay
+    lda typeLetters,y           ; Add its letter
     sta buffer,x                ; Store it
     inx                         ; Next buffer index
     lda #','                    ; Add another comma
@@ -451,6 +537,9 @@ NE: lda #0
 :   jsr driveErrorCheck
 DN: rts
 .endproc
+
+; The DOS's letters for fhTypeSeq, fhTypePrg and fhTypeUsr, unshifted
+typeLetters: .byte $53, $50, $55
 
 ; This handles the Pascal Close procedure
 ; This assumes the IOResult has already been cleared
@@ -537,13 +626,32 @@ ER: lda #103
     cmp #0
     beq :+
     rts
-:   lda ren2
+    ; Assign the new name. The new name has no suffix (checkFilename
+    ; refused a comma), so Assign gives the handle SEQ: put its type back.
+:   lda ren1
+    sta ptr1
+    lda ren1 + 1
+    sta ptr1 + 1
+    ldy #3
+    lda (ptr1),y
+    and #fhTypeMask
+    pha                         ; Save the type
+    lda ren2
     sta ptr2
     lda ren2 + 1
     sta ptr2 + 1
     lda ren1
     ldx ren1 + 1
-    jmp fileAssign
+    jsr fileAssign
+    lda ren1
+    sta ptr1
+    lda ren1 + 1
+    sta ptr1 + 1
+    ldy #3
+    pla                         ; Restore the type
+    ora (ptr1),y
+    sta (ptr1),y
+    rts
 NA: lda #102
     jmp setIOResult
 BF: lda #7
