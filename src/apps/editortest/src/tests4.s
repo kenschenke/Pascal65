@@ -198,6 +198,8 @@ restoreRun:
     CHKBYTE EDITFILE::device, 8
     CHKBYTE EDITFILE::readOnly, 0
     CHKNOTONDISK "zzstate"
+    CHKNOTONDISK "zzprg.prg"
+    CHKNOTONDISK "zzprg.ovl"
     ENDTEST
 
 compile:

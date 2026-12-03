@@ -42,11 +42,16 @@ FIXFILES := $(addprefix $(FILEDIR)/,$(FIXNAMES))
 MANYFILE := $(FILEDIR)/many
 MANY := 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 \
 	21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40
+# A program the IDE ran and its overlays, last in the directory so no row
+# moves. Restoring the editor state scratches them (tests4.s restoreRun).
+ZZPRGWRITES := -write $(MANYFILE) zzprg.prg,prg \
+	-write $(MANYFILE) zzprg.ovl,prg
 DISKFILES := $(ASMLIB) $(TITLETXT) $(HELPTXT) $(FIXFILES) $(MANYFILE)
 DISKWRITES := -write $(ASMLIB) asm.lib,prg \
 	-write $(TITLETXT) title.txt,seq -write $(HELPTXT) help.txt,seq \
 	$(foreach f,$(FIXNAMES),-write $(FILEDIR)/$(f) $(f),seq) \
-	$(foreach i,$(MANY),-write $(MANYFILE) m$(i).txt,seq)
+	$(foreach i,$(MANY),-write $(MANYFILE) m$(i).txt,seq) \
+	$(ZZPRGWRITES)
 # $(call MKDISK,d81,program,editor overlay)
 MKDISK = c1541 -format $(PROGRAM),8a d81 $(1) -write $(2) $(PROGRAM),prg \
 	-write $(3) editor,prg $(DISKWRITES)

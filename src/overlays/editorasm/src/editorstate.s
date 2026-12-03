@@ -30,7 +30,9 @@ stateFilename2: .byte ",s,r"
 stateFilenameRead2:
 stateFilenameWrite: .byte "zzstate,s,w"
 stateFilenameWrite2:
-tempPRG: .asciiz "zzprg"
+; The program the IDE ran, and its overlays (linkerasm's prgFilename)
+tempPRG: .asciiz "zzprg.prg"
+tempOVL: .asciiz "zzprg.ovl"
 
 .bss
 
@@ -130,9 +132,19 @@ L2: lda tmp1
     rts
 .endproc
 
+; This routine scratches the program the IDE ran and its overlay file.
+; Scratching a file that isn't there does no harm.
 .proc deleteTempPRG
     lda #<tempPRG
     ldx #>tempPRG
+    jsr scratchName
+    lda #<tempOVL
+    ldx #>tempOVL
+    ; Fall through
+.endproc
+
+; This routine scratches the file named at A/X
+.proc scratchName
     ldy #0
     ldz #0
     stq ptr1                ; scratchFile takes the name in ptr1
