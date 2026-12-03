@@ -838,8 +838,17 @@ L5: ldq symPtr
     bne :+
     lda #2
 :   jsr icodeOper2Short
-    lda #0
-    jsr icodeOper3Short
+    ; An overlay routine's address is its thunk's, wherever @ is
+    ; (ovlmgr.inc in linkerasm)
+    ldq symPtr
+    stq ptr1
+    ldz #symbol::flags
+    nop
+    lda (ptr1),z
+    and #SYMBOL_FLAG_OVERLAY
+    beq :+
+    lda #ICODE_CALL_OVERLAY
+:   jsr icodeOper3Short
     lda #IC_PRP
     jsr icodeWriteInstruction
     jmp DN

@@ -104,6 +104,46 @@ End.
     the runtime version it was compiled for, so a newer compiler's runtime
     on the same disk doesn't break older programs.
 
+### Overlay
+
+A unit can be made an overlay: its code waits in memory outside the
+program and is copied in when one of its routines is called, so a program
+can be larger than fits in memory at once. See [Overlays](overlays.md).
+
+```
+(* $Overlay *)
+```
+
+The directive can only be used in a unit, before or after **Interface**.
+In a program or a library it is an error.
+
+#### Example
+
+```
+Unit Scores;
+
+// Keep this unit's code out of memory until it's called
+(* $Overlay *)
+
+Interface
+
+Procedure ShowScores;
+
+Implementation
+
+Procedure ShowScores;
+Begin
+    Writeln('High scores');
+End;
+
+End.
+```
+
+!!! warning
+
+    A program that uses an overlay unit needs its overlay file, the
+    program's name with `.ovl`, on the disk it was loaded from.
+
 ### Expect Warning and Expect Error
 
 These directives are used for compiler development and testing. They

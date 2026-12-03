@@ -34,7 +34,7 @@
 ;   22: Constant expressions
 ;   23: String comparison operands
 ;   24: Casts by a type keyword
-;   25: @ of an overlay unit's routine (ovlunit.pas)
+;   25: @ of an overlay unit's routine, no error (ovlunit.pas)
 
 .include "asmlib.inc"
 .include "cbm_kernal.inc"

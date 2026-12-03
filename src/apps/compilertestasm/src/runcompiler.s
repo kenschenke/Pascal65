@@ -301,7 +301,7 @@ RE: jsr scopeExit
     jsr typeCheckUnits
 
     ; A program the compiler must refuse may be refused by the type
-    ; checker (errOverlayRoutineAddress). The compiler stops there too.
+    ; checker (typeerr). The compiler stops there too.
     lda errorCount
     beq :+
     lda expectedError

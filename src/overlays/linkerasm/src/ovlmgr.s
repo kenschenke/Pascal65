@@ -22,7 +22,7 @@
 .include "c64.inc"
 .include "cbm_kernal.inc"
 
-.export ovlMgrA, ovlMgrB, OVLMGR_SIZE, OVLMGR_BSS
+.export ovlMgrA, ovlMgrB, OVLMGR_SIZE, OVLMGR_BSS, OVLMGR_THUNK:abs
 
 ; In DATA: the linker writes it into programs, it doesn't run here
 .data
@@ -43,5 +43,7 @@ ovlMgrB:
 
 OVLMGR_SIZE = MgrA::mgrEnd - MgrA::mgrStart
 OVLMGR_BSS = MgrA::mgrBssEnd - MgrA::mgrEnd
+; "ovlthunk", which @ of an overlay routine calls (ovlmgr.inc)
+OVLMGR_THUNK = MgrA::ovlMakeThunk - MgrA::mgrStart
 .assert MgrB::mgrEnd - MgrB::mgrStart = OVLMGR_SIZE, error, "the copies differ"
 .assert MgrA::ovlInit = MgrA::mgrStart, error, "ovlInit must be first"

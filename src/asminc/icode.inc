@@ -55,7 +55,9 @@ setIcodeGlobalSlots = ICODE_BASE + 18   ; the program's level 1 slots in A/X
 ; An overlay unit's (plans/overlays.md) file has ICODE_KIND_OVERLAY. Code
 ; outside it reaches it through the runtime's overlay manager: a JSR to one
 ; of its routines has ICODE_CALL_OVERLAY as its third operand, and the
-; program's startup calls its init block with OIC, not UIC. Code
+; program's startup calls its init block with OIC, not UIC. PRP of one of
+; its routines, anywhere, has ICODE_CALL_OVERLAY too: its address is a
+; thunk the overlay manager makes (ovlmgr.inc in linkerasm). Code
 ; generation makes the overlay's number the import "name.ovl".
 ICODE_MAGIC0 = $49      ; "IC", as numbers so no charmap changes them
 ICODE_MAGIC1 = $43
@@ -202,6 +204,6 @@ IC_BWO          = $86  ; 1000 0110  1:leftType, 2:rightType, 3:resultType (bitwi
 IC_BSL          = $87  ; 1000 0111  1:leftType, 2:rightType, 3:resultType (bitwise left-shift)
 IC_BSR          = $88  ; 1000 1000  1:leftType, 2:rightType, 3:resultType (bitwise right-shift)
 IC_JSR          = $89  ; 1000 1001  1:routineLabel, 2:routineLevel, 3:ICODE_CALL_*
-IC_PRP          = $8a  ; 1000 1010  1:routineLabel, 2:routineLevel, 3:isLibraryRtn
+IC_PRP          = $8a  ; 1000 1010  1:routineLabel, 2:routineLevel, 3:ICODE_CALL_*
 IC_BWX          = $8b  ; 1000 1011  1:leftType, 2:rightType, 3:resultType (bitwise xor)
 IC_DAT          = $8c  ; 1000 1100  1:type, 2:label, 3:length - data segment

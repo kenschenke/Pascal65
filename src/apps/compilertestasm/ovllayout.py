@@ -255,10 +255,13 @@ def main(argv):
                                    'OVL_STUB_SIZE'])
     asm = constants(ASM_INC, ['RT_BASE', 'RT_JMPTBL_SIZE'])
     rt_init = asm['RT_BASE'] + 75           # RT_RUNTIMEERRORINIT
-    # The manager's variables: 10 bytes, the file's name and ",p,r", and
-    # the return stack (mgrEnd to mgrBssEnd in ovlmgr.inc)
-    depth = constants(OVLMGR_INC, ['OVL_STACK_DEPTH'])['OVL_STACK_DEPTH']
-    mgr_bss = 10 + lay['OVLTAB_NAME_LEN'] + 4 + 3 * depth
+    # The manager's variables: 10 bytes, the file's name and ",p,r", the
+    # return stack, 3 bytes and the thunks (mgrEnd to mgrBssEnd in
+    # ovlmgr.inc)
+    mc = constants(OVLMGR_INC, ['OVL_STACK_DEPTH', 'OVL_THUNKS',
+                                'OVL_THUNK_SIZE'])
+    mgr_bss = (10 + lay['OVLTAB_NAME_LEN'] + 4 + 3 * mc['OVL_STACK_DEPTH']
+               + 3 + mc['OVL_THUNKS'] * mc['OVL_THUNK_SIZE'])
     loader = asm['RT_BASE'] + asm['RT_JMPTBL_SIZE']     # LOADER_ADDR
     # OVLTAB_ENTRIES = OVLTAB_NAME + OVLTAB_NAME_LEN
     lay['OVLTAB_ENTRIES'] = lay['OVLTAB_NAME'] + lay['OVLTAB_NAME_LEN']

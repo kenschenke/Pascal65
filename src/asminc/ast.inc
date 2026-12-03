@@ -673,9 +673,9 @@ LONG_MAX = $7fffffff
 ; which outlives the symbol. freeSymbol doesn't free it.
 SYMBOL_FLAG_SHAREDTYPE = %00000001
 ; The symbol is a routine in an overlay unit, or any name a unit that is
-; an overlay puts in its importer's table (injectUnit). Its address can't
-; be taken (errOverlayRoutineAddress, evalAddressOf in the type checker):
-; a routine pointer called later could find another overlay in memory.
+; an overlay puts in its importer's table (injectUnit). icode calls it
+; through the overlay manager, and its address is a thunk the manager
+; makes (ovlmgr.inc in linkerasm).
 SYMBOL_FLAG_OVERLAY = %00000010
 
 .struct unit

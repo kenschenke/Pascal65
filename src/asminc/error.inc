@@ -113,7 +113,8 @@ errTooManyVariables = 82        ; a scope has more than 256 slots
 errUnitNotWritten = 83          ; a unit's TPU couldn't be written
 errCircularUnitReference = 84   ; units that use each other (tpumake.s)
 errDirectiveUnitOnly = 85       ; $Overlay in a program
-errOverlayRoutineAddress = 86   ; @ of a routine in an overlay unit
+errOverlayRoutineAddress = 86   ; no longer reported: @ of an overlay routine is
+                                ; a thunk (ovlmgr.inc in linkerasm)
 errOverlayCacheOverflow = 87    ; the overlays don't fit OVL_CACHE_SIZE
 numParserErrors = 88
 

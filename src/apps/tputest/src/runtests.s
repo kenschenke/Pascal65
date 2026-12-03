@@ -25,12 +25,13 @@
 ;   12: A program that uses an overlay unit loaded from its TPU
 ;   13: An overlay unit that calls another and its own routines
 ;   14: A resident unit that calls overlay units
+;   15: @ of overlay routines in an overlay unit
 
 .export runTests
 
 .import runTest, clearCrcs
 
-NUM_TESTS = 14
+NUM_TESTS = 15
 
 ; Only some of the tests can be run:
 ; make test TESTSEL="-D FIRST_TEST=n -D LAST_TEST=m"

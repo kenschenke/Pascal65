@@ -29,6 +29,7 @@ nav:
     - Functions and Procedures: langref/funcproc.md
     - Variable Scope: langref/scope.md
     - Units: langref/units.md
+    - Overlays: langref/overlays.md
     - Files: langref/files.md
     - Libraries: langref/libraries.md
     - Compiler Directives: langref/compiler.md

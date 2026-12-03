@@ -1,10 +1,9 @@
 // Error Test 25 - The address of a routine in an overlay unit
 //
-// A routine pointer called later, or a library callback, could find
-// another overlay in memory, so @ of an overlay unit's routine is an
-// error (plans/overlays.md). ovlunit.pas is an overlay and takes the
-// address of its own routines. @ of an overlay unit's variable, and of
-// a routine elsewhere, is fine.
+// @ of an overlay unit's routine is a thunk the overlay manager makes
+// (plans/overlays.md Phase 6), so it checks without an error, here and
+// in ovlunit.pas, which is an overlay and takes the address of its own
+// routines. It was errOverlayRoutineAddress.
 
 Program OverlayAddresses;
 
@@ -22,8 +21,8 @@ Var
 Procedure Local(num : Integer); Begin End;
 
 Begin
-    p := @OvlProc;      (* $ExpectError 86 *)
-    f := @OvlFunc;      (* $ExpectError 86 *)
+    p := @OvlProc;
+    f := @OvlFunc;
     p := @Local;
     q := @OvlVar;
     OvlProc(1);

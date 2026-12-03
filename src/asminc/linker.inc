@@ -78,6 +78,9 @@ LINKADDR_IMPORT = $80
 ;                            with overlay units, the overlay window's end
 ;    ovltable                the overlay table (rtlayout.inc), if the
 ;                            program has overlay units
+;    ovlthunk                the overlay manager's routine that @ of an
+;                            overlay routine calls (ovlmgr.inc), if the
+;                            program has overlay units
 ;    stacktop                the ceiling, where the runtime stack starts
 ;    heaptop                 the heap's top: ceiling - stack size - 4
 ;    rtinit                  the runtime's first call: RT_RUNTIMEERRORINIT,

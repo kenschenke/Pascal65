@@ -640,7 +640,7 @@ of `memheap.s` runs.
 
 Set 4 (`WORKSETS`) runs some of the others' tests again with a work disk on unit 9 (see "Work disks"): the units, `unitlib`, `libtest`, the file tests, the make tests and `mkcycle` and `mkbad`. `initlib.s` sets `workDevice` to `WORKUNIT`. The system disk (`compilertest4.d81`) has the compiler, overlays, libraries and runtime; the work disk (`compilertest4work.d81`) has the marker, `runtimeN` and the sources (`SYSSRC`, `WORKSRC`), and gets the PRGs, TPUs, objects and the programs' files. `wdsearch` uses WdUnit, whose source is on both disks (the system disk's is `wdunitsys.pas`), and must get the work disk's. The system disk's SHA-256 must be the same after the compile step and after the run step. The run step's PRG is `compilertest4-boot.prg` (`mkboot.py`), a BASIC `RUN "unitobjs",U9`, since a program the emulator starts with `-prg` doesn't have `DEVNUM` 9 and would read `runtimeN` and write `testfailed` on the system disk. Set 4's PRGs differ from the other sets' only in the chain loader's device byte and the next program's name.
 
-A program the compiler must refuse goes in `errorTests` in `compiletests.s` instead, followed by the error number it must report. These are compiled first and never run. The make walk reports some errors (`mkcycle`), a unit's compile some (`mkbad`), the resolver some (`toomanyvars`), the type checker some (`ovladdr`: `runCompiler` checks the error after type checking and stops, as the compiler does), and one that code generation passes is linked, since the linker reports some errors. The compile step fails unless each one reports exactly that one error and leaves no object file and no PRG. `toolarge.pas` checks `errCodeSegmentOverflow`, which the linker reports when the program, a 256-byte minimum heap and the runtime stack don't fit below $C000 (static) or `rtLow` (dynamic). A dynamic program gets `errCodeSegmentOverflowDyn` ("Too big; try static") instead, so set 1 expects that and set 2 the other. Either is followed by a line, printed by the linker, saying how many bytes too large the program is.
+A program the compiler must refuse goes in `errorTests` in `compiletests.s` instead, followed by the error number it must report. These are compiled first and never run. The make walk reports some errors (`mkcycle`), a unit's compile some (`mkbad`), the resolver some (`toomanyvars`), the type checker some (`typeerr`: `runCompiler` checks the error after type checking and stops, as the compiler does), and one that code generation passes is linked, since the linker reports some errors. The compile step fails unless each one reports exactly that one error and leaves no object file and no PRG. `toolarge.pas` checks `errCodeSegmentOverflow`, which the linker reports when the program, a 256-byte minimum heap and the runtime stack don't fit below $C000 (static) or `rtLow` (dynamic). A dynamic program gets `errCodeSegmentOverflowDyn` ("Too big; try static") instead, so set 1 expects that and set 2 the other. Either is followed by a line, printed by the linker, saying how many bytes too large the program is.
 
 The Pascal units the tests use aren't listed. `runCompiler` makes them as `compilerasm` does (see "Make"): the first program that uses a unit compiles it on its own to its TPU (unit mode, `compileUnit` in `runcompiler.s`), so every program that uses it is built with it loaded from its TPU. Each disk holds the `tpu` overlay and the TPUs. The PRGs are the same as when the units were parsed from source, so the checksums didn't change. Linking each module from its own object (`plans/objcode.md` Phase 3) changed only the unit-using programs' checksums: a unit's literals and data follow its own code.
 
@@ -1207,8 +1207,9 @@ leaves the TPU. dumpicode shows `IMP TPU name` and dumps the unit's TPU
 ### Overlay units
 
 `(* $Overlay *)` in a unit, before or after `Interface`, makes it an
-overlay (`plans/overlays.md`; Phases 1 to 5, the front end, the call
-form, the linker's placement, the overlay manager and the tests, are done). `overlay` is a directive only inside
+overlay (`plans/overlays.md`; Phases 1 to 6, the front end, the call
+form, the linker's placement, the overlay manager, the tests and routine
+pointers, are done). `overlay` is a directive only inside
 `(* $ *)` (`directiveWord` in the tokenizer), not a reserved word. In a
 program, or a library, it is `errDirectiveUnitOnly`. The parser sets
 `TYPE_FLAG_ISOVERLAY` in the unit's root `TYPE_UNIT` type (the bit
@@ -1216,8 +1217,12 @@ program, or a library, it is `errDirectiveUnitOnly`. The parser sets
 so a unit loaded from its TPU has it and the interface CRC changes with
 it. `tpuBegin` writes `TPU_FLAG_OVERLAY`. The resolver gives
 `SYMBOL_FLAG_OVERLAY` to an overlay unit's routines (`resolvingOverlay`
-in `resolveUnits.s`) and to the names `injectUnit` copies from one, and
-`evalAddressOf` reports `errOverlayRoutineAddress` for `@` of one.
+in `resolveUnits.s`) and to the names `injectUnit` copies from one.
+`@` of one is allowed (`errOverlayRoutineAddress` is no longer reported):
+icode gives its PRP the third operand `ICODE_CALL_OVERLAY`, and codegen
+(`prpOper`, `ovlNumTag`) puts the overlay's number (`name.ovl`, or the
+unit's own, `modName`, for a private routine) in `sreg+1` and calls the
+linker symbol `ovlthunk` in place of `RT_PUSHEAX`.
 
 Code generation doesn't use the AST, so icode marks overlays: the unit's
 icode file has `ICODE_KIND_OVERLAY` (dumpicode's `HDR OVL`), which
@@ -1282,13 +1287,29 @@ switches in a loop. Set 1 (dynamic) and set 6 (static) run it and
 overlay to resident and back into the first), `ovlrecur` (mutual
 recursion, 51 return stack entries) and `ovlstr` (literals and String
 results across switches, with a leak loop). A unit can't use a unit
-that uses it and `@` can't name an overlay routine, so a call back into
-an overlay goes through a routine pointer to a resident program
-function. `ovladdr` and `ovlbig` are error tests: `ovlbig`'s units, made
-by `mkovlbig.py`, overflow the cache. `ovltest.sh` (sets 1 and 6) runs
-the compile-only `ovlfail` without its `.ovl`, with one a byte short or
-long, and with the right one, which overflows the return stack; each
-must print the manager's error and return to BASIC.
+that uses it, so `ovlcross` and `ovlrecur` call back into an overlay
+through a routine pointer to a resident program function (they were
+written before `@` could name an overlay routine). `ovlbig` is an error
+test: its units, made by `mkovlbig.py`, overflow the cache. `ovltest.sh`
+(sets 1 and 6) runs the compile-only `ovlfail` without its `.ovl`, with
+one a byte short or long, and with the right one, which overflows the
+return stack, and `ovlirq`, whose raster callback is an overlay
+routine; each must print the manager's error and return to BASIC.
+
+`@` of an overlay routine is a thunk the manager makes when the program
+runs (`ovlMakeThunk`, at `ovlthunk`): a pool of `OVL_THUNKS` (40) in its
+variables, each `JSR ovlPtrCall`, the overlay and the address, found
+again by overlay and address, so two `@` of one routine are equal (a
+41st is `rteOutOfMemory`). A thunk is reached through JRP or
+`rtLibCallRoutine`, with the routine's frame already active, so
+`ovlPtrCall` pushes the frame's return address (at `stackP - 8`) and the
+current overlay on the return stack, writes `ovlReturn - 1` there,
+switches and jumps to the routine. With the I flag set (an interrupt
+callback) it raises `rteUnimplementedRuntimeFeature` instead. The
+manager's variables follow it, so `ovllayout.py` counts the pool.
+compilertestasm's `ovlptr` (sets 1 and 6) calls such pointers from the
+program, a resident unit and an overlay, taken in each kind of module
+and in a loop, and tputest 15 checks PRP's operand.
 
 ### Make
 

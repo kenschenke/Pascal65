@@ -18,18 +18,26 @@
 ; "name.ovl", which the linker defines as the overlay unit's number. The
 ; name comes from the label of the routine or init block, "name.N"
 ; (icodeExports.s in icodeasm): an overlay unit's entry.
+;
+; @ of an overlay routine (PRP with ICODE_CALL_OVERLAY, in genTrinary.s)
+; is a routine pointer to a thunk the overlay manager makes: the code
+; puts the overlay's number in sreg+1 and calls the linker symbol
+; "ovlthunk" in place of pushEax. A routine that isn't an entry has a
+; label without a period, and only its own unit can name it, so its
+; overlay is the unit's own (modName).
 
 .include "asmlib.inc"
 .include "linker.inc"
 .include "codegen.inc"
 
-.export ovlTags, genOvlBytes
+.export ovlTags, ovlNumTag, genOvlBytes, strOvlThunk
 
-.import strbuf, genOneInstruction
+.import strbuf, genOneInstruction, modName
 
 .data
 
 strOvl: .asciiz ".ovl"
+strOvlThunk: .asciiz "ovlthunk"
 
 .bss
 
@@ -42,16 +50,36 @@ label: .res OBJ_NAME_MAX+1  ; "name.ovl", null-terminated
 ; the address after it.
 .proc ovlTags
     phz
+    jsr ovlNumTag
+    plz
+    inz
+    lda #<strbuf
+    ldx #>strbuf
+    ldy #LINKADDR_BOTH
+    jmp linkAddressLookup
+.endproc
 
-    ; "name.ovl" from "name.N"
+; This routine adds a LINKADDR_LOW linker tag, Z bytes past codeOffset,
+; for the number of the overlay that has the label in strbuf: "name.ovl"
+; from "name.N", or the unit's own (modName) for a label without a
+; period. strbuf is kept.
+.proc ovlNumTag
+    phz
     ldx #0
 :   lda strbuf,x
+    beq OW
     cmp #'.'
-    beq :+
+    beq SF
     sta label,x
     inx
     bra :-
-:   ldy #0
+OW: ldx #0
+:   lda modName,x
+    beq SF
+    sta label,x
+    inx
+    bra :-
+SF: ldy #0
 :   lda strOvl,y
     sta label,x
     inx
@@ -60,16 +88,9 @@ label: .res OBJ_NAME_MAX+1  ; "name.ovl", null-terminated
     bne :-
 
     plz
-    phz
     lda #<label
     ldx #>label
     ldy #LINKADDR_LOW
-    jsr linkAddressLookup
-    plz
-    inz
-    lda #<strbuf
-    ldx #>strbuf
-    ldy #LINKADDR_BOTH
     jmp linkAddressLookup
 .endproc
 

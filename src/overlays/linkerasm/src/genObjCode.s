@@ -65,7 +65,7 @@ UNIT_NAME_SIZE = 13         ; a unit's name and a zero
 .import readFrames, setGlobalSlots, checkSlots
 .import layoutRuntime, writeRuntime, codeCeiling
 .import defineLinkerSymbols, writeRuntimeBss
-.import ovlMgrA, ovlMgrB, OVLMGR_SIZE, OVLMGR_BSS
+.import ovlMgrA, ovlMgrB, OVLMGR_SIZE, OVLMGR_BSS, OVLMGR_THUNK
 
 .bss
 
@@ -129,6 +129,7 @@ pasExt: .asciiz ".pas"
 prgExt: .asciiz ".prg"
 ovlExt: .asciiz ".ovl"
 strOvlTable: .asciiz "ovltable"
+strOvlThunk: .asciiz "ovlthunk"
 strHeapBottom: .asciiz "heapbottom"
 strRtInit: .asciiz "rtinit"
 strProgObj: .asciiz "zztmp"
@@ -676,6 +677,20 @@ NX: lda curMod
     lda stubEnd
     beq :+
     inc mgrPage
+
+    ; What @ of an overlay routine calls ("ovlthunk"), in the manager
+:   ldx #0
+:   lda strOvlThunk,x
+    sta symName,x
+    beq :+
+    inx
+    bra :-
+:   lda mgrPage
+    clc
+    adc #>OVLMGR_THUNK
+    tax
+    lda #<OVLMGR_THUNK
+    jsr defineSymbol
 
     ; The window, at the page after the manager and its variables
 :   lda #<(OVLMGR_SIZE + OVLMGR_BSS)

@@ -40,8 +40,22 @@
 ; a register or zero page: a function's result is in its stack frame. A
 ; call inside an overlay, or to resident code, doesn't come here.
 ;
+; @ of an overlay routine gives the address of a thunk, so a routine
+; pointer stays an address any caller can jump to: a call through it in
+; the program (JRP) or a library's (rtLibCallRoutine). The code @ makes
+; calls ovlMakeThunk ("ovlthunk", which the linker defines), which finds
+; or makes the routine's thunk in a pool in the variables, so two @ of
+; one routine are equal. A thunk is JSR ovlPtrCall, the overlay and the
+; routine's address. The routine's stack frame is active when the thunk
+; runs, so ovlPtrCall pushes the frame's return address on the return
+; stack, puts ovlReturn's there, switches and jumps to the routine. It
+; can't switch in an interrupt (a library's callback): there it raises
+; rteUnimplementedRuntimeFeature.
+;
 ; Errors print "overlay " and raise rteFileIOFailed (the file is missing
-; or short) or rteStackOverflow (OVL_STACK_DEPTH calls nested).
+; or short), rteStackOverflow (OVL_STACK_DEPTH calls nested),
+; rteOutOfMemory (more than OVL_THUNKS overlay routines' addresses taken)
+; or rteUnimplementedRuntimeFeature (a thunk called in an interrupt).
 
 ; The runtime's zero page (runtime.inc can't be included under the 4510)
 rtPtr1 = ZP_PTR1L
@@ -51,6 +65,9 @@ rtPtr4 = ZP_PTR4L
 OVL_LFN = 14                ; the overlay file's logical file
 OVL_SA = 14                 ; and secondary address
 OVL_STACK_DEPTH = 64        ; the most overlay calls nested
+OVL_THUNKS = 40             ; the most overlay routines @ can name
+OVL_THUNK_SIZE = 6          ; JSR ovlPtrCall, the overlay, the address
+.assert OVL_THUNKS * OVL_THUNK_SIZE < 256, error, "the pool is Y-indexed"
 
 mgrStart:
 
@@ -64,6 +81,7 @@ ovlInit:
     sta ovlLoaded
     sta currentOvl
     sta ovlDepth
+    sta thkEnd
     lda #<callOvlRoutine
     sta RT_CALLOVLROUTINE+1
     lda #>callOvlRoutine
@@ -161,6 +179,122 @@ ovlReturn:
     beq :+                  ; The caller is resident
     jsr ovlSwitch
 :   jmp (ovlJmp)
+
+; "ovlthunk": @ of an overlay routine calls this in place of the
+; runtime's pushEax, with the routine's address in A/X, its level in sreg
+; and its overlay in sreg+1. It finds the routine's thunk in the pool, or
+; makes one, and pushes the routine pointer with the thunk's address and
+; 0 in sreg+1.
+ovlMakeThunk:
+    sta thkAddr
+    stx thkAddr+1
+    ldy #0
+TL: cpy thkEnd
+    beq TN
+    lda thkPool+3,y
+    cmp ZP_SREGH
+    bne :+
+    lda thkPool+4,y
+    cmp thkAddr
+    bne :+
+    lda thkPool+5,y
+    cmp thkAddr+1
+    beq TF
+:   tya
+    clc
+    adc #OVL_THUNK_SIZE
+    tay
+    bra TL
+
+TN: cpy #OVL_THUNKS * OVL_THUNK_SIZE
+    bcc :+
+    lda #rteOutOfMemory
+    jmp ovlError
+:   lda #OC_JSR
+    sta thkPool,y
+    lda #<ovlPtrCall
+    sta thkPool+1,y
+    lda #>ovlPtrCall
+    sta thkPool+2,y
+    lda ZP_SREGH
+    sta thkPool+3,y
+    lda thkAddr
+    sta thkPool+4,y
+    lda thkAddr+1
+    sta thkPool+5,y
+    tya
+    clc
+    adc #OVL_THUNK_SIZE
+    sta thkEnd
+
+TF: lda #0
+    sta ZP_SREGH
+    tya
+    clc
+    adc #<thkPool
+    pha
+    lda #>thkPool
+    adc #0
+    tax
+    pla
+    jmp RT_PUSHEAX
+
+; A thunk calls this, with the overlay and the routine's address after
+; the JSR. The routine's stack frame is the current one. Called in an
+; interrupt, it raises rteUnimplementedRuntimeFeature: a switch there
+; would change the window under the code it interrupted.
+ovlPtrCall:
+    php
+    pla
+    and #$04                ; The I flag
+    beq :+
+    lda #rteUnimplementedRuntimeFeature
+    jmp ovlError
+:   pla                     ; The return address, the JSR's last byte
+    sta rtPtr3
+    pla
+    sta rtPtr3+1
+    ldy #1
+    lda (rtPtr3),y          ; The overlay
+    sta ovlTarget
+    iny
+    lda (rtPtr3),y          ; The routine's address
+    sta ovlJmp
+    iny
+    lda (rtPtr3),y
+    sta ovlJmp+1
+
+    ; Push the caller's overlay and the frame's return address (less
+    ; one), at stackP - 8, and put ovlReturn's there
+    ldx ovlDepth
+    cpx #OVL_STACK_DEPTH
+    bcc :+
+    lda #rteStackOverflow
+    jmp ovlError
+:   lda ZP_STACKFRAMEL
+    sec
+    sbc #8
+    sta rtPtr3
+    lda ZP_STACKFRAMEH
+    sbc #0
+    sta rtPtr3+1
+    ldy #0
+    lda (rtPtr3),y
+    sta stkLo,x
+    lda #<(ovlReturn-1)
+    sta (rtPtr3),y
+    iny
+    lda (rtPtr3),y
+    sta stkHi,x
+    lda #>(ovlReturn-1)
+    sta (rtPtr3),y
+    lda currentOvl
+    sta stkOvl,x
+    inc ovlDepth
+
+    lda ovlTarget
+    jsr ovlSwitch
+    jmp (ovlJmp)
 
 ; RT_CALLOVLINIT: the program's startup calls an overlay unit's init
 ; block with the overlay and the block's address after the JSR. This
@@ -420,4 +554,7 @@ ovlName = mgrEnd + 10       ; the file's name and ",p,r"
 stkOvl = ovlName + OVLTAB_NAME_LEN + 4  ; the return stack: the caller's
 stkLo = stkOvl + OVL_STACK_DEPTH        ; overlay and its return address
 stkHi = stkLo + OVL_STACK_DEPTH         ; less one
-mgrBssEnd = stkHi + OVL_STACK_DEPTH
+thkEnd = stkHi + OVL_STACK_DEPTH        ; the thunks' bytes in the pool
+thkAddr = thkEnd + 1                    ; .word a routine's address
+thkPool = thkAddr + 2                   ; the thunks
+mgrBssEnd = thkPool + OVL_THUNKS * OVL_THUNK_SIZE

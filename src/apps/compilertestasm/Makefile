@@ -32,12 +32,12 @@ TARGET := mega65
 # on one disk image. A set's disk also needs room for the files its tests
 # write (filetesta and filetestb in set 2).
 TESTSETS := 1 2 3 4 5 6
-FIRSTTEST1 := ovlbasic
+FIRSTTEST1 := ovlptr
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
 FIRSTTEST5 := netspike
-FIRSTTEST6 := ovlbasic
+FIRSTTEST6 := ovlptr
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
 # compiler, overlays, libraries and runtime are on the system disk (unit
 # 8), and the sources, the marker and runtimeN on the work disk, where
@@ -96,20 +96,20 @@ comma := ,
 # Set 1's own sources. slots256, unitlib, unituses, unitrefs and unitobjs
 # were each added as the set's first program, so no program's chain
 # target changed.
-# toomanyvars, toomanyimpl, mkcycle and mkbad are four of set 1's
-# errorTests.
+# toomanyvars, toomanyimpl, mkcycle, mkbad and typeerr are five of set
+# 1's errorTests.
 # The mk files are its makeTests; mkstale.tpu is a TPU of an old icode
 # version. ovlcall and its units are its objTests.
 SET1PAS = slots256 s256u toomanyvars tmvunit toomanyimpl tmvimpl unitlib \
 	ulib unituses uusea uuseb unitrefs urefs mkprog mka1 mka2 mka3 mkb mkc \
 	mkcycle cyca cycb mkbad mkerr unitobjs uobjs uobjl uobjr \
-	ovlcall ovla ovlb ovlr
+	ovlcall ovla ovlb ovlr typeerr
 # The overlay tests (plans/overlays.md) and their units, which sets 1 and
-# 6 run: ovlbasic, ovlcross, ovlrecur, ovlstr and ovlrun. ovladdr is an
-# error test, and ovlfail is compiled for ovltest.sh.
+# 6 run: ovlptr, ovlbasic, ovlcross, ovlrecur, ovlstr and ovlrun. ovlfail
+# and ovlirq are compiled for ovltest.sh.
 OVLPAS = ovlrun ovlra ovlrb ovlrr ovlbasic ovlba ovlbb ovlcross ovlxa \
 	ovlxb ovlxr ovlrecur ovlev ovlod ovlrc ovlstr ovlsa ovlsb ovlfail \
-	ovladdr
+	ovlptr ovlpt ovlpa ovlpb ovlirq ovliq
 # Set 6's error test ovlbig, whose overlay units mkovlbig.py makes
 OVLBIGPAS = ovlbig
 OVLGEN = ovlg1 ovlg2 ovlg3

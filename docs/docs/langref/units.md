@@ -127,6 +127,11 @@ code, and after a new compiler runtime. Rebuild All (**F8**) makes every
 unit's .obj file again too. Deleting a .obj file is always safe: the next
 build makes it.
 
+### Overlay Units
+
+A unit with the `$Overlay` directive is an overlay: its code is kept out
+of memory until one of its routines is called. See [Overlays](overlays.md).
+
 ### Circular References
 
 Two units can't use each other, either directly or through other units. The

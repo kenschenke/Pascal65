@@ -20,7 +20,7 @@
 .import pshOper, outOper, inpOper, strbuf, dataInstruction
 .import genOneInstruction, genTwoInstruction, genThreeAddr, operand1
 .import genArrayInit, genRecordInit, operand2, operand3
-.import pendingAsf, ovlTags, genOvlBytes
+.import pendingAsf, ovlTags, ovlNumTag, genOvlBytes, strOvlThunk
 
 .proc genTrinary
     cmp #IC_ADD
@@ -218,11 +218,20 @@ OV: lda #0
     jmp genOvlBytes
 .endproc
 
+; An overlay routine's pointer is its thunk's address (ovlCall.s): the
+; overlay's number goes in sreg+1, and "ovlthunk" pushes the pointer.
 .proc prpOper
     genTwoAbsolute OC_LDA_IMMEDIATE, operand2+1
     genTwoImmediate OC_STA_ZEROPAGE, ZP_SREGL
-    genTwoAbsolute OC_LDA_IMMEDIATE, operand3+1
-    genTwoImmediate OC_STA_ZEROPAGE, ZP_SREGH
+    lda operand3+1
+    cmp #ICODE_CALL_OVERLAY
+    bne :+
+    ldz #1
+    jsr ovlNumTag
+    genTwoImmediate OC_LDA_IMMEDIATE, 0
+    bra :++
+:   genTwoAbsolute OC_LDA_IMMEDIATE, operand3+1
+:   genTwoImmediate OC_STA_ZEROPAGE, ZP_SREGH
 
     lda #<strbuf
     ldx #>strbuf
@@ -239,6 +248,16 @@ OV: lda #0
     jsr linkAddressLookup
 
     genTwoImmediate OC_LDX_IMMEDIATE, 0
+    lda operand3+1
+    cmp #ICODE_CALL_OVERLAY
+    beq :+
     genThree OC_JSR, RT_PUSHEAX
+    rts
+:   lda #<strOvlThunk
+    ldx #>strOvlThunk
+    ldy #LINKADDR_BOTH
+    ldz #1
+    jsr linkAddressLookup
+    genThree OC_JSR, 0
     rts
 .endproc

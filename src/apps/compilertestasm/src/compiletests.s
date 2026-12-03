@@ -43,7 +43,9 @@ strOvlCross: .asciiz "ovlcross"
 strOvlRecur: .asciiz "ovlrecur"
 strOvlStr: .asciiz "ovlstr"
 strOvlFail: .asciiz "ovlfail"
-strOvlAddr: .asciiz "ovladdr"
+strOvlPtr: .asciiz "ovlptr"
+strOvlIrq: .asciiz "ovlirq"
+strTypeErr: .asciiz "typeerr"
 strOvlBig: .asciiz "ovlbig"
 strRecArray: .asciiz "recarray"
 strScopeTest: .asciiz "scopetest"
@@ -131,6 +133,9 @@ TESTSET = 0
 
 tests:
 .if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
+    ; Routine pointers to overlay routines (Phase 6). First, so adding it
+    ; changed no other program's chain target.
+    .byte .lobyte(strOvlPtr), .hibyte(strOvlPtr)
     ; Overlay units (plans/overlays.md Phase 5). First, so adding them
     ; changed no other program's chain target.
     .byte .lobyte(strOvlBasic), .hibyte(strOvlBasic)
@@ -367,9 +372,9 @@ errorTests:
     ; compile must erase its temporary files (runcompiler.s).
     .byte .lobyte(strMkBad), .hibyte(strMkBad)
     .byte errIncompatibleAssignment
-    ; @ of a routine in an overlay unit
-    .byte .lobyte(strOvlAddr), .hibyte(strOvlAddr)
-    .byte errOverlayRoutineAddress
+    ; The type checker reports it, and runCompiler stops there
+    .byte .lobyte(strTypeErr), .hibyte(strTypeErr)
+    .byte errIncompatibleAssignment
 .endif
 .if TESTSET = 2
     .byte .lobyte(strTooLarge), .hibyte(strTooLarge)
@@ -425,6 +430,9 @@ compileOnlyTests:
 .if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
     ; Ends with an error from the overlay manager. ovltest.sh runs it.
     .byte .lobyte(strOvlFail), .hibyte(strOvlFail)
+    ; A raster callback to an overlay routine: an error from the overlay
+    ; manager. ovltest.sh runs it.
+    .byte .lobyte(strOvlIrq), .hibyte(strOvlIrq)
 .endif
     .byte $00, $00
 
