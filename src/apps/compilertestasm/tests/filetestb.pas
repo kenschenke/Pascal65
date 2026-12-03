@@ -108,6 +108,27 @@ Begin
     If IOResult <> 7 Then Error(103);
     Assign(f, 'validfn');
     If IOResult <> 0 Then Error(104);
+    Assign(f, 'file,name');
+    If IOResult <> 7 Then Error(122);
+    Assign(f, 'fifteencharname');
+    If IOResult <> 0 Then Error(123);
+    Assign(f, 'sixteencharnames');
+    If IOResult <> 0 Then Error(124);
+    // File type suffixes: only ",s", ",p" or ",u" at the very end
+    Assign(f, 'foo,x');
+    If IOResult <> 7 Then Error(125);
+    Assign(f, 'foo,s,w');
+    If IOResult <> 7 Then Error(126);
+    Assign(f, 'a,b,p');
+    If IOResult <> 7 Then Error(127);
+    Assign(f, ',p');
+    If IOResult <> 7 Then Error(128);
+    Assign(f, 'foo,');
+    If IOResult <> 7 Then Error(129);
+    Assign(f, 'seventeencharsxxx,p');
+    If IOResult <> 7 Then Error(130);
+    Assign(f, 'foo,p');
+    If IOResult <> 0 Then Error(131);
 End;
 
 Procedure TestTooManyOpen;

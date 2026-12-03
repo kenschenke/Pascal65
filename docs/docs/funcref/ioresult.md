@@ -25,6 +25,7 @@ Following is a list of the possible values:
 |104  |File not open for input |
 |105  |File not open for output|
 |106  |File currently open     |
+|108  |File type mismatch      |
 |150  |Disk is write protected |
 |152  |Drive not ready         |
 

@@ -11,6 +11,9 @@ Rename a file
 *Rename* renames a file. The original filename is set with the **Assign** procedure.
 The file must be closed to rename it.
 
+Renaming doesn't change a file's type. The new name can't have a file
+type ending such as `,p`; the file keeps the type it was assigned with.
+
 ## Errors
 
 If an error occurs, *IOResult* returns an error code. IOResult can be
