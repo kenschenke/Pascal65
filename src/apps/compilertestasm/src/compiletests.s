@@ -37,6 +37,7 @@ strStrLeak: .asciiz "strleak"
 strWriteWidth: .asciiz "writewidth"
 strStrTests: .asciiz "strtests"
 strStrComp: .asciiz "strcomp"
+strOvlRun: .asciiz "ovlrun"
 strRecArray: .asciiz "recarray"
 strScopeTest: .asciiz "scopetest"
 strCaseTest: .asciiz "casetest"
@@ -121,6 +122,8 @@ TESTSET = 0
 
 tests:
 .if TESTSET = 0 || TESTSET = 1
+    ; Overlay units run through the runtime's overlay manager
+    .byte .lobyte(strOvlRun), .hibyte(strOvlRun)
     ; String comparisons, with the dynamic runtime. First, so adding it
     ; changed no other program's chain target.
     .byte .lobyte(strStrComp), .hibyte(strStrComp)

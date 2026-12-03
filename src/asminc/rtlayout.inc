@@ -23,16 +23,17 @@
 ;    the program module, which starts with the program header
 ;    the resident units, in the program's order
 ;    the runtime's BSS (the linker symbols in linker.inc)
-;    with overlay units, the overlay table (below)
+;    with overlay units, the overlay table, its stub and, at the next page,
+;        the overlay manager (below)
 ;
 ; A program with overlay units (plans/overlays.md) has an overlay window
 ; after the PRG's last byte, at the next page, as large as the largest
 ; overlay unit's code and BSS. The linker links every overlay unit at the
 ; window and writes them back to back, after a load address of $0000, to
 ; the PRG's name with ".ovl" in place of ".prg" (or added). The heap's
-; bottom (heapbottom) is the window's end. At startup the runtime loads
-; the file into the cache at OVL_CACHE_BASE, and copies an overlay from
-; there to the window to switch to it.
+; bottom (heapbottom) is the window's end. The overlay manager reads the
+; file into the cache at OVL_CACHE_BASE at the first switch, and copies an
+; overlay from there to the window to switch to it.
 LINK_CODE_BASE = $2001
 LINK_STUB_SIZE = 39         ; the BASIC line, the JMP and the DMA block
 .assert LINK_CODE_BASE + LINK_STUB_SIZE = RT_BASE, error, "RT_BASE moved"
@@ -78,6 +79,24 @@ OVLTAB_ENTRIES = OVLTAB_NAME + OVLTAB_NAME_LEN
 OVLENT_OFFSET = 0           ; .word its offset in the cache
 OVLENT_LENGTH = 2           ; .word its length
 OVLENT_SIZE = 4
+
+; After the entries, the stub the program header calls as its runtime's
+; first call ("rtinit", which the linker defines here when there are
+; overlays). It calls the runtime's first call as it would have been
+; (RT_RUNTIMEERRORINIT or the dynamic loader), then the overlay manager's
+; init with the table's address:
+;    JSR rtinit
+;    LDA #<ovltable
+;    LDX #>ovltable
+;    JMP the manager
+OVL_STUB_SIZE = 10
+
+; The overlay manager (ovlmgr.inc in linkerasm) follows at the next page,
+; zeros between. Its init is its first byte. Its variables follow it in
+; memory, outside the PRG, and the window is at the page after them. The
+; linker assembles it at these two pages to find its relocations.
+OVLMGR_ORG_A = $0100
+OVLMGR_ORG_B = $0200
 
 ; A static runtime package's header, before its entries (rtpkg.inc)
 PKG_HEADER_SIZE = 5

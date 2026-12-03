@@ -13,18 +13,24 @@
 #
 # From the object files it works out where the linker must put each
 # module: the resident ones after the program header's JMP target, in the
-# units' order, then the runtime's BSS, the overlay table, and the window
-# at the next page, where every overlay unit is linked. It then checks:
+# units' order, then the runtime's BSS, the overlay table and its stub,
+# the overlay manager at the next page, and the window at the page after
+# the manager's variables, where every overlay unit is linked. It then
+# checks:
 #
-#   - the PRG ends with the table: the overlay count, the window, the
-#     cache's length, the overlay file's name, and each overlay's offset
-#     and length, back to back in the units' order
+#   - the table follows the runtime's BSS: the overlay count, the window,
+#     the cache's length, the overlay file's name, and each overlay's
+#     offset and length, back to back in the units' order, then the stub
+#     that calls the runtime's first call and the overlay manager (the
+#     header's "rtinit"), and zeros to the manager's page, where the PRG
+#     ends with the manager's code
 #   - the overlay file has a load address of $0000 and holds each
 #     overlay's code and BSS at its offset
 #   - each module's code is its object's, with each relocation patched:
 #     a local one to the module's address plus its target, a unit's entry
-#     ("name.N") to its address, an overlay's number ("name.ovl") and the
-#     heap's bottom ("heapbottom", the window's end). Other imports
+#     ("name.N") to its address, an overlay's number ("name.ovl"), the
+#     heap's bottom ("heapbottom", the window's end) and the runtime's
+#     first call ("rtinit", the stub). Other imports
 #     (library slots, frames, linker symbols) aren't checked.
 
 import os
@@ -36,6 +42,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RTBSS_S = os.path.join(HERE, '..', '..', 'overlays', 'linkerasm', 'src',
                        'runtimeBss.s')
 RTLAYOUT_INC = os.path.join(HERE, '..', '..', 'asminc', 'rtlayout.inc')
+OVLMGR_INC = os.path.join(HERE, '..', '..', 'overlays', 'linkerasm', 'src',
+                          'ovlmgr.inc')
+ASM_INC = os.path.join(HERE, '..', '..', 'asminc', 'asm.inc')
 
 LINK_CODE_BASE = 0x2001
 STUB_JMP_OPERAND = 19       # the JMP to the program, after the load address
@@ -45,6 +54,11 @@ LINKADDR_BOTH = 3
 LINKADDR_FRAME = 4
 LINKADDR_IMPORT = 0x80
 OBJ_FLAG_OVERLAY = 0x01
+RT_MODE_STATIC = 1
+OC_JSR = 0x20
+OC_LDA_IMMEDIATE = 0xa9
+OC_LDX_IMMEDIATE = 0xa2
+OC_JMP = 0x4c
 
 
 def fail(msg):
@@ -135,7 +149,7 @@ class Module:
         self.word()                 # the key
         self.word()
         self.byte()                 # features
-        self.byte()                 # mode
+        self.mode = self.byte()
         self.word()                 # stack size
         self.name = self.name_()
         self.word()                 # global slots
@@ -237,7 +251,15 @@ def main(argv):
     d81, prog = argv[1], argv[2]
     print('=== Checking the overlay layout of ' + prog)
     lay = constants(RTLAYOUT_INC, ['OVLTAB_NAME', 'OVLTAB_NAME_LEN',
-                                   'OVLENT_SIZE', 'OVL_CACHE_SIZE'])
+                                   'OVLENT_SIZE', 'OVL_CACHE_SIZE',
+                                   'OVL_STUB_SIZE'])
+    asm = constants(ASM_INC, ['RT_BASE', 'RT_JMPTBL_SIZE'])
+    rt_init = asm['RT_BASE'] + 75           # RT_RUNTIMEERRORINIT
+    # The manager's variables: 10 bytes, the file's name and ",p,r", and
+    # the return stack (mgrEnd to mgrBssEnd in ovlmgr.inc)
+    depth = constants(OVLMGR_INC, ['OVL_STACK_DEPTH'])['OVL_STACK_DEPTH']
+    mgr_bss = 10 + lay['OVLTAB_NAME_LEN'] + 4 + 3 * depth
+    loader = asm['RT_BASE'] + asm['RT_JMPTBL_SIZE']     # LOADER_ADDR
     # OVLTAB_ENTRIES = OVLTAB_NAME + OVLTAB_NAME_LEN
     lay['OVLTAB_ENTRIES'] = lay['OVLTAB_NAME'] + lay['OVLTAB_NAME_LEN']
 
@@ -271,12 +293,14 @@ def main(argv):
             mod.base = addr
             addr += mod.length()
     table = addr + rtbss_len()
-    table_len = lay['OVLTAB_ENTRIES'] + lay['OVLENT_SIZE'] * len(overlays)
+    stub = table + lay['OVLTAB_ENTRIES'] + lay['OVLENT_SIZE'] * len(overlays)
+    stub_end = stub + lay['OVL_STUB_SIZE']
+    mgr = (stub_end + 0xff) & ~0xff
     prg_end = LINK_CODE_BASE + len(prg) - 2
-    if table + table_len != prg_end:
-        fail('the PRG ends at $%04x, not $%04x after the table at $%04x'
-             % (prg_end, table + table_len, table))
-    window = (prg_end + 0xff) & ~0xff
+    if prg_end <= mgr:
+        fail('the PRG ends at $%04x, before the manager at $%04x'
+             % (prg_end, mgr))
+    window = (prg_end + mgr_bss + 0xff) & ~0xff
     win_size = max(u.length() for u in overlays)
     for u in overlays:
         u.base = window
@@ -313,6 +337,18 @@ def main(argv):
     if cache > lay['OVL_CACHE_SIZE']:
         errors.append('the overlays are larger than the cache')
 
+    # The stub
+    first = rt_init if program.mode == RT_MODE_STATIC else loader
+    want = bytes([OC_JSR, first & 0xff, first >> 8,
+                  OC_LDA_IMMEDIATE, table & 0xff,
+                  OC_LDX_IMMEDIATE, table >> 8,
+                  OC_JMP, mgr & 0xff, mgr >> 8])
+    got = prg[at(stub):at(stub_end)]
+    if got != want:
+        errors.append('the stub is %s, not %s' % (got.hex(), want.hex()))
+    if any(prg[at(stub_end):at(mgr)]):
+        errors.append('the bytes before the manager are not zeros')
+
     # The overlay file
     if ovl[0:2] != b'\0\0':
         errors.append('the overlay file loads at $%04x, not $0000'
@@ -322,7 +358,7 @@ def main(argv):
                       % (len(ovl) - 2, cache))
 
     # The symbols the modules' relocations can be checked against
-    symbols = {'heapbottom': window + win_size}
+    symbols = {'heapbottom': window + win_size, 'rtinit': stub}
     for i, u in enumerate(overlays):
         symbols[u.name + '.ovl'] = i + 1
     for u in units:

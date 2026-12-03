@@ -126,7 +126,7 @@ RT_BASE = $2028
 RT_ABI_VERSION = 4
 
 ; The size of the jump table at RT_BASE, 3 bytes an entry
-RT_JMPTBL_SIZE = $1ad
+RT_JMPTBL_SIZE = $1b9
 
 ; Runtime packages (see rtpkg.inc), in the order they follow the core
 RT_PKG_DYNARRAYS = 1
@@ -322,12 +322,16 @@ RT_PUSHFRAMECALL2       = RT_BASE + 420
 RT_CALLROUTINE2         = RT_BASE + 423
 RT_CALLLIBROUTINE2      = RT_BASE + 426
 ; The overlay manager's calls (plans/overlays.md). Code generation writes
-; them, but the runtime has no entries for them until Phase 4, which grows
-; RT_JMPTBL_SIZE, so no program that uses one links yet. Each JSR is
-; followed by inline bytes, the overlay's number filled in by the linker:
+; them. Each JSR is followed by inline bytes, the overlay's number filled
+; in by the linker:
 ;    RT_CALLOVLROUTINE   level, overlay, address (2 bytes)
 ;    RT_CALLOVLROUTINE2  overlay, address (2): a routine at level 2
 ;    RT_CALLOVLINIT      overlay, address (2): a unit's init block (OIC)
+; The manager isn't in the runtime, whose entries raise
+; rteUnimplementedRuntimeFeature. The linker puts it in a program that
+; has overlay units (ovlmgr.inc in linkerasm), and its init patches them.
 RT_CALLOVLROUTINE       = RT_BASE + 429
 RT_CALLOVLROUTINE2      = RT_BASE + 432
 RT_CALLOVLINIT          = RT_BASE + 435
+; runtimeError, for code outside the runtime: the error's code in A
+RT_RUNTIMEERROR         = RT_BASE + 438

@@ -65,6 +65,7 @@ UNIT_NAME_SIZE = 13         ; a unit's name and a zero
 .import readFrames, setGlobalSlots, checkSlots
 .import layoutRuntime, writeRuntime, codeCeiling
 .import defineLinkerSymbols, writeRuntimeBss
+.import ovlMgrA, ovlMgrB, OVLMGR_SIZE, OVLMGR_BSS
 
 .bss
 
@@ -107,6 +108,9 @@ outFile: .res 1             ; the file writeModule writes to
 ; The overlays (rtlayout.inc)
 numOvls: .res 1
 imageEnd: .res 3            ; the heap's bottom: the image's or window's end
+ovlTabAddr: .res 2          ; the overlay table's address
+stubEnd: .res 2             ; the address after its stub
+mgrPage: .res 1             ; the overlay manager's page
 winBase: .res 2             ; the window's address
 winSize: .res 2             ; its size, the largest overlay's
 cacheSize: .res 2           ; the overlays' total length
@@ -126,6 +130,7 @@ prgExt: .asciiz ".prg"
 ovlExt: .asciiz ".ovl"
 strOvlTable: .asciiz "ovltable"
 strHeapBottom: .asciiz "heapbottom"
+strRtInit: .asciiz "rtinit"
 strProgObj: .asciiz "zztmp"
 strObjExt: .asciiz ".obj"
 strRead: .asciiz ",s,r"
@@ -604,8 +609,9 @@ NX: lda curMod
 
 ; This routine places the overlay units, once the runtime's BSS ends at
 ; the address in A/X (rtlayout.inc). With none, that is the heap's
-; bottom. Otherwise the overlay table goes there ("ovltable") and the
-; window at the next page, as large as the largest overlay. Each overlay
+; bottom. Otherwise the overlay table goes there ("ovltable"), then its
+; stub, which becomes the runtime's first call ("rtinit"), and the window
+; at the next page, as large as the largest overlay. Each overlay
 ; unit is placed at the window, numbered from 1 in the units' order
 ; ("name.ovl") and given the next offset in the cache. The heap's bottom
 ; ("heapbottom") is the window's end. If the overlays don't fit the cache,
@@ -631,7 +637,11 @@ NX: lda curMod
     ldx imageEnd+1
     jsr defineSymbol
 
-    ; The window, at the page after the table
+    ; The stub after the entries is the runtime's first call ("rtinit")
+    lda imageEnd
+    sta ovlTabAddr
+    lda imageEnd+1
+    sta ovlTabAddr+1
     lda numOvls
     asl a
     asl a
@@ -643,6 +653,36 @@ NX: lda curMod
     sta winBase
     lda imageEnd+1
     adc #0
+    sta winBase+1
+    ldx #0
+:   lda strRtInit,x
+    sta symName,x
+    beq :+
+    inx
+    bra :-
+:   lda winBase
+    ldx winBase+1
+    jsr defineSymbol
+
+    ; The manager, at the page after the stub
+    lda winBase
+    clc
+    adc #OVL_STUB_SIZE
+    sta stubEnd
+    lda winBase+1
+    adc #0
+    sta stubEnd+1
+    sta mgrPage
+    lda stubEnd
+    beq :+
+    inc mgrPage
+
+    ; The window, at the page after the manager and its variables
+:   lda #<(OVLMGR_SIZE + OVLMGR_BSS)
+    sta winBase
+    lda mgrPage
+    clc
+    adc #>(OVLMGR_SIZE + OVLMGR_BSS)
     sta winBase+1
     lda winBase
     beq :+
@@ -782,8 +822,8 @@ OV: sec
     rts
 .endproc
 
-; This routine writes the overlay table (rtlayout.inc) to the PRG, if
-; there are overlays
+; This routine writes the overlay table and its stub (rtlayout.inc) to the
+; PRG, if there are overlays
 .proc writeOvlTable
     lda numOvls
     bne :+
@@ -830,7 +870,83 @@ NX: lda curMod
     beq :+
     inc curMod
     bra L1
-:   rts
+
+    ; The stub: the runtime's first call, then the overlay manager's
+:   lda #OC_JSR
+    jsr CHROUT
+    lda objMode
+    cmp #RT_MODE_STATIC
+    beq :+
+    lda #<LOADER_ADDR
+    ldx #>LOADER_ADDR
+    bra :++
+:   lda #<RT_RUNTIMEERRORINIT
+    ldx #>RT_RUNTIMEERRORINIT
+:   jsr CHROUT
+    txa
+    jsr CHROUT
+    lda #OC_LDA_IMMEDIATE
+    jsr CHROUT
+    lda ovlTabAddr
+    jsr CHROUT
+    lda #OC_LDX_IMMEDIATE
+    jsr CHROUT
+    lda ovlTabAddr+1
+    jsr CHROUT
+    lda #OC_JMP
+    jsr CHROUT
+    lda #0                      ; The manager's init, its first byte
+    jsr CHROUT
+    lda mgrPage
+    jsr CHROUT
+    .assert OVL_STUB_SIZE = 10, error, "the stub's size"
+
+    ; Zeros to the manager's page
+    lda stubEnd
+    beq :++
+:   lda #0
+    jsr CHROUT
+    inc stubEnd
+    bne :-
+    ; Fall through
+:
+.endproc
+
+; This routine writes the overlay manager (ovlmgr.s) to the PRG at page
+; mgrPage: copy A, with each byte that differs in copy B, the high byte
+; of one of its own addresses, moved from OVLMGR_ORG_A's page to mgrPage.
+.proc writeOvlMgr
+    lda #<ovlMgrA
+    sta ptr1
+    lda #>ovlMgrA
+    sta ptr1+1
+    lda #<ovlMgrB
+    sta ptr2
+    lda #>ovlMgrB
+    sta ptr2+1
+    lda #<OVLMGR_SIZE
+    sta toGo
+    lda #>OVLMGR_SIZE
+    sta toGo+1
+    ldy #0
+L1: lda (ptr1),y
+    cmp (ptr2),y
+    beq :+
+    clc
+    adc mgrPage
+    sec
+    sbc #>OVLMGR_ORG_A
+:   jsr CHROUT
+    inw ptr1
+    inw ptr2
+    lda toGo
+    bne :+
+    dec toGo+1
+:   dec toGo
+    lda toGo
+    ora toGo+1
+    bne L1
+    rts
 .endproc
 
 ; This routine writes the overlay file, if there are overlays: a load

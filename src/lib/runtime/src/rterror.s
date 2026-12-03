@@ -16,7 +16,7 @@
 .include "asm.inc"
 
 .export runtimeError, runtimeErrorInit
-.export noDynArrays, noFiles, noTrig
+.export noDynArrays, noFiles, noTrig, noOverlays
 
 .import exit
 
@@ -139,3 +139,11 @@ noTrig:
     ora #'0'
     jsr CHROUT
     jmp exit
+
+; The jump table's overlay manager entries (RT_CALLOVLROUTINE to
+; RT_CALLOVLINIT) point here. The manager isn't in the runtime: the linker
+; puts it in a program that has overlay units, and its init patches the
+; entries (ovlmgr.inc in linkerasm). Only such a program calls them.
+noOverlays:
+    lda #rteUnimplementedRuntimeFeature
+    jmp runtimeError

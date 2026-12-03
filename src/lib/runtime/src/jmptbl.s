@@ -25,6 +25,7 @@
 .import pushGlobalInline, pushGlobalAddr, assignInline, assignStrInline
 .import compInline, addInline, subInline
 .import pushFrameCall2, callRoutine2, callLibRoutine2
+.import noOverlays, runtimeError
 .import popToIntOp1And2
 .import storeInt32Stack, pushFromIntOp1And2, getKey, clearKeyBuf
 
@@ -220,3 +221,7 @@ jmp subInline            ; BASE + 417
 jmp pushFrameCall2       ; BASE + 420
 jmp callRoutine2         ; BASE + 423
 jmp callLibRoutine2      ; BASE + 426
+jmp noOverlays           ; BASE + 429 (patched by the overlay manager)
+jmp noOverlays           ; BASE + 432
+jmp noOverlays           ; BASE + 435
+jmp runtimeError         ; BASE + 438

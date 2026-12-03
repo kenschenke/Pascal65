@@ -1200,9 +1200,8 @@ leaves the TPU. dumpicode shows `IMP TPU name` and dumps the unit's TPU
 ### Overlay units
 
 `(* $Overlay *)` in a unit, before or after `Interface`, makes it an
-overlay (`plans/overlays.md`; Phases 1 to 3, the front end, the call
-form and the linker's placement, are done, and the runtime has no
-overlay manager yet, so a program with one links but can't run). `overlay` is a directive only inside
+overlay (`plans/overlays.md`; Phases 1 to 4, the front end, the call
+form, the linker's placement and the overlay manager, are done). `overlay` is a directive only inside
 `(* $ *)` (`directiveWord` in the tokenizer), not a reserved word. In a
 program, or a library, it is `errDirectiveUnitOnly`. The parser sets
 `TYPE_FLAG_ISOVERLAY` in the unit's root `TYPE_UNIT` type (the bit
@@ -1223,8 +1222,7 @@ plain call. Codegen (`ovlCall.s`) makes them calls to the runtime's
 overlay manager, `RT_CALLOVLROUTINE2` (or `RT_CALLOVLROUTINE` with a
 level) and `RT_CALLOVLINIT`, followed by the overlay's number, a
 `LINKADDR_LOW` relocation against the import `name.ovl`, and the
-address. The runtime has no entries for them yet (Phase 4).
-`objCurrent` ignores the overlay bit when it checks a unit's object's
+address. `objCurrent` ignores the overlay bit when it checks a unit's object's
 flags. tputest 11 to 14 and compilertestasm's `objTests` check this.
 
 The linker (`layoutOverlays` in `genObjCode.s`) numbers the overlay
@@ -1232,8 +1230,8 @@ units from 1 in the units list's order and defines `name.ovl` as the
 number. It places the resident modules, the runtime's BSS, then the
 overlay table (`ovltable`, `OVLTAB_*` in `rtlayout.inc`: the count, the
 window, the cache bytes used, the overlay file's name and each overlay's
-offset and length), and the window at the next page, as large as the
-largest overlay. Every overlay unit is linked at the window, and
+offset and length), its stub, and the window at the next page, as large
+as the largest overlay. Every overlay unit is linked at the window, and
 `heapbottom` is the window's end, so the size check and the dynamic
 loader cover it. The overlays go back to back, after a load address of
 $0000, to the PRG's name with `.ovl` (`zzprg.ovl` in the IDE, which
@@ -1242,6 +1240,37 @@ $0000, to the PRG's name with `.ovl` (`zzprg.ovl` in the IDE, which
 program without overlays links as before. compilertestasm's `linkTests`
 link `ovlcall`, and `ovllayout.py` checks its PRG and `ovlcall.ovl`
 against the object files.
+
+The overlay manager isn't in the runtime: in the core it cost a page of
+`rtLow`, and the dynamic `telnet` example no longer fit. The runtime has
+only the jump table entries, `RT_CALLOVLROUTINE` to `RT_CALLOVLINIT`,
+which point at `noOverlays` (`rteUnimplementedRuntimeFeature`), and
+`RT_RUNTIMEERROR`. The manager is `ovlmgr.inc` in linkerasm, which
+`ovlmgr.s` assembles twice, at `OVLMGR_ORG_A` and `OVLMGR_ORG_B`
+(`rtlayout.inc`). The linker writes it at the page after the table's
+stub (`writeOvlMgr`), moving each byte the copies differ in (a high byte
+of its own address) to that page. Its variables follow it, outside the
+PRG, and the window is at the page after them. The header calls `rtinit`
+first; with overlays, the linker defines that as the stub
+(`OVL_STUB_SIZE`), which calls the real one (the static
+`RT_RUNTIMEERRORINIT` or the dynamic loader) and then the manager's init
+with the table's address, so the header didn't change. The init patches
+the three jump table entries, which are in RAM in both modes. The first
+switch reads the overlay file into the cache, a byte at a time with
+32-bit stores (KERNAL `LOAD` into another bank isn't reliable), from
+`DEVNUM`, so the exit handler is set if it is missing or short. A switch
+is a DMA copy from the cache to the window. `callOvlRoutine` pushes the
+caller's overlay and return address on a 64-entry return stack, switches,
+and calls the routine through `RT_CALLROUTINE` with a thunk's bytes as
+its inline bytes. The frame then returns to the thunk's `JMP ovlReturn`,
+which pops the entry and puts the caller's overlay back if it had one.
+`callOvlInit` runs an init block from its overlay and puts the window
+back. An error prints "overlay " and raises `rteFileIOFailed` or
+`rteStackOverflow` through `RT_RUNTIMEERROR`. `ovllayout.py` checks the
+stub and the manager's place. compilertestasm's `ovlrun` (set 1's first
+program) runs overlay units: init blocks, calls from resident code,
+overlay to overlay, overlay to resident to overlay, String results and
+switches in a loop.
 
 ### Make
 

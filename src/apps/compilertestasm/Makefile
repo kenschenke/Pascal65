@@ -32,7 +32,7 @@ TARGET := mega65
 # on one disk image. A set's disk also needs room for the files its tests
 # write (filetesta and filetestb in set 2).
 TESTSETS := 1 2 3 4 5
-FIRSTTEST1 := strcomp
+FIRSTTEST1 := ovlrun
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
@@ -92,11 +92,12 @@ comma := ,
 # toomanyvars, toomanyimpl, mkcycle and mkbad are four of set 1's
 # errorTests.
 # The mk files are its makeTests; mkstale.tpu is a TPU of an old icode
-# version. ovlcall and its units are its objTests.
+# version. ovlcall and its units are its objTests. ovlrun, the set's first
+# program, runs overlay units.
 SET1PAS = slots256 s256u toomanyvars tmvunit toomanyimpl tmvimpl unitlib \
 	ulib unituses uusea uuseb unitrefs urefs mkprog mka1 mka2 mka3 mkb mkc \
 	mkcycle cyca cycb mkbad mkerr unitobjs uobjs uobjl uobjr \
-	ovlcall ovla ovlb ovlr
+	ovlcall ovla ovlb ovlr ovlrun ovlra ovlrb ovlrr
 # The object files set 1's objTests leave, which must match their dumps
 # in objdumps/ (objdumps.py)
 OBJDUMPSET := 1
