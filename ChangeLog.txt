@@ -13,6 +13,7 @@
     NEW: Files can be PRG or USR as well as SEQ: end the name given to
          Assign in ",p" or ",u". Reset of a file of another type sets
          IOResult to 108 (file type mismatch)
+     NEW: Add overlays
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing
