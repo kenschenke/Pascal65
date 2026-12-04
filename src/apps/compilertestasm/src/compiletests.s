@@ -48,6 +48,10 @@ strOvlIrq: .asciiz "ovlirq"
 strTypeErr: .asciiz "typeerr"
 strOvlBig: .asciiz "ovlbig"
 strRecArray: .asciiz "recarray"
+strRecAssign: .asciiz "recassign"
+strArrAssign: .asciiz "arrassign"
+strRecAssignB: .asciiz "recassignb"
+strArrAssignB: .asciiz "arrassignb"
 strScopeTest: .asciiz "scopetest"
 strCaseTest: .asciiz "casetest"
 strProcFunc: .asciiz "procfunc"
@@ -127,11 +131,22 @@ strRun2: .asciiz " to begin tests"
 ; disk has the library and Mega-IP's eth.bin, so the whole list leaves it out.
 ; Set 6 runs the overlay tests again, with the static runtime (set 1's
 ; are dynamic). Set 2's disk has no room for them.
+; Set 5 also runs the record and array assignment tests, with the dynamic
+; runtime, and set 7 runs them with the static one.
 .ifndef TESTSET
 TESTSET = 0
 .endif
 
 tests:
+.if TESTSET = 0 || TESTSET = 5 || TESTSET = 7
+    ; Whole record and array assignment, dynamic in set 5 and static in
+    ; set 7: sets 1 and 2 have no room. First, so adding them changed no
+    ; other program's chain target.
+    .byte .lobyte(strRecAssign), .hibyte(strRecAssign)
+    .byte .lobyte(strRecAssignB), .hibyte(strRecAssignB)
+    .byte .lobyte(strArrAssign), .hibyte(strArrAssign)
+    .byte .lobyte(strArrAssignB), .hibyte(strArrAssignB)
+.endif
 .if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
     ; Routine pointers to overlay routines (Phase 6). First, so adding it
     ; changed no other program's chain target.

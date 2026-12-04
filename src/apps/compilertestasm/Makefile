@@ -31,13 +31,14 @@ TARGET := mega65
 # compiletests.s) because the programs produced by the whole list do not fit
 # on one disk image. A set's disk also needs room for the files its tests
 # write (filetesta and filetestb in set 2).
-TESTSETS := 1 2 3 4 5 6
+TESTSETS := 1 2 3 4 5 6 7
 FIRSTTEST1 := ovlptr
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
-FIRSTTEST5 := netspike
+FIRSTTEST5 := recassign
 FIRSTTEST6 := ovlptr
+FIRSTTEST7 := recassign
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
 # compiler, overlays, libraries and runtime are on the system disk (unit
 # 8), and the sources, the marker and runtimeN on the work disk, where
@@ -50,13 +51,18 @@ ifneq ($(filter $(TESTSET),$(WORKSETS)),)
 WORKSET := 1
 endif
 # Programs are built for the dynamic runtime unless they say
-# $StaticRuntime. Sets 2 and 6 build every program with the static
+# $StaticRuntime. Sets 2, 6 and 7 build every program with the static
 # runtime (FORCESTATIC in runcompiler.s), so static mode is tested as
 # widely.
-STATICSETS := 2 6
+STATICSETS := 2 6 7
 # Set 6 runs the overlay tests (OVLPAS) again, with the static runtime.
 # Set 2's disk has no room for them.
 OVLSET := 6
+# The record and array assignment tests (ASSIGNPAS) run dynamic in set 5,
+# which has room for them, and static in set 7 (ASSIGNSET). Sets 1 and 2
+# have none.
+ASSIGNPAS = recassign recassignb arrassign arrassignb
+ASSIGNSET := 7
 # ovltest.sh runs ovlfail, as each of these sets compiled it
 OVLTESTSETS := 1 $(OVLSET)
 # Set 3 also tests the dynamic runtime's loader (rtdyntest.sh)
@@ -122,7 +128,7 @@ OBJDUMPS = ovlcall.pob ovla.obj ovlb.obj ovlr.obj
 # match the layout their object files give (ovllayout.py)
 OVLLAYOUTS = ovlcall
 MKSTALE = $(BINTARGETDIR)/mkstale.tpu
-ifeq ($(filter $(TESTSET),2 3 $(OVLSET)),)
+ifeq ($(filter $(TESTSET),2 3 $(OVLSET) $(ASSIGNSET)),)
 SET1WRITE = $(foreach t,$(SET1PAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
 	-write $(MKSTALE) mkstale.tpu$(comma)seq
@@ -132,7 +138,7 @@ SET3PAS = libtest2 soundtest soundfx soundseq irqcb soundcalls dynarraya \
 	dynarrayb dynarrayc \
 	rtpkgnone rtpkga rtpkgb rtpkgc rtdyn rtdyna rtdynb rterrexit \
 	strovf
-ifeq ($(filter $(TESTSET),1 2 4 $(OVLSET)),)
+ifeq ($(filter $(TESTSET),1 2 4 $(OVLSET) $(ASSIGNSET)),)
 SET3WRITE = -write fivedice.petscii fivedice.pas$(comma)seq \
 	-write bubbles.petscii bubbles.pas$(comma)seq \
 	-write sfxdemo.petscii sfxdemo.pas$(comma)seq \
@@ -158,21 +164,26 @@ SET1ONLYPAS = add assign varinit bitwisea bitwiseb ifthen loops \
 ifeq ($(TESTSET),2)
 COMMONPAS := $(filter-out $(SET1ONLYPAS),$(COMMONPAS))
 endif
-# Set 6's disk has only the overlay tests, ending with done
-ifeq ($(TESTSET),$(OVLSET))
+# Set 6's disk has only the overlay tests and set 7's only the
+# assignment tests, each ending with done
+ifneq ($(filter $(TESTSET),$(OVLSET) $(ASSIGNSET)),)
 COMMONPAS := done
 endif
-ifeq ($(filter $(TESTSET),2 3 4 5),)
+ifeq ($(filter $(TESTSET),2 3 4 5 $(ASSIGNSET)),)
 OVLWRITE = $(foreach t,$(OVLPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
-ifeq ($(filter $(TESTSET),1 2 3 4 5),)
+ifeq ($(filter $(TESTSET),1 2 3 4 5 $(ASSIGNSET)),)
 OVLWRITE += $(foreach t,$(OVLBIGPAS) $(OVLGEN), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
-SRCWRITE = $(foreach t,$(COMMONPAS), \
+ifeq ($(filter $(TESTSET),1 2 3 4 $(OVLSET)),)
+ASSIGNWRITE = $(foreach t,$(ASSIGNPAS), \
+	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
+endif
+SRCWRITE =$(foreach t,$(COMMONPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
-	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE)
+	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE)
 # A work set's sources are on the work disk, with wdsearch's unit, and
 # the system disk has the other wdunit.pas, which must not be found
 ifdef WORKSET

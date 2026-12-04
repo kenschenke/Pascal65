@@ -25,7 +25,7 @@ DAT IBU 2 LBL xxxxx
    fields:
       offset: 8, RECORD, xxxxx
 DAT IBU 2 LBL xxxxx
-   heap offset: 32
+   heap offset: 16
    rec size: 4
 DAT IBU 2 LBL xxxxx
    heap offset: 0

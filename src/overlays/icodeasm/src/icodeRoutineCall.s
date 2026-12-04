@@ -29,9 +29,10 @@ typePtrOffset = isLibraryOffset + 1
 symPtrOffset = typePtrOffset + 4
 exprPtrOffset = symPtrOffset + 4
 
-.export icodeRoutineCall, getTypeSize
+.export icodeRoutineCall, getTypeSize, isStructByAddr
 
 .import loadStackValue, lblRoutineReturn, icodeFormatLabel, icodeVar
+.import getExprType
 
 .import icodeWriteInstruction, icodeOper1Short, icodeOper1Label, icodeOper2Label
 .import icodeExprRead, icodeOper2Short, icodeExpr, declBlockLabel
@@ -592,6 +593,11 @@ L1: pha
 DN: rts
 .endproc
 
+; A record or static array is passed to a Pascal routine by its data's
+; address (isRead 1), which an element or a field has and a slot doesn't:
+; the callee reads such a parameter as a value parameter (exprName). A
+; library routine and a dynamic array, whose block SetLength and an
+; assignment replace, get the variable's slot (isRead 0).
 .proc passByReference
     ldz #argPtrOffset
     jsr loadStackValue
@@ -601,10 +607,49 @@ DN: rts
     neg
     nop
     lda (ptr1),z
+    stq argExpr
+    ldx #0
+    ldz #isLibraryOffset
+    nop
+    lda (stackPointer),z
+    bne :+
+    ldq argExpr
+    jsr isStructByAddr
+    ldx #0
+    bcc :+
+    inx
+:   phx
+    ldq argExpr
     jsr pushQ
-    lda #0
+    pla
     jsr pushA
-    jsr icodeExpr
+    jmp icodeExpr
+.endproc
+
+; This routine sets the carry if the expression in Q is a record or a
+; static array, whose Var parameter is passed its data's address
+; (passByReference). It changes ptr1, ptr2 and ptr4.
+.proc isStructByAddr
+    jsr getExprType
+    jsr isQZero
+    beq NO
+    jsr getBaseType
+    stq ptr1
+    ldz #type::kind
+    nop
+    lda (ptr1),z
+    cmp #TYPE_RECORD
+    beq YS
+    cmp #TYPE_ARRAY
+    bne NO
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISDYNAMIC
+    bne NO
+YS: sec
+    rts
+NO: clc
     rts
 .endproc
 

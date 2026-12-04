@@ -47,13 +47,11 @@ RTS
 LOC LBL xxxxx
 RTS
 LOC LBL xxxxx
-PSH VVR 14 2 1
-MEM IBS 14
+PSH VDR 14 2 1
 PSH VDR 14 2 0
 DCA LBL xxxxx IBS 2
 PSH VDR 14 2 0
-PSH VVR 14 2 1
-MEM IBS 14
+PSH VDR 14 2 1
 DCA LBL xxxxx IBS 2
 PSH VVR b 2 3
 MEM IBS b
@@ -71,14 +69,18 @@ LOC LBL xxxxx
 DCF LBL xxxxx IBS 2
 POF IBS 0 IBS 0
 PUF IBS 2 LBL xxxxx
-PSH VVR 14 2 1
-MEM IBS 14
+PSH VDR 14 2 1
 DCC LBL xxxxx IBS 2
 ASF IBS 2
 JSR LBL xxxxx IBS 2 IBS 0
 LOC LBL xxxxx
 DCF LBL xxxxx IBS 2
 POF IBS 0 IBS 0
+PSH IBS 1
+PSH VDR 14 2 1
+PSH IBS 2
+ADD IBS 3 IBS 3 IBS 3
+SET IBS 4 IBS 2
 RTS
 LOC LBL xxxxx
 PSH VDR 14 1 1
@@ -186,7 +188,41 @@ POF IBS 0 IBS 0
 PUF IBS 2 LBL xxxxx
 PSH VDR 14 1 0
 DCC LBL xxxxx IBS 2
-PSH VDW 14 1 1
+PSH VDR 14 1 1
+PSH VDR b 1 7
+DCC LBL xxxxx IBS 5
+PSH VDW b 1 8
+ASF IBS 2
+JSR LBL xxxxx IBS 2 IBS 0
+LOC LBL xxxxx
+POP
+DCF LBL xxxxx IBS 5
+POP
+DCF LBL xxxxx IBS 2
+POF IBS 0 IBS 0
+PUF IBS 2 LBL xxxxx
+PSH VDR 14 1 0
+DCC LBL xxxxx IBS 2
+PSH VDR b 1 4
+PSH VDR 4 1 a
+AIX IBS 4
+PSH VDR b 1 7
+DCC LBL xxxxx IBS 5
+PSH VDW b 1 8
+ASF IBS 2
+JSR LBL xxxxx IBS 2 IBS 0
+LOC LBL xxxxx
+POP
+DCF LBL xxxxx IBS 5
+POP
+DCF LBL xxxxx IBS 2
+POF IBS 0 IBS 0
+PUF IBS 2 LBL xxxxx
+PSH VDR 14 1 0
+DCC LBL xxxxx IBS 2
+PSH VDR 14 1 2
+PSH IBS 2
+ADD IBS 3 IBS 3 IBS 3
 PSH VDR b 1 7
 DCC LBL xxxxx IBS 5
 PSH VDW b 1 8
@@ -214,7 +250,7 @@ DAT IBU 2 LBL xxxxx
    fields:
       offset: 0, STRING
 DAT IBU 5 LBL xxxxx
-   heap offset: 10
+   heap offset: 6
    low bound: 1
    high bound: 3
    elem size: 4
@@ -223,17 +259,17 @@ DAT IBU 5 LBL xxxxx
    literals: 
    num literals: 0
 DAT IBU 2 LBL xxxxx
+   heap offset: 12
+   rec size: 4
+   fields:
+      offset: 0, STRING
+DAT IBU 2 LBL xxxxx
    heap offset: 16
    rec size: 4
    fields:
       offset: 0, STRING
 DAT IBU 2 LBL xxxxx
    heap offset: 20
-   rec size: 4
-   fields:
-      offset: 0, STRING
-DAT IBU 2 LBL xxxxx
-   heap offset: 24
    rec size: 4
    fields:
       offset: 0, STRING
@@ -258,7 +294,7 @@ DAT IBU 2 LBL xxxxx
    fields:
       offset: 0, STRING
 DAT IBU 5 LBL xxxxx
-   heap offset: 16
+   heap offset: 12
    low bound: 1
    high bound: 3
    elem size: 4
@@ -266,6 +302,11 @@ DAT IBU 5 LBL xxxxx
    elem label: xxxxx
    literals: 
    num literals: 0
+DAT IBU 2 LBL xxxxx
+   heap offset: 18
+   rec size: 4
+   fields:
+      offset: 0, STRING
 DAT IBU 2 LBL xxxxx
    heap offset: 22
    rec size: 4
@@ -277,23 +318,18 @@ DAT IBU 2 LBL xxxxx
    fields:
       offset: 0, STRING
 DAT IBU 2 LBL xxxxx
-   heap offset: 30
-   rec size: 4
-   fields:
-      offset: 0, STRING
-DAT IBU 2 LBL xxxxx
    heap offset: 6
    rec size: 24
    fields:
       offset: 2, RECORD, xxxxx
       offset: 6, ARRAY, xxxxx
 DAT IBU 2 LBL xxxxx
-   heap offset: 36
+   heap offset: 32
    rec size: 4
    fields:
       offset: 0, STRING
 DAT IBU 5 LBL xxxxx
-   heap offset: 44
+   heap offset: 36
    low bound: 1
    high bound: 3
    elem size: 4
@@ -302,22 +338,22 @@ DAT IBU 5 LBL xxxxx
    literals: 
    num literals: 0
 DAT IBU 2 LBL xxxxx
+   heap offset: 42
+   rec size: 4
+   fields:
+      offset: 0, STRING
+DAT IBU 2 LBL xxxxx
+   heap offset: 46
+   rec size: 4
+   fields:
+      offset: 0, STRING
+DAT IBU 2 LBL xxxxx
    heap offset: 50
    rec size: 4
    fields:
       offset: 0, STRING
 DAT IBU 2 LBL xxxxx
-   heap offset: 54
-   rec size: 4
-   fields:
-      offset: 0, STRING
-DAT IBU 2 LBL xxxxx
-   heap offset: 58
-   rec size: 4
-   fields:
-      offset: 0, STRING
-DAT IBU 2 LBL xxxxx
-   heap offset: 34
+   heap offset: 30
    rec size: 24
    fields:
       offset: 2, RECORD, xxxxx
@@ -492,6 +528,7 @@ Begin
   dw := dv;
   Take(v);              // parameters passed by value
   Take(w);
+  w.n := 1;             // a field through a Var parameter
 End;
 
 Begin
@@ -512,4 +549,6 @@ Begin
   TakeA(aa[i]);
   Take(ol[i].list[2]);
   Params(r, r2, d, d2);
+  Params(r, ra[i], d, d2); // an element and a field by Var
+  Params(r, o.inner, d, d2);
 End.

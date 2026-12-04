@@ -28,6 +28,7 @@ exprOffset = isReadOffset + 1
 
 .import icodeBoolValue, icodeShortValue, icodeWordValue, icodeLongValue, icodeRealValue
 .import icodeCharValue, icodeOper1Word, getTypeSize, declBlockLabel
+.import isStructByAddr
 
 .bss
 
@@ -934,8 +935,17 @@ L6: ldq rightType+type::subtype
     ; Flags in A
 L7: and #TYPE_FLAG_ISBYREF
     sta isByRef
+    beq RB
+    ; A Var parameter of a record or static array holds its data's
+    ; address (passByReference), so it's read as a value parameter
+    ldz #exprOffset
+    jsr loadStackValue
+    jsr isStructByAddr
+    bcc RB
+    lda #0
+    sta isByRef
 
-    ldz #isReadOffset
+RB: ldz #isReadOffset
     nop
     lda (stackPointer),z
     beq NR

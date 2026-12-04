@@ -447,6 +447,14 @@ DN: ldz #declMemBufOffset
     ldz #declPtrOffset
     jsr loadStackValue
     stq ptr3
+    ; icodeRecordInit leaves heapOffset past the record, and the field
+    ; loop adds the field's size as well, which put every array and
+    ; record after a record field that far too late. embeddedArray keeps
+    ; it the same way.
+    lda heapOffset
+    pha
+    lda heapOffset+1
+    pha
     ldq ptr1
     jsr pushQ               ; label
     ldq ptr2
@@ -454,6 +462,10 @@ DN: ldz #declMemBufOffset
     ldq ptr3
     jsr pushQ               ; declPtr
     jsr icodeRecordInit
+    pla
+    sta heapOffset+1
+    pla
+    sta heapOffset
     ldz #memberTypeOffset
     lda #ARRAYDECL_RECORD
     nop

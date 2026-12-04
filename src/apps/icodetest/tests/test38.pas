@@ -90,7 +90,7 @@ DAT IBU 2 LBL xxxxx
    heap offset: 0
    rec size: 4
 DAT IBU 2 LBL xxxxx
-   heap offset: 8
+   heap offset: 4
    rec size: 4
 DAT IBU 2 LBL xxxxx
    heap offset: 0
