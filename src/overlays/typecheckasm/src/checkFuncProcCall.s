@@ -26,7 +26,7 @@ exprOffset = rtnTypePtrOffset + 4
 .import getTypeConversion, checkArraysSameType, isTypeInteger
 .import checkIntegerPrecisionWarning
 .import checkForwardVsFormalDeclaration, isAssignableToString
-.import isDynamicArray, isSameType
+.import isDynamicArray, isSameType, pathHasRoot
 .import followPtr1, loadQPtr1, loadQPtr2, loadQPtr3, loadQPtr4, typeErrIncompatible, typeErrInvalidType, typeErrParamCount
 
 .bss
@@ -395,6 +395,7 @@ EN: jsr checkEnumerationParam
     cmp #TYPE_RECORD
     bne :+
     jsr checkRecordParam
+    jsr checkValueRoot
     jmp NX
 
     ; if (paramType.kind == TYPE_ARRAY)
@@ -421,6 +422,7 @@ AR: ldz #paramPtrOffset
     ldq ptr2
     jsr pushQ
     jsr checkArraysSameType
+    jsr checkValueRoot
     jmp NX
 
     ; if (isTypeInteger(paramType.kind))
@@ -611,6 +613,32 @@ OK: clc
     rts
 :   jsr typeErrInvalidType
     rts
+.endproc
+
+; A record or static array passed by value is cloned with the declaration
+; block of the argument's path, which a path that starts at p^ has none
+; of: errPointerCopy, as for an assignment (checkStructAssign).
+.proc checkValueRoot
+    ldz #paramPtrOffset
+    jsr loadStackValue
+    stq ptr1
+    ldz #param_list::type
+    jsr followPtr1
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISBYREF
+    bne DN
+    ldz #argPtrOffset
+    jsr loadStackValue
+    stq ptr1
+    ldz #expr::left
+    jsr loadQPtr1
+    jsr pathHasRoot
+    beq DN
+    lda #errPointerCopy
+    jmp typeCheckError
+DN: rts
 .endproc
 
 ; The argument's record type must be the parameter's (isSameType). ptr1

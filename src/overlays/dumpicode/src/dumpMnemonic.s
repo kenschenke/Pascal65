@@ -82,6 +82,7 @@ strIC_DCC: .byte "DCC"
 strIC_SFH: .byte "SFH"
 strIC_CVI: .byte "CVI"
 strIC_DCF: .byte "DCF"
+strIC_DCA: .byte "DCA"
 strIC_ADD: .byte "ADD"
 strIC_SUB: .byte "SUB"
 strIC_MUL: .byte "MUL"
@@ -174,6 +175,7 @@ mne:
 .byte IC_SFH, .LOBYTE(strIC_SFH), .HIBYTE(strIC_SFH)
 .byte IC_CVI, .LOBYTE(strIC_CVI), .HIBYTE(strIC_CVI)
 .byte IC_DCF, .LOBYTE(strIC_DCF), .HIBYTE(strIC_DCF)
+.byte IC_DCA, .LOBYTE(strIC_DCA), .HIBYTE(strIC_DCA)
 .byte IC_ADD, .LOBYTE(strIC_ADD), .HIBYTE(strIC_ADD)
 .byte IC_SUB, .LOBYTE(strIC_SUB), .HIBYTE(strIC_SUB)
 .byte IC_MUL, .LOBYTE(strIC_MUL), .HIBYTE(strIC_MUL)

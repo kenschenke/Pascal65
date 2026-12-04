@@ -103,6 +103,18 @@ DAT IBU 5 LBL xxxxx
 DAT IBU 2 LBL xxxxx
    heap offset: 0
    rec size: 4
+DAT IBU 5 LBL xxxxx
+   heap offset: 0
+   low bound: 1
+   high bound: 5
+   elem size: 2
+   elem type: 0
+   elem label: 
+   literals: 
+   num literals: 0
+DAT IBU 2 LBL xxxxx
+   heap offset: 0
+   rec size: 4
 EOM IBU 0
 *)
 

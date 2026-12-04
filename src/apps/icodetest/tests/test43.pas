@@ -84,6 +84,9 @@ DAT IBU 5 LBL icunit3.3
    elem label: 
    literals: 
    num literals: 0
+DAT IBU 2 LBL xxxxx
+   heap offset: 0
+   rec size: 4
 EOM IBU 0
 *)
 

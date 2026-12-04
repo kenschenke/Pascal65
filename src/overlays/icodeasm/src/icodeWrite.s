@@ -46,7 +46,7 @@ astRoot: .res 4
 unitPtr: .res 4             ; for writeUnitMode
 rootStmt: .res 4
 currentLineNumber: .res 2
-icodeLabel: .res 20
+icodeLabel: .res 32         ; long enough for a path's block label (declBlockLabel)
 ; The runtime packages the program needs (RTF_* in asm.inc). Code
 ; generation links only these (see rtpkg.inc).
 runtimeFeatures: .res 1

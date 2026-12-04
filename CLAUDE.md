@@ -451,9 +451,11 @@ against copies of the icode overlay with probes in them (editortest's
 `bin/mega65/coverage.txt`. The probes don't all fit in the overlay at
 once, so the files are instrumented in sets (`COVFILESn`). A new file
 must go in a set, and a set that no longer fits fails to link and must be
-split. The overlay is near 18.9K, so a set holds only about 200 probes (17
-sets), and `icodeExpr.s` is split in three at `exprField` and `exprNegate`
-(`icodeExpr.s:-exprField`). Like
+split. The overlay is near 19.5K, so a set holds only about 95 probes.
+The 34 sets are packed to 85, and a file too big for one is split at its
+procs (`icodeExpr.s:exprAdd-structAssign`). `icodeExprPvt`, the dispatch
+on an expression's kind, has 114 probes and fits in no set, so it isn't
+instrumented. Like
 `test`, it needs asmlib built with `MEMCHECK=1`. The lines left are ones
 no program can reach, such as defaults for kinds no caller passes and
 cases the type checker rejects.

@@ -88,6 +88,8 @@ ARRAYDECL_RECORD = 2
 ARRAYDECL_STRING = 3
 ARRAYDECL_FILE   = 4
 ARRAYDECL_ARRAY  = 5
+; Added to DCA's kind for a dynamic array (assignDecl in the runtime's decl.s)
+ASSIGN_DYNAMIC   = $80
 
 MAX_NUM_PARAMS   = 15
 
@@ -192,6 +194,8 @@ IC_DCC          = $4e  ; 0100 1110  1:label, 2:type - clone declaration (array o
 IC_SFH          = $4f  ; 0100 1111  Set file handle 1:file handle 2:0/output 1/input
 IC_CVI          = $50  ; 0101 0000  1:from type, 2:to type
 IC_DCF          = $51  ; 0101 0001  1:label, 2:type - free declaration (array or record)
+IC_DCA          = $52  ; 0101 0010  1:label, 2:kind - assign a record or array
+                       ; (source, then target, on stack; RT_ASSIGNDECL)
 
 ; These instructions take three operands
 IC_MASK_TRINARY = $80

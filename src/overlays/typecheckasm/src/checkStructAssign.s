@@ -25,7 +25,7 @@ leftTypeOffset = rightTypeOffset + 4
 type2Offset = 0
 type1Offset = type2Offset + 4
 
-.export checkStructAssign, isSameType
+.export checkStructAssign, isSameType, pathHasRoot
 
 .import loadStackValue, typeCheckError, isDynamicArray
 .import loadQPtr1, loadQPtr2, loadQPtr3

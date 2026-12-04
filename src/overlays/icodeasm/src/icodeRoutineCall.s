@@ -32,13 +32,14 @@ exprPtrOffset = symPtrOffset + 4
 .export icodeRoutineCall, getTypeSize
 
 .import loadStackValue, lblRoutineReturn, icodeFormatLabel, icodeVar
-.import icodeFormatBlockLabel
+
 .import icodeWriteInstruction, icodeOper1Short, icodeOper1Label, icodeOper2Label
-.import icodeExprRead, lblDeclInit, icodeOper2Short, icodeExpr
+.import icodeExprRead, icodeOper2Short, icodeExpr, declBlockLabel
 
 .bss
 
 argKind: .res 1
+argExpr: .res 4             ; copyHeap's argument
 
 .code
 
@@ -407,7 +408,10 @@ DN: jsr popA                ; param type kind
     rts
 .endproc
 
-; This routine allocates a second heap and makes a copy of the variable
+; This routine allocates a second heap and makes a copy of the argument, a
+; record or static array, with the declaration block its access path
+; names (declBlockLabel). The argument's expression is kept in paramPtrs
+; for the DCF that frees the copy (icodeRoutineParamsCleanup).
 .proc copyHeap
     ldz #argPtrOffset
     jsr loadStackValue
@@ -417,30 +421,18 @@ DN: jsr popA                ; param type kind
     neg
     nop
     lda (ptr1),z
-    stq ptr1
-    jsr pushQ               ; keep a copy
-    ldq ptr1
     jsr icodeExprRead
 
-    jsr popQ
+    ldz #argPtrOffset
+    jsr loadStackValue
     stq ptr1
-    ldz #expr::name
+    ldz #expr::left
     neg
     neg
     nop
     lda (ptr1),z
-    jsr scopeLookup
-    stq ptr2
-    ldz #symbol::decl
-    neg
-    neg
-    nop
-    lda (ptr2),z
-    stq intOp32
-    stq ptr2                    ; Save for later too
-    lda #<lblDeclInit
-    ldx #>lblDeclInit
-    jsr icodeFormatBlockLabel
+    stq argExpr             ; kept in paramPtrs below
+    jsr declBlockLabel
 
     ldz #paramTypeKindOffset
     nop
@@ -473,7 +465,7 @@ L1: pha
     asl a
     taz
     ldx #0
-:   lda ptr2,x
+:   lda argExpr,x
     nop
     sta (ptr1),z
     inz

@@ -113,6 +113,7 @@ expectedFeatures:
     .byte 0                                         ; 46
     .byte 0                                         ; 47
     .byte 0                                         ; 48
+    .byte 0                                         ; 49
 
 .code
 

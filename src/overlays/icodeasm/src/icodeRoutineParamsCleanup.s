@@ -17,8 +17,7 @@ paramTypesOffset = paramPtrsOffset + 4
 
 .export icodeRoutineParamsCleanup
 
-.import loadStackValue, icodeFormatLabel, lblDeclInit
-.import icodeFormatBlockLabel
+.import loadStackValue, declBlockLabel
 .import icodeOper1Label, icodeOper2Short, icodeWriteInstruction
 
 .bss
@@ -92,10 +91,7 @@ DN: jsr popQ
     neg
     nop
     lda (ptr1),z
-    stq intOp32
-    lda #<lblDeclInit
-    ldx #>lblDeclInit
-    jsr icodeFormatBlockLabel
+    jsr declBlockLabel      ; the argument's (copyHeap)
     jsr icodeOper1Label
 
     ldz #paramTypesOffset

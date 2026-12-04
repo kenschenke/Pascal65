@@ -4,7 +4,7 @@
 // A record takes only the same record type, a type that holds a file
 // can't be assigned, a function can't return a record, and one side
 // must start at a variable or a parameter: p^ := q^ has no declaration
-// block to copy with.
+// block to copy with. Nor has p^ passed by value.
 
 Program StructAssign;
 
@@ -71,6 +71,11 @@ Begin
     w := v;
     v := r;
     r := w;
+End;
+
+Procedure TakeArr(a : TStat);
+Begin
+    i := a[1];
 End;
 
 Begin
@@ -141,4 +146,13 @@ Begin
     pa^ := pb^;                 (* $ExpectError 88 *)
 
     Take(r, r2);
+
+    // Passed by value, a pointer's target has no block either
+    Take(p^, r);
+    Take(r, recs[2]);
+    Take(r, o.sub);
+    Take(r, p^);                (* $ExpectError 88 *)
+    Take(r, po^.sub);           (* $ExpectError 88 *)
+    TakeArr(sa);
+    TakeArr(pa^);               (* $ExpectError 88 *)
 End.
