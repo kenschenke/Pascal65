@@ -182,52 +182,66 @@ $(D81FILE): $(BINFILES) $(TXTFILES)
 # The probes make the overlay much bigger, and they don't all fit at once.
 # So the files are instrumented in sets (COVFILESn), and the tests run once a
 # set. A set's map is COVSIZE bytes at COVMAP, above the test program. A set
-# that no longer fits fails to link and must be split.
+# that no longer fits fails to link and must be split. A set holds about 95
+# probes (mkcov prints each set's count), so the sets are packed to 85 and a
+# file too big for one is split at its procs (icodeExpr.s:exprAdd-structAssign
+# is from exprAdd up to structAssign). icodeExprPvt, icodeExpr.s's dispatch on
+# the expression's kind, has 114 probes and fits in no set, so it isn't
+# instrumented: each kind's handler is. A set can hold only one range of a
+# file: mkcov writes each range's copy over the last.
 COVTOOLS := ../editortest/cov
 COVMAP := 14848
 COVSIZE := 512
-COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17
+COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 \
+	25 26 27 28 29 30 31 32 33 34
 COVSET ?= 1
-# Expressions, to exprField (icodeExpr.s is too big for one set)
-COVFILES1 := icodeExpr.s:-exprField getExprType.s setIcodeUnitsList.s
-# Array initializers
-COVFILES2 := icodeArrayInit.s
+# Routine calls (icodeRoutineCall itself, 100 probes, is a set alone)
+COVFILES1 := icodeRoutineCall.s:-isParamByValue
+COVFILES2 := icodeRoutineCall.s:isParamByValue- icodeExpr.s:-icodeExprPvt
+# Expressions
+COVFILES3 := icodeExpr.s:exprAdd-structAssign
+COVFILES4 := icodeExpr.s:structAssign-exprName
+COVFILES5 := icodeExpr.s:exprName-exprNegate
+COVFILES6 := icodeExpr.s:exprNegate-trinaryMathCall
+COVFILES7 := icodeStdRoutineCall.s:sqrCall-pushArrayAddress
 # Standard routines
-COVFILES3 := icodeStdRoutineCall.s
-# Records, if statements and operands
-COVFILES4 := icodeRecordInit.s icodeIfStmt.s icodeOper.s
-# Literals and values
-COVFILES5 := addEmbeddedArrayOrRecord.s icodeValue.s \
-	addScalarArrayLiterals.s
-# Subroutine calls, for loops and math
-COVFILES6 := icodeDecIncCall.s icodeDeclaredSubroutineCall.s \
-	icodeForLoop.s icodeIntOrRealMath.s
-# The file's header, imports and frames
-COVFILES7 := icodeWrite.s icodeImports.s icodeFrames.s
-# Expressions, exprField and exprName
-COVFILES8 := icodeExpr.s:exprField-exprNegate
-# Routine calls
-COVFILES9 := icodeRoutineCall.s
+COVFILES8 := icodeStdRoutineCall.s:-sqrCall
+COVFILES9 := icodeLibrarySubroutineCall.s \
+	icodeStdRoutineCall.s:pushArrayAddress-
 # Variable declarations
-COVFILES10 := icodeVariableDeclarations.s
-# Comparisons, the files and units' files
-COVFILES11 := icodeCompExpr.s icodeFile.s icodeUnitRoutines.s
-# Data, Read, variables and expression types
-COVFILES12 := icodeData.s icodeReadReadlnCall.s icodeVar.s \
-	getExprTypeKind.s
-# Cleanup, routine declarations, statements and while loops
-COVFILES13 := icodeRoutineCleanup.s icodeRoutineDeclarations.s \
-	icodeRoutineParamsCleanup.s icodeStmts.s icodeWhileStmt.s
-# Entries, subroutine calls and library calls
-COVFILES14 := icodeExports.s icodeSubroutineCall.s \
-	icodeLibrarySubroutineCall.s
-# Write and routine declarations
-COVFILES15 := icodeWriteWritelnCall.s icodeRoutineDeclaration.s
-# Case and repeat statements, string literals and units' declarations
-COVFILES16 := icodeCaseStmt.s icodeRepeatStmt.s addStringArrayLiterals.s \
-	icodeUnitDeclarations.s
-# Expressions, from exprNegate
-COVFILES17 := icodeExpr.s:exprNegate-
+COVFILES10 := icodeVariableDeclarations.s:-arrayValue getExprTypeKind.s \
+	setIcodeUnitsList.s
+COVFILES11 := icodeVariableDeclarations.s:arrayValue-formatDeclLabel \
+	getExprType.s
+COVFILES12 := icodeValue.s icodeVariableDeclarations.s:formatDeclLabel-
+# Array and record initializers
+COVFILES13 := icodeArrayInit.s:-embeddedArrayOrRecord
+COVFILES14 := icodeArrayInit.s:embeddedArrayOrRecord-writeRealElems
+COVFILES15 := icodeRecordInit.s:-embeddedArray
+COVFILES16 := icodeRecordInit.s:embeddedArray- \
+	icodeArrayInit.s:writeRealElems-
+COVFILES17 := addEmbeddedArrayOrRecord.s icodeDeclLabel.s
+COVFILES18 := addStringArrayLiterals.s icodeDecIncCall.s
+COVFILES19 := icodeExports.s addScalarArrayLiterals.s
+# Routine declarations
+COVFILES20 := icodeRoutineDeclaration.s:-countLocals
+COVFILES21 := icodeWhileStmt.s icodeExpr.s:trinaryMathCall- \
+	icodeRepeatStmt.s icodeRoutineDeclaration.s:countLocals-
+# Statements
+COVFILES22 := icodeCaseStmt.s
+COVFILES23 := icodeWriteWritelnCall.s
+COVFILES24 := icodeReadReadlnCall.s icodeRoutineDeclarations.s
+COVFILES25 := icodeForLoop.s icodeUnitRoutines.s
+COVFILES26 := icodeSubroutineCall.s icodeStmts.s
+COVFILES27 := icodeImports.s icodeIfStmt.s
+COVFILES28 := icodeDeclaredSubroutineCall.s icodeUnitDeclarations.s
+COVFILES29 := icodeCompExpr.s icodeRoutineCleanup.s
+# The files, the header, frames and data
+COVFILES30 := icodeFrames.s
+COVFILES31 := icodeFile.s:-writeOperandString icodeVar.s
+COVFILES32 := icodeFile.s:writeOperandString- icodeIntOrRealMath.s
+COVFILES33 := icodeWrite.s icodeOper.s
+COVFILES34 := icodeData.s icodeRoutineParamsCleanup.s
 
 ICODESRCDIR := $(ICODEDIR)/src
 ICODESOURCES := $(wildcard $(ICODESRCDIR)/*.s)

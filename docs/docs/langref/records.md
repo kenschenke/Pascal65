@@ -67,6 +67,55 @@ Begin
 End;
 ```
 
+## Assigning Records
+
+A record can be assigned to another record of the same type as a whole.
+
+```
+Type
+    Student = Record
+        Name : String;
+        Age : Integer;
+    End;
+
+Var
+    a, b : Student;
+
+Begin
+    b.Name := 'Alice';
+    b.Age := 12;
+    a := b;
+    b.Name := 'Bob';    // a.Name is still 'Alice'
+End.
+```
+
+The assignment copies the record. Every field is copied, including the
+strings, arrays and records the fields hold, so changing one record
+afterwards doesn't change the other. The strings and arrays the target held
+before the assignment are discarded. Assigning a record to itself (`a := a`)
+does nothing.
+
+A field of a record, an element of an array, or a **Var** parameter can be
+on either side. A common use is swapping two elements in a sort:
+
+```
+temp := list[i];
+list[i] := list[j];
+list[j] := temp;
+```
+
+Both sides must be the same record type. Two records declared separately,
+even with the same fields, are different types; declare a named type and use
+it for both. A record that contains a file, directly or in a field that is a
+record or array, can't be assigned, because the copy would share the open
+file.
+
+A record reached through a pointer can't be assigned to another record
+reached through a pointer (`p↑ := q↑`). One side must be a variable or a
+parameter, or a field or element of one. See [Pointers](../pointers).
+
+A function can't return a record. Use a **Var** parameter instead.
+
 ## Record Storage
 
 This section describes how Pascal65 stores records in computer memory.  It is not

@@ -27,6 +27,14 @@ kindOffset = 0
 .import resolveEnumDecl, resolveRecordDecl, resolveDeclCode, calcNamePtr
 .import resolveSubranges
 
+.bss
+
+; The record type resolveRecordDecl last resolved (keepRecordSymtab)
+lastFields: .res 4
+lastSymtab: .res 4
+
+.code
+
 .proc resolveDeclaration
     jsr determineScopeKind
 
@@ -82,11 +90,14 @@ L1: jsr getTypeKind
     lda (ptr1),z
     jsr isQZero
     bne L2
+    jsr shareRecordSymtab
+    bcs :+
     jsr resolveRecordDecl
+    jsr keepRecordSymtab
 
     ; Copy the record's symbol table from the original type
     ; into the cloned type in the declaration's symbol.
-    jsr storeSymtabInSymbolType
+:   jsr storeSymtabInSymbolType
 
 L2: jsr getTypeKind
     cmp #TYPE_ENUMERATION
@@ -278,6 +289,74 @@ L1: jsr pushA
     nop
     lda (ptr1),z
     stq ptr1
+    rts
+.endproc
+
+; x1, x2 : Record ... End gives x2 a clone of x1's record type
+; (getDeclType in the parser), which shares x1's fields (typeClone). The
+; fields are resolved with x1, so x2 shares x1's symbol table: resolving
+; them again made a second table, whose symbols the fields' decl::node
+; then named, and which freeType never frees, since the type is a clone.
+;
+; This routine gives the declaration's record type, which has no symbol
+; table, the table of the record last resolved if the type is a clone
+; with that record's fields, and returns with the carry set. Otherwise
+; it returns with the carry clear. The type's clones are resolved right
+; after it: they are the declarations after its own.
+.proc shareRecordSymtab
+    jsr getTypePtr
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISCLONED
+    beq NO
+    ldz #type::paramFields
+    ldx #0
+:   nop
+    lda (ptr1),z
+    cmp lastFields,x
+    bne NO
+    inz
+    inx
+    cpx #4
+    bne :-
+    ldz #type::symtab
+    ldx #0
+:   lda lastSymtab,x
+    nop
+    sta (ptr1),z
+    inz
+    inx
+    cpx #4
+    bne :-
+    sec
+    rts
+NO: clc
+    rts
+.endproc
+
+; This routine keeps the fields and the symbol table of the record type
+; just resolved, for shareRecordSymtab.
+.proc keepRecordSymtab
+    jsr getTypePtr
+    ldz #type::paramFields
+    ldx #0
+:   nop
+    lda (ptr1),z
+    sta lastFields,x
+    inz
+    inx
+    cpx #4
+    bne :-
+    ldz #type::symtab
+    ldx #0
+:   nop
+    lda (ptr1),z
+    sta lastSymtab,x
+    inz
+    inx
+    cpx #4
+    bne :-
     rts
 .endproc
 

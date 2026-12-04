@@ -43,6 +43,9 @@ POF IBS 0 IBS 0
 DAT IBU 2 LBL xxxxx
    heap offset: 0
    rec size: 4
+DAT IBU 2 LBL xxxxx
+   heap offset: 0
+   rec size: 4
 EOM IBU 0
 *)
 

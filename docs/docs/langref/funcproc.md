@@ -30,6 +30,18 @@ End;
 
     Procedure and function names cannot be longer than 23 characters.
 
+A function can return a number, a character, a Boolean, a string, an
+enumeration or a pointer. It can't return a record or an array. To give a
+record or array back to the caller, pass it as a **Var** parameter.
+
+```
+Procedure MakePoint(x, y : Integer; Var pt : Point);
+Begin
+    pt.x := x;
+    pt.y := y;
+End;
+```
+
 ## Calling Functions and Procedures
 
 A call to a function or procedure is just the routine's name. If passing parameters,

@@ -177,7 +177,7 @@ COVMAP := 14848
 COVSIZE := 1536
 # A set fits about 240 probes (mkcov prints the count), fewer if its
 # files' long branches need more room.
-COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
 COVSET ?= 1
 # Expressions
 COVFILES1 := exprTypeCheck.s:-saveEvalType
@@ -192,6 +192,8 @@ COVFILES4 := checkStdRoutine.s
 COVFILES5 := checkRelOpOperands.s
 # Constant expressions
 COVFILES15 := evalConstInt.s
+# Whole record and array assignment
+COVFILES16 := checkStructAssign.s
 # Statements and compatibility
 COVFILES6 := stmtTypeCheck.s isAssignmentCompatible.s
 # Literals, arrays and the other standard routines

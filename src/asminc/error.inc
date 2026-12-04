@@ -97,8 +97,8 @@ warnLossOfPrecision = 66
 warnMixedSignComparison = 67
 errMultiDimDynArray = 68
 errDynArrayInRecord = 69
-errArrayAssignment = 70
-errArrayReturnType = 71
+errArrayAssignment = 70        ; no longer reported: arrays can be assigned
+errArrayReturnType = 71         ; a function returns an array or record
 errStaticDynArrayMismatch = 72
 errDynArrayInFile = 73
 errRuntimeFileInvalid = 74
@@ -116,7 +116,9 @@ errDirectiveUnitOnly = 85       ; $Overlay in a program
 errOverlayRoutineAddress = 86   ; no longer reported: @ of an overlay routine is
                                 ; a thunk (ovlmgr.inc in linkerasm)
 errOverlayCacheOverflow = 87    ; the overlays don't fit OVL_CACHE_SIZE
-numParserErrors = 88
+errPointerCopy = 88             ; a record or array assigned from and to
+                                ; paths that both start at p^
+numParserErrors = 89
 
 rteNone = 0
 rteStackOverflow = 1

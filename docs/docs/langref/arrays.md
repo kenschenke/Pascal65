@@ -133,6 +133,12 @@ The length must be between 0 and 32,767. A length outside that range is a
 runtime error. A runtime error also occurs if there isn't enough memory for the
 new length.
 
+### Assigning Dynamic Arrays
+
+Assigning one dynamic array to another (`a := b`) makes `a` a copy of `b`,
+with `b`'s length. `a`'s old elements are discarded first. See
+[Assigning Arrays](#assigning-arrays) below.
+
 ### Length, Low, and High
 
 [Length](../../funcref/length) returns the number of elements in an array.
@@ -183,14 +189,62 @@ Like static arrays of characters, a dynamic array of **Char** can be used with
 It can also be the string ReadStr reads from. Arrays of any other type can't
 be read or written as a whole.
 
+## Assigning Arrays
+
+An array can be assigned to another array as a whole.
+
+```
+Var
+    a, b : Array[1..10] Of String;
+
+Begin
+    ...
+    a := b;
+    b[1] := 'changed';   // a[1] keeps its old value
+End.
+```
+
+The assignment copies the array. Every element is copied, including the
+strings, records and arrays the elements hold, so changing one array
+afterwards doesn't change the other. The elements the target held before
+the assignment are discarded. Assigning an array to itself (`a := a`) does
+nothing.
+
+An element of an array of arrays, a field of a record, or a **Var**
+parameter can be on either side:
+
+```
+grid[3] := row;
+row := grid[1];
+inventory.items := saved;
+```
+
+The two arrays must match:
+
+* Both must be static arrays or both dynamic arrays.
+* Their element types must be the same. For elements that are records, they
+  must be the same record type.
+* Static arrays must have the same bounds. They don't have to be declared
+  with the same type name: an `Array[1..5] Of Integer` can be assigned to
+  another `Array[1..5] Of Integer`.
+
+When a dynamic array is assigned, the target gets a new block of memory with
+the source's length, just as [SetLength](../../funcref/setlength) gives it one.
+An empty dynamic array can be assigned too, which makes the target empty.
+
+An array whose elements are files, or are records or arrays that contain a
+file, can't be assigned: the copy would share the open file.
+
 ## Restrictions
 
 The following rules apply to arrays. The compiler reports an error if a
 program breaks one of them.
 
-* An array can't be assigned to another array as a whole (`a := b`). This
-  applies to static and dynamic arrays. Copy the elements one at a time
-  instead. Assigning to an element (`a[i] := x`) is fine.
+* An array assignment must follow the rules in
+  [Assigning Arrays](#assigning-arrays).
+* An array reached through a pointer can't be assigned to another array
+  reached through a pointer (`p↑ := q↑`). One side must be a variable or a
+  parameter, or a field or element of one. See [Pointers](../pointers).
 * A dynamic array has only one dimension. A dynamic array can't be the element
   of another array (static or dynamic), and an array can't be the element of a
   dynamic array.

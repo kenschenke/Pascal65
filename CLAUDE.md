@@ -451,9 +451,11 @@ against copies of the icode overlay with probes in them (editortest's
 `bin/mega65/coverage.txt`. The probes don't all fit in the overlay at
 once, so the files are instrumented in sets (`COVFILESn`). A new file
 must go in a set, and a set that no longer fits fails to link and must be
-split. The overlay is near 18.9K, so a set holds only about 200 probes (17
-sets), and `icodeExpr.s` is split in three at `exprField` and `exprNegate`
-(`icodeExpr.s:-exprField`). Like
+split. The overlay is near 19.5K, so a set holds only about 95 probes.
+The 34 sets are packed to 85, and a file too big for one is split at its
+procs (`icodeExpr.s:exprAdd-structAssign`). `icodeExprPvt`, the dispatch
+on an expression's kind, has 114 probes and fits in no set, so it isn't
+instrumented. Like
 `test`, it needs asmlib built with `MEMCHECK=1`. The lines left are ones
 no program can reach, such as defaults for kinds no caller passes and
 cases the type checker rejects.
@@ -560,6 +562,24 @@ reading it adds `MEM` as a Var parameter's does (icodetest 48, `strcomp`'s
 record, like a record in one, is at its field's address, so reading it
 adds no `MEM` (unless dynamic): its low bound was taken for its address.
 
+A record or static array is passed to a Pascal routine's Var parameter
+by its data's address (`isRead` 1, `passByReference` and
+`isStructByAddr` in `icodeRoutineCall.s`), and `exprName` reads such a
+parameter as a value parameter (`VDR`, no `MEM`). An element or field
+has no slot, so the slot convention (`isRead` 0, then `VVR` and `MEM`)
+dereferenced its first two bytes: `t.id := 5` with `t` bound to
+`list[3]` wrote through garbage. A dynamic array, whose block
+`SetLength` and an assignment replace, and any argument to a library
+(demolib's `DoubleRecord` reads the slot) still get the slot. icodetest
+13 and 49 check this.
+
+`icodeRecordInit` leaves `heapOffset` past the record. Its
+`embeddedRecord` (a record field) puts it back, as `embeddedArray` does,
+since the field loop adds the field's size itself; before, every array
+and record after a record field had its block's heap offset that much
+too far, and indexing it was a range error (icodetest 10, 38 and 49).
+An array of records relies on the advance between its elements.
+
 Each expression routine in icode returns its result's kind in A, which a
 comparison or operation over it writes as its operand's kind. A routine
 that returns without setting A hands its caller garbage: comparisons
@@ -623,6 +643,21 @@ pointer restored and the code in `rteCode`. An error without one fails.
 A suite has $7000-$8FFF (`TESTMEM`) to itself. `runtime.inc` can't be
 included in a suite: under `--cpu 4510`, `sp` is a register.
 
+Runtime code that calls through the jump table (`rtHeapAlloc` and the
+like) needs one at `RT_BASE` ($2028). The entry at $2011 only jumps, so a
+suite can put entries in the `JMPTBL` segment, which `runtimetest.cfg`
+places there (the `decl` suite's `jmptbl.s`). A suite can also stand in
+for a linked file's imports it never calls (`decl`'s `stubs.s`), rather
+than link their files.
+
+The `decl` suite tests `assignDecl` (`decl.s`) and the free and clone
+routines it calls. Its scripts (`decl.inc`) build records and arrays in
+the heap with the declaration blocks icode writes, assign them, check
+every field, that each string was copied, that changing the source
+leaves the target alone, and that the heap is empty once both are
+freed. A file member shows whether a clone ran (it marks the copy), which
+the self-assignment tests use.
+
 The `heap` suite tests `memheap.s`. Each test is a script (`tests.s`,
 language in `heap.inc`) that checks every address and the exact MAT, and
 that `heapAlloc` changes only ptr1 to intOp32 in zero page and `heapFree`
@@ -636,7 +671,7 @@ of `memheap.s` runs.
 
 ### Compiler Tests
 
-`compilertestasm` runs as six sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
+`compilertestasm` runs as seven sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The record and array assignment tests (`recassign`, `recassignb`, `arrassign`, `arrassignb`; `ASSIGNPAS`) run dynamic in set 5, first in its chain, and static in set 7 (`ASSIGNSET`), on a disk of their own, since sets 1 and 2 have no room for them either. They are split in four because a program's heap is what's left below `rtLow` (dynamic) or $C000 (static): as two programs they left a few hundred bytes to 2.5K, and the string copies ran it out. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
 
 Set 4 (`WORKSETS`) runs some of the others' tests again with a work disk on unit 9 (see "Work disks"): the units, `unitlib`, `libtest`, the file tests, the make tests and `mkcycle` and `mkbad`. `initlib.s` sets `workDevice` to `WORKUNIT`. The system disk (`compilertest4.d81`) has the compiler, overlays, libraries and runtime; the work disk (`compilertest4work.d81`) has the marker, `runtimeN` and the sources (`SYSSRC`, `WORKSRC`), and gets the PRGs, TPUs, objects and the programs' files. `wdsearch` uses WdUnit, whose source is on both disks (the system disk's is `wdunitsys.pas`), and must get the work disk's. The system disk's SHA-256 must be the same after the compile step and after the run step. The run step's PRG is `compilertest4-boot.prg` (`mkboot.py`), a BASIC `RUN "unitobjs",U9`, since a program the emulator starts with `-prg` doesn't have `DEVNUM` 9 and would read `runtimeN` and write `testfailed` on the system disk. Set 4's PRGs differ from the other sets' only in the chain loader's device byte and the next program's name.
 
@@ -780,6 +815,27 @@ and 2) and `strleak` test it.
 (`strconvert.s`) does: an empty dynamic array (0..-1) is 0, and 256 or
 more is `rteStringOverflow`. It once wrapped 256 to 0. `dynarraya` and
 `strovf` (run by `rtdyntest.sh`) check this.
+
+### Record and array assignment
+
+`a := b` of a whole record or array is a deep copy
+(`plans/structassign.md`). The type checker's `checkStructAssign`
+(`checkStructAssign.s`) requires the same type (`isSameType`: a record by
+its field list, `paramFields`; arrays both static or both dynamic, with
+the same element type and, if static, bounds), no file inside
+(`typeHasFile`) and one side whose path starts at a variable or parameter
+(`pathHasRoot`, else `errPointerCopy`). A function can't return a record
+or array (`errArrayReturnType`); `errArrayAssignment` is no longer
+reported. icode's `structAssign` pushes the source, then the target (a
+dynamic array's slot, else its data's address), and writes `DCA` with the
+declaration block `declBlockLabel` (`icodeDeclLabel.s`) names from either
+side's path. Every record and array parameter has a block (`paramDecls`).
+Codegen calls `RT_ASSIGNDECL` (`assignDecl` in `decl.s`), which frees the
+target's members and clones the source into it in place, or for a dynamic
+array frees the block and stores a new clone in the slot; a target that is
+the source does nothing. icodetest 49, runtimetest's `decl` suite and
+compilertestasm's `recassign`, `recassignb`, `arrassign` and `arrassignb`
+check this.
 
 ### Source line length
 

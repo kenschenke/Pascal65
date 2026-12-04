@@ -126,7 +126,7 @@ RT_BASE = $2028
 RT_ABI_VERSION = 4
 
 ; The size of the jump table at RT_BASE, 3 bytes an entry
-RT_JMPTBL_SIZE = $1b9
+RT_JMPTBL_SIZE = $1bc
 
 ; Runtime packages (see rtpkg.inc), in the order they follow the core
 RT_PKG_DYNARRAYS = 1
@@ -335,3 +335,7 @@ RT_CALLOVLROUTINE2      = RT_BASE + 432
 RT_CALLOVLINIT          = RT_BASE + 435
 ; runtimeError, for code outside the runtime: the error's code in A
 RT_RUNTIMEERROR         = RT_BASE + 438
+; Assigns a whole record or array (assignDecl in decl.s): the declaration
+; block in A/X, the kind in Y (2 a record, 5 an array, $85 a dynamic
+; array), the target on top of the runtime stack and the source under it
+RT_ASSIGNDECL           = RT_BASE + 441

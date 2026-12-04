@@ -48,7 +48,7 @@
 .import stringInit, pushVar, readVar
 .import isEOF, setIOResult, getIOResult, convertType
 .import libStackHeader, libCallRoutine, addIrqHandler, irqCleanup
-.import initDecl, freeDecl, cloneDecl, libStackCleanup, xorBitwise
+.import initDecl, freeDecl, cloneDecl, assignDecl, libStackCleanup, xorBitwise
 .import setStringInput
 
 ; Entries for the runtime packages (see rtpkg.inc). In the core they point
@@ -225,3 +225,4 @@ jmp noOverlays           ; BASE + 429 (patched by the overlay manager)
 jmp noOverlays           ; BASE + 432
 jmp noOverlays           ; BASE + 435
 jmp runtimeError         ; BASE + 438
+jmp assignDecl           ; BASE + 441

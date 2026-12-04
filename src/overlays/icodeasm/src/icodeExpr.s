@@ -27,7 +27,8 @@ exprOffset = isReadOffset + 1
 .import lblRoutineEnter, icodeFormatLabel, icodeOper1Label, icodeVar
 
 .import icodeBoolValue, icodeShortValue, icodeWordValue, icodeLongValue, icodeRealValue
-.import icodeCharValue, icodeOper1Word, getTypeSize
+.import icodeCharValue, icodeOper1Word, getTypeSize, declBlockLabel
+.import isStructByAddr
 
 .bss
 
@@ -38,6 +39,7 @@ castSize: .res 1           ; The size of what it converts to
 negateKind: .res 1         ; The type kind of a negation (exprNegate)
 symPtr: .res 4
 isByRef: .res 1
+asgKind: .res 1             ; DCA's kind (structAssign)
 
 .code
 
@@ -406,12 +408,33 @@ DN: lda castTargetKind
 .endproc
 
 .proc exprAssign
-    ; The left expression will always be an address in ptr1.
-    ; The assignment will be carried out using the store* routines.
+    ; A whole record or array is copied by the runtime (assignDecl), with
+    ; its declaration block
+    ldz #expr::left
+    jsr getChildExpr
+    jsr getExprType
+    jsr getBaseType
+    stq ptr1
+    ldz #type::kind
+    nop
+    lda (ptr1),z
+    ldx #ARRAYDECL_RECORD
+    cmp #TYPE_RECORD
+    beq structAssign
+    cmp #TYPE_ARRAY
+    bne :+
+    ldx #ARRAYDECL_ARRAY
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISDYNAMIC
+    beq structAssign
+    ldx #ARRAYDECL_ARRAY | ASSIGN_DYNAMIC
+    bra structAssign
 
-    ; The right side will always leave the assigned value on the stack.
-
-    ldz #expr::right
+    ; The value on the stack, then the address of the variable it's
+    ; stored in
+:   ldz #expr::right
     jsr getChildExpr
     jsr icodeExprRead
 
@@ -433,6 +456,48 @@ DN: lda castTargetKind
     jsr icodeOper2Short
 
     lda #IC_SET
+    jsr icodeWriteInstruction
+
+    lda #TYPE_VOID
+    rts
+.endproc
+
+; This routine writes a whole record or array assignment: the source's
+; address, then the target, then DCA with the declaration block's label
+; and the kind in X (as RT_ASSIGNDECL takes it). A record's or static
+; array's target is its data's address (read, isRead 1): it is copied in
+; place, inline in a field or element too. A dynamic array's is its slot
+; (isRead 0), which gets the new block, as SAL's does. The block is the
+; left's, or the right's if the left starts at p^ (the type checker
+; refused an assignment where neither has one).
+.proc structAssign
+    stx asgKind
+    ldz #expr::right
+    jsr getChildExpr
+    jsr icodeExprRead
+
+    ldz #expr::left
+    jsr getChildExpr
+    jsr pushQ
+    ldx #1
+    lda asgKind
+    bpl :+
+    dex
+:   txa
+    jsr pushA
+    jsr icodeExprPvt
+
+    ldz #expr::left
+    jsr getChildExpr
+    jsr declBlockLabel
+    bcc :+
+    ldz #expr::right
+    jsr getChildExpr
+    jsr declBlockLabel
+:   jsr icodeOper1Label
+    lda asgKind
+    jsr icodeOper2Short
+    lda #IC_DCA
     jsr icodeWriteInstruction
 
     lda #TYPE_VOID
@@ -870,8 +935,17 @@ L6: ldq rightType+type::subtype
     ; Flags in A
 L7: and #TYPE_FLAG_ISBYREF
     sta isByRef
+    beq RB
+    ; A Var parameter of a record or static array holds its data's
+    ; address (passByReference), so it's read as a value parameter
+    ldz #exprOffset
+    jsr loadStackValue
+    jsr isStructByAddr
+    bcc RB
+    lda #0
+    sta isByRef
 
-    ldz #isReadOffset
+RB: ldz #isReadOffset
     nop
     lda (stackPointer),z
     beq NR
@@ -1134,19 +1208,13 @@ L2: ldz #expr::right
     ldz #type::kind
     nop
     lda (ptr1),z
+    ; A record or array element is at its address (aa[i] of an array of
+    ; arrays read whole; aa[i, j] subscripts aa[i], whose element is
+    ; the inner array's)
     cmp #TYPE_ARRAY
-    bne :+
-    ldz #type::subtype
-    neg
-    neg
-    nop
-    lda (ptr1),z
-    stq ptr1
-:   ldz #type::kind
-    nop
-    lda (ptr1),z
+    beq :+
     cmp #TYPE_RECORD
-    beq :+                      ; A record element is at its address
+    beq :+
     pha
     jsr icodeOper1Short
     lda #IC_MEM

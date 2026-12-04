@@ -26,7 +26,7 @@ exprOffset = rtnTypePtrOffset + 4
 .import getTypeConversion, checkArraysSameType, isTypeInteger
 .import checkIntegerPrecisionWarning
 .import checkForwardVsFormalDeclaration, isAssignableToString
-.import isDynamicArray
+.import isDynamicArray, isSameType, pathHasRoot
 .import followPtr1, loadQPtr1, loadQPtr2, loadQPtr3, loadQPtr4, typeErrIncompatible, typeErrInvalidType, typeErrParamCount
 
 .bss
@@ -395,6 +395,7 @@ EN: jsr checkEnumerationParam
     cmp #TYPE_RECORD
     bne :+
     jsr checkRecordParam
+    jsr checkValueRoot
     jmp NX
 
     ; if (paramType.kind == TYPE_ARRAY)
@@ -421,6 +422,7 @@ AR: ldz #paramPtrOffset
     ldq ptr2
     jsr pushQ
     jsr checkArraysSameType
+    jsr checkValueRoot
     jmp NX
 
     ; if (isTypeInteger(paramType.kind))
@@ -613,26 +615,46 @@ OK: clc
     rts
 .endproc
 
-; A record's fields are in its symbol table, so two record types are the
-; same if they have the same table. ptr1 is the parameter's base type.
-.proc checkRecordParam
-    ; Compare paramType.symtab with argType's
-    ldz #type::symtab
+; A record or static array passed by value is cloned with the declaration
+; block of the argument's path, which a path that starts at p^ has none
+; of: errPointerCopy, as for an assignment (checkStructAssign).
+.proc checkValueRoot
+    ldz #paramPtrOffset
+    jsr loadStackValue
+    stq ptr1
+    ldz #param_list::type
+    jsr followPtr1
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISBYREF
+    bne DN
+    ldz #argPtrOffset
+    jsr loadStackValue
+    stq ptr1
+    ldz #expr::left
     jsr loadQPtr1
-    stq paramSub
+    jsr pathHasRoot
+    beq DN
+    lda #errPointerCopy
+    jmp typeCheckError
+DN: rts
+.endproc
+
+; The argument's record type must be the parameter's (isSameType). ptr1
+; is the parameter's base type, and the argument's type is on top of the
+; stack.
+.proc checkRecordParam
     ldq stackPointer
-    jsr getRecordSymtab
-    stq ptr4
-    ldx #0
-:   lda paramSub,x
-    cmp ptr4,x
-    bne :+
-    inx
-    cpx #4
-    bne :-
-    rts
-:   jsr typeErrInvalidType
-    rts
+    stq ptr2
+    ldq ptr1
+    jsr pushQ
+    ldq ptr2
+    jsr pushQ
+    jsr isSameType
+    beq :+
+    jsr typeErrInvalidType
+:   rts
 .endproc
 
 ; This routine returns the symbol table of the record type in Q, or zero

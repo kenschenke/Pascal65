@@ -30,12 +30,14 @@ declOffset = typeOffset + 4
 .import lblRoutineEnter, icodeOper1Label, icodeWriteInstruction
 .import icodeVariableDeclarations, icodeRoutineCleanup, icodeStmts
 .import icodeArrayInit, formatArrayDeclLabel, icodeLabel, heapOffset
+.import icodeRecordInit, icodeSuppress
 
 .bss
 
 paramPtr: .res 4
 paramSym: .res 4
 paramType: .res 4
+paramKind: .res 1
 paramLabel: .res 20
 
 .code
@@ -45,12 +47,14 @@ paramLabel: .res 20
 .assert param_list::name = 0, error, "param_list::name must be first"
 
 ; This routine writes the declaration block for each of the routine's
-; dynamic array parameters. A variable's block is written with its
-; declaration, but a parameter has no declaration and SetLength needs the
-; block. Only the data is written; a parameter's array comes from the caller.
-; The routine's scope must be entered. Its stack frame is on the runtime
-; stack, so typeOffset still applies.
-.proc dynArrayParamDecls
+; record and array parameters, Var or value. A variable's block is written
+; with its declaration, but a parameter has no declaration, and SetLength,
+; an assignment (DCA) and passing it on by value (DCC) need the block. Only
+; the data is written: the instructions that set up a block's members
+; (DIA, DIR) are suppressed, since a parameter's memory comes from the
+; caller. The routine's scope must be entered. Its stack frame is on the
+; runtime stack, so typeOffset still applies.
+.proc paramDecls
     ldz #typeOffset
     jsr loadStackValue
     stq ptr1
@@ -68,7 +72,7 @@ L1: ldq paramPtr
 :   stq ptr4
     jsr scopeLookup
     jsr isQZero
-    beq NX
+    lbeq NX
     stq paramSym
     stq ptr1
     ldz #symbol::type
@@ -82,16 +86,14 @@ L1: ldq paramPtr
     ldz #type::kind
     nop
     lda (ptr1),z
+    sta paramKind
+    cmp #TYPE_RECORD
+    beq :+
     cmp #TYPE_ARRAY
-    bne NX
-    ldz #type::flags
-    nop
-    lda (ptr1),z
-    and #TYPE_FLAG_ISDYNAMIC
-    beq NX
+    lbne NX
 
     ; icodeLabel is reused while the block is written, so copy the label
-    ldq paramSym
+:   ldq paramSym
     jsr formatArrayDeclLabel
     ldx #0
 :   lda icodeLabel,x
@@ -110,12 +112,21 @@ L1: ldq paramPtr
     jsr pushQ               ; label
     ldq paramType
     jsr pushQ               ; type
+    inc icodeSuppress
+    lda paramKind
+    cmp #TYPE_RECORD
+    beq RC
     jsr pushQZero           ; value (a parameter has no literals)
     ldq paramSym
     jsr pushQ               ; declaration
     jsr icodeArrayInit
+    bra SD
+RC: ldq paramSym
+    jsr pushQ               ; declaration
+    jsr icodeRecordInit
+SD: dec icodeSuppress
 
-NX: ldq paramPtr
+NX:ldq paramPtr
     stq ptr1
     ldz #param_list::next
     neg
@@ -176,7 +187,7 @@ NX: ldq paramPtr
     beq :+
     jsr scopeEnterSymtab
 
-:   jsr dynArrayParamDecls
+:   jsr paramDecls
 
     ldz #declOffset
     jsr loadStackValue

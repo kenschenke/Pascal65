@@ -22,6 +22,12 @@
 .import operand1, operand2, strbuf
 .import pendingPops
 
+.bss
+
+declRoutine: .res 2         ; the runtime routine declOper calls
+
+.code
+
 .proc genBinary
 
     cmp #IC_MOD
@@ -107,6 +113,11 @@
 :   cmp #IC_DCC
     bne :+
     jsr dccOper
+    rts
+
+:   cmp #IC_DCA
+    bne :+
+    jsr dcaOper
 
 :   rts
 .endproc
@@ -121,27 +132,29 @@
 .endproc
 
 .proc dccOper
-    lda #<strbuf
-    ldx #>strbuf
-    ldy #LINKADDR_LOW
-    ldz #1
-    jsr linkAddressLookup
-
-    genTwoImmediate OC_LDA_IMMEDIATE, 0
-
-    lda #<strbuf
-    ldx #>strbuf
-    ldy #LINKADDR_HIGH
-    ldz #1
-    jsr linkAddressLookup
-
-    genTwoImmediate OC_LDX_IMMEDIATE, 0
-    genTwoAbsolute OC_LDY_IMMEDIATE, operand2+1
-    genThree OC_JSR, RT_CLONEDECL
-    rts
+    lda #<RT_CLONEDECL
+    ldx #>RT_CLONEDECL
+    bra declOper
 .endproc
 
 .proc dcfOper
+    lda #<RT_FREEDECL
+    ldx #>RT_FREEDECL
+    bra declOper
+.endproc
+
+.proc dcaOper
+    lda #<RT_ASSIGNDECL
+    ldx #>RT_ASSIGNDECL
+    ; Fall through to declOper
+.endproc
+
+; This routine writes DCC, DCF and DCA: the declaration block's address
+; (the label in strbuf) in A/X, the kind (operand 2) in Y, and a JSR to the
+; runtime routine in A/X.
+.proc declOper
+    sta declRoutine
+    stx declRoutine+1
     lda #<strbuf
     ldx #>strbuf
     ldy #LINKADDR_LOW
@@ -158,8 +171,10 @@
 
     genTwoImmediate OC_LDX_IMMEDIATE, 0
     genTwoAbsolute OC_LDY_IMMEDIATE, operand2+1
-    genThree OC_JSR, RT_FREEDECL
-    rts
+    lda #OC_JSR
+    ldx declRoutine
+    ldy declRoutine+1
+    jmp genThreeAddr
 .endproc
 
 .proc genComp

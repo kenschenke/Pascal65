@@ -451,7 +451,9 @@ L1: ldy #0
     ; Is it a file?
 :   cmp #RECDECL_FILE
     bne NX
+    jsr saveRecordLocals    ; Save local variables
     jsr cloneRecordFile
+    jsr restoreRecordLocals
     ; Move ptr3 forward by 4 bytes, to the next item in the list
 NX: lda ptr3
     clc
@@ -562,7 +564,8 @@ DN: rts
 .endproc
 
 .proc cloneRecordFile
-    ; This one is easy. Just need to set bit 1 on the fourth byte of the file handle
+    ; Mark the copy as a clone: bit 0 of the file handle's fourth byte
+    jsr addCloneOffset              ; ptr2 to the field in the target
     ldy #3
     lda (ptr2),y
     ora #1

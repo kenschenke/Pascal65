@@ -731,24 +731,22 @@ L1: lda ndxElems
     cmp numElems+1
     beq DN
 L2: jsr saveArrayLocals
-    lda ptr1
+    lda ptr2                            ; Push target heap address onto stack
+    ldx ptr2+1
+    jsr pusheax
+    lda ptr1                            ; Push source heap address onto stack
     ldx ptr1+1
-    jsr pusheax                         ; Put source address onto the stack
-    ; Put the array declaration into ptr3
-    lda ptr3
-    sta ptr4
-    lda ptr3+1
-    sta ptr4+1
-    ldy #6
-    lda (ptr4),y
-    sta ptr3
-    iny
-    lda (ptr4),y
-    sta ptr3+1
+    jsr pusheax
+    ; Load the element's array declaration pointer into A/X
+    ldy #ARRAYDECL::elemDecl+1
+    lda (ptr3),y
+    tax
+    dey
+    lda (ptr3),y
     jsr cloneArrayDeclaration
     jsr restoreArrayLocals
     ; Look up the size of the array and put in tmp1/tmp2
-    ldy #4
+    ldy #ARRAYDECL::elemSize
     lda (ptr3),y
     sta tmp1
     iny

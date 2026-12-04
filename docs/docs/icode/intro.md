@@ -213,7 +213,8 @@ The following instructions take two operands.
 |---------------------|---------|------------|------------------------------------------|
 |[CCT](../mne/cct)    |4a       |0100 1010   |Concatenate two values into a string obj  |
 |[CVI](../mne/cvi)    |50       |0101 0000   |Convert the integer at top of the stack   |
-|[DCF](../mne/dcf)    |4d       |0101 0001   |Free an array or record declaration       |
+|[DCA](../mne/dca)    |52       |0101 0010   |Assign a whole array or record            |
+|[DCF](../mne/dcf)    |51       |0101 0001   |Free an array or record declaration       |
 |[DIV](../mne/div)    |43       |0100 0011   |Perform floating point division           |
 |[EQU](../mne/equ)    |48       |0100 1000   |Perform an equality comparison            |
 |[GRT](../mne/grt)    |44       |0100 0100   |Perform a greater-than comparison         |

@@ -54,7 +54,7 @@
 
 .import runTest
 
-NUM_TESTS = 48
+NUM_TESTS = 49
 
 ; Only some of the tests can be run:
 ; make test TESTSEL="-D FIRST_TEST=n -D LAST_TEST=m"

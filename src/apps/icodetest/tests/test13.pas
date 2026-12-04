@@ -42,8 +42,7 @@ POP
 RTS
 LOC LBL xxxxx
 PSH IWU 3039
-PSH VVR b 2 0
-MEM IBS b
+PSH VDR b 2 0
 PSH IBS 3
 AIX IBS 2
 SET IBS 4 IBS 4
@@ -77,7 +76,7 @@ POF IBS 1 IBS 0
 PSH VDW 7 1 2
 SET IBS 7 IBS 7
 PUF IBS 2 LBL xxxxx
-PSH VDW b 1 0
+PSH VDR b 1 0
 ASF IBS 2
 JSR LBL xxxxx IBS 2 IBS 0
 LOC LBL xxxxx
@@ -91,6 +90,18 @@ JSR LBL xxxxx IBS 2 IBS 0
 LOC LBL xxxxx
 DCF LBL xxxxx IBS 2
 POF IBS 0 IBS 0
+DAT IBU 5 LBL xxxxx
+   heap offset: 0
+   low bound: 1
+   high bound: 5
+   elem size: 2
+   elem type: 0
+   elem label: 
+   literals: 
+   num literals: 0
+DAT IBU 2 LBL xxxxx
+   heap offset: 0
+   rec size: 4
 DAT IBU 5 LBL xxxxx
    heap offset: 0
    low bound: 1

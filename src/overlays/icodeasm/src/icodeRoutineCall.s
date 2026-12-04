@@ -29,16 +29,18 @@ typePtrOffset = isLibraryOffset + 1
 symPtrOffset = typePtrOffset + 4
 exprPtrOffset = symPtrOffset + 4
 
-.export icodeRoutineCall, getTypeSize
+.export icodeRoutineCall, getTypeSize, isStructByAddr
 
 .import loadStackValue, lblRoutineReturn, icodeFormatLabel, icodeVar
-.import icodeFormatBlockLabel
+.import getExprType
+
 .import icodeWriteInstruction, icodeOper1Short, icodeOper1Label, icodeOper2Label
-.import icodeExprRead, lblDeclInit, icodeOper2Short, icodeExpr
+.import icodeExprRead, icodeOper2Short, icodeExpr, declBlockLabel
 
 .bss
 
 argKind: .res 1
+argExpr: .res 4             ; copyHeap's argument
 
 .code
 
@@ -407,7 +409,10 @@ DN: jsr popA                ; param type kind
     rts
 .endproc
 
-; This routine allocates a second heap and makes a copy of the variable
+; This routine allocates a second heap and makes a copy of the argument, a
+; record or static array, with the declaration block its access path
+; names (declBlockLabel). The argument's expression is kept in paramPtrs
+; for the DCF that frees the copy (icodeRoutineParamsCleanup).
 .proc copyHeap
     ldz #argPtrOffset
     jsr loadStackValue
@@ -417,30 +422,18 @@ DN: jsr popA                ; param type kind
     neg
     nop
     lda (ptr1),z
-    stq ptr1
-    jsr pushQ               ; keep a copy
-    ldq ptr1
     jsr icodeExprRead
 
-    jsr popQ
+    ldz #argPtrOffset
+    jsr loadStackValue
     stq ptr1
-    ldz #expr::name
+    ldz #expr::left
     neg
     neg
     nop
     lda (ptr1),z
-    jsr scopeLookup
-    stq ptr2
-    ldz #symbol::decl
-    neg
-    neg
-    nop
-    lda (ptr2),z
-    stq intOp32
-    stq ptr2                    ; Save for later too
-    lda #<lblDeclInit
-    ldx #>lblDeclInit
-    jsr icodeFormatBlockLabel
+    stq argExpr             ; kept in paramPtrs below
+    jsr declBlockLabel
 
     ldz #paramTypeKindOffset
     nop
@@ -473,7 +466,7 @@ L1: pha
     asl a
     taz
     ldx #0
-:   lda ptr2,x
+:   lda argExpr,x
     nop
     sta (ptr1),z
     inz
@@ -600,6 +593,11 @@ L1: pha
 DN: rts
 .endproc
 
+; A record or static array is passed to a Pascal routine by its data's
+; address (isRead 1), which an element or a field has and a slot doesn't:
+; the callee reads such a parameter as a value parameter (exprName). A
+; library routine and a dynamic array, whose block SetLength and an
+; assignment replace, get the variable's slot (isRead 0).
 .proc passByReference
     ldz #argPtrOffset
     jsr loadStackValue
@@ -609,10 +607,49 @@ DN: rts
     neg
     nop
     lda (ptr1),z
+    stq argExpr
+    ldx #0
+    ldz #isLibraryOffset
+    nop
+    lda (stackPointer),z
+    bne :+
+    ldq argExpr
+    jsr isStructByAddr
+    ldx #0
+    bcc :+
+    inx
+:   phx
+    ldq argExpr
     jsr pushQ
-    lda #0
+    pla
     jsr pushA
-    jsr icodeExpr
+    jmp icodeExpr
+.endproc
+
+; This routine sets the carry if the expression in Q is a record or a
+; static array, whose Var parameter is passed its data's address
+; (passByReference). It changes ptr1, ptr2 and ptr4.
+.proc isStructByAddr
+    jsr getExprType
+    jsr isQZero
+    beq NO
+    jsr getBaseType
+    stq ptr1
+    ldz #type::kind
+    nop
+    lda (ptr1),z
+    cmp #TYPE_RECORD
+    beq YS
+    cmp #TYPE_ARRAY
+    bne NO
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISDYNAMIC
+    bne NO
+YS: sec
+    rts
+NO: clc
     rts
 .endproc
 

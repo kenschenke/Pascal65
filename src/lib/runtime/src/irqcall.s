@@ -38,7 +38,7 @@
 .export irqCallBegin, irqCallEnd, programFrame
 .export oper1Type, oper2Type, resultType, compOper, rightType, leftPtr
 .export cmpVals, cmpKinds
-.export heapAddr, declAddr, declType
+.export heapAddr, declAddr, declType, asgDecl, asgKind, asgTarget, asgSource
 .export initPtr, isRealNeg, numElems, ndxElems, numLiterals, charPtr
 .export charCount, dividend, divisor, ADDR1, ADDR2, ADDR3
 
@@ -75,6 +75,10 @@ leftPtr: .res 2                 ; Preserve pointer to variable
 heapAddr: .res 2
 declAddr: .res 2
 declType: .res 1
+asgDecl: .res 2                 ; assignDecl's declaration block,
+asgKind: .res 1                 ; its kind,
+asgTarget: .res 2               ; the target (a dynamic array's slot)
+asgSource: .res 2               ; and the source
 ; array.s
 initPtr: .res 2
 isRealNeg: .res 1

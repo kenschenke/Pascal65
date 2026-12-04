@@ -26,6 +26,7 @@ exprOffset = recordSymtabOffset + 4
 .import isTypeInteger, checkRelOpOperands, calcTypeBlockAddr
 .import checkBoolOperand, getTypeConversion, getTypeSize, isExprATypeDeclaration
 .import isExprAFuncCall, checkAssignment, checkFuncProcCall, getArrayType, hoistFuncCall
+.import checkStructAssign
 .import checkTypeCast, isExprARoutineCall, getBinaryExpressionType
 .import isTypeCastable, getRecordSymtab, getIntegerSize
 .import followPtr1, loadQPtr1, loadQPtr2, loadQPtr3, loadQPtr4, typeErrIncompatible, typeErrInvalidType
@@ -1252,27 +1253,7 @@ L4: lda #leftTypeOffset
     lda #rightTypeOffset
     jsr rebaseType
 
-    ; An array can't be assigned as a whole, only its elements
     lda #leftTypeOffset
-    jsr calcTypeBlockAddr
-    stq ptr1
-    ldz #type::kind
-    nop
-    lda (ptr1),z
-    cmp #TYPE_ARRAY
-    bne L5
-    lda #errArrayAssignment
-    jsr typeCheckError
-    ldz #typePtrOffset
-    jsr loadStackValue
-    stq ptr1
-    ldz #type::kind
-    lda #TYPE_VOID
-    nop
-    sta (ptr1),z
-    rts
-
-L5: lda #leftTypeOffset
     jsr calcTypeBlockAddr
     stq ptr1
     lda #rightTypeOffset
@@ -1284,9 +1265,26 @@ L5: lda #leftTypeOffset
     ldz #exprOffset
     jsr loadStackValue
     stq ptr4
+
+    ; A whole record or array is copied (checkStructAssign.s), which
+    ; takes the assignment itself
+    ldz #type::kind
+    nop
+    lda (ptr1),z
+    cmp #TYPE_ARRAY
+    beq SA
+    cmp #TYPE_RECORD
+    beq SA
     ldz #expr::right
     jsr loadQPtr4
     stq ptr4
+    jsr pushPtrs
+    jmp checkAssignment
+SA: jsr pushPtrs
+    jmp checkStructAssign
+
+; Pushes ptr1 to ptr4, in that order
+pushPtrs:
     ldq ptr1
     jsr pushQ
     ldq ptr2
@@ -1294,9 +1292,7 @@ L5: lda #leftTypeOffset
     ldq ptr3
     jsr pushQ
     ldq ptr4
-    jsr pushQ
-    jsr checkAssignment
-    rts
+    jmp pushQ
 .endproc
 
 ; This routine checks a cast by a type keyword, such as Integer(x). The
@@ -1374,7 +1370,7 @@ L5: lda #leftTypeOffset
 ; This routine sets the type of p^ to what p points to: the subtype of the
 ; base type of p's type. Like a name's type (see evalName), it has the
 ; kind, size, param fields and index type of that type's base type (a
-; declared type is resolved), and a subtype: the base type's subtype (what
+; declared type is resolved), a dynamic array's flag, and a subtype: the base type's subtype (what
 ; a pointer points to), or the base type itself. So p^^ looks at what p^
 ; points to, icode finds what p^ points to in its subtype, and a field of
 ; p^ finds the record's symbol table (getRecordSymtab). The name is a copy
@@ -1421,7 +1417,19 @@ L5: lda #leftTypeOffset
     lda (ptr3),z
     nop
     sta (ptr1),z
-    ldz #type::size
+    ; A dynamic array stays one, so d := p^ and p^ := d are the same
+    ; type (the flag's bit means something else in other kinds)
+    cmp #TYPE_ARRAY
+    bne :+
+    ldz #type::flags
+    nop
+    lda (ptr3),z
+    and #TYPE_FLAG_ISDYNAMIC
+    nop
+    ora (ptr1),z
+    nop
+    sta (ptr1),z
+:   ldz #type::size
     nop
     lda (ptr3),z
     nop
@@ -1935,31 +1943,19 @@ L5: ldz #typePtrOffset
     and #TYPE_FLAG_ISCONST
     nop
     sta (ptr1),z
-    ldz #type::subtype
-    jsr loadQPtr2
+    ; An element that is a record or an array is assigned whole
+    ; (checkStructAssign.s), which needs its fields and its index type
+    ; as a name's type has them
+    ldq ptr2
     stq ptr3
-    ldx #0
     ldz #type::subtype
-:   lda ptr3,x
-    nop
-    sta (ptr1),z
-    inz
-    inx
-    cpx #4
-    bne :-
+    jsr evalPointer::copyField
     ldz #type::symtab
-    jsr loadQPtr2
-    stq ptr3
-    ldx #0
-    ldz #type::symtab
-:   lda ptr3,x
-    nop
-    sta (ptr1),z
-    inz
-    inx
-    cpx #4
-    bne :-
-    rts
+    jsr evalPointer::copyField
+    ldz #type::paramFields
+    jsr evalPointer::copyField
+    ldz #type::indextype
+    jmp evalPointer::copyField
 .endproc
 
 .proc evalCall

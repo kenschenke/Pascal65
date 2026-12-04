@@ -69,7 +69,7 @@ Mixed sign comparison
 Multi-dim dynamic array
 Dynamic array in record
 Array assignment
-Function returns array
+Array or record result
 Static vs dynamic array
 Dynamic array in file
 Missing runtime file
@@ -86,3 +86,4 @@ Circular unit reference
 Unit-only directive
 Address of overlay rtn
 Overlay cache overflow
+Pointer-to-pointer copy

@@ -107,7 +107,8 @@ L3: ldz #typeOffset
     lda #errDynArrayInFile
     jsr typeCheckError
 
-    ; A function can't return an array, static or dynamic
+    ; A function can't return an array, static or dynamic, or a record,
+    ; as in ISO Pascal and Turbo Pascal
 L6: ldz #typeOffset
     jsr loadStackValue
     stq ptr1                ; type in ptr1
@@ -126,8 +127,10 @@ L6: ldz #typeOffset
     nop
     lda (ptr1),z
     cmp #TYPE_ARRAY
+    beq :+
+    cmp #TYPE_RECORD
     bne L5
-    lda #errArrayReturnType
+:   lda #errArrayReturnType
     jsr typeCheckError
 
     ; If this is a function or procedure, check for a forward declaration and make
@@ -223,14 +226,12 @@ L4: jsr popQ
     cmp (ptr2),z
     bne ER
 
-    ; An enumeration or record must be the same type. The forward
-    ; declaration's type can be a clone, but a clone shares its values
-    ; or fields (paramFields).
+    ; An enumeration must be the same type. The forward declaration's
+    ; type can be a clone, but a clone shares its values (paramFields).
+    ; A record can't be returned (errArrayReturnType).
     cmp #TYPE_ENUMERATION
-    beq :+
-    cmp #TYPE_RECORD
     bne DN
-:   ldz #type::paramFields
+    ldz #type::paramFields
     jsr loadQPtr1
     stq fwdReturn
     ldz #type::paramFields
