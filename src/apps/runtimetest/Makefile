@@ -31,11 +31,21 @@ RTSRC := ../../lib/runtime/src
 LIBCOMMON := ../../lib/common
 
 # The suites, in the order they run
-SUITES := heap
+SUITES := heap decl
 
 # The runtime heap (memheap.s) and the routines it calls
 heap_RT := $(RTSRC)/memheap.s $(LIBCOMMON)/int16comp.s
 heap_COV := $(RTSRC)/memheap.s
+
+# The declaration block routines (assignDecl, and the free and clone
+# routines in record.s and array.s) and the routines they call. The
+# suite's stubs.s stands in for the rest of array.s's imports.
+decl_RT := $(addprefix $(RTSRC)/,decl.s record.s array.s strconvert.s \
+	irqcall.s memheap.s memcopy.s pusheax.s popeax.s pushax.s popax.s \
+	decsp4.s incsp4.s addysp.s int16.s uint16comp.s) \
+	$(addprefix $(LIBCOMMON)/,int16comp.s int16add.s int16sub.s \
+	int16mult.s uint16mult.s)
+decl_COV := $(RTSRC)/decl.s
 
 BUGS ?= 0
 TESTSEL ?=

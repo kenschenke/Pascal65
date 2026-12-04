@@ -51,7 +51,13 @@ passed: .res 1              ; Non-zero once suiteMain returns
 strPassed: .asciiz ": passed"
 strSuites: .asciiz " suites passed"
 
+; The entry at $2011 (m65hdr.s) only jumps, so a suite's jump table can
+; follow it at RT_BASE (runtimetest.cfg)
 .segment "ENTRY"
+
+    jmp entry
+
+.code
 
 .proc entry
     poisonBss

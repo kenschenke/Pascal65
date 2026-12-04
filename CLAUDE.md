@@ -623,6 +623,21 @@ pointer restored and the code in `rteCode`. An error without one fails.
 A suite has $7000-$8FFF (`TESTMEM`) to itself. `runtime.inc` can't be
 included in a suite: under `--cpu 4510`, `sp` is a register.
 
+Runtime code that calls through the jump table (`rtHeapAlloc` and the
+like) needs one at `RT_BASE` ($2028). The entry at $2011 only jumps, so a
+suite can put entries in the `JMPTBL` segment, which `runtimetest.cfg`
+places there (the `decl` suite's `jmptbl.s`). A suite can also stand in
+for a linked file's imports it never calls (`decl`'s `stubs.s`), rather
+than link their files.
+
+The `decl` suite tests `assignDecl` (`decl.s`) and the free and clone
+routines it calls. Its scripts (`decl.inc`) build records and arrays in
+the heap with the declaration blocks icode writes, assign them, check
+every field, that each string was copied, that changing the source
+leaves the target alone, and that the heap is empty once both are
+freed. A file member shows whether a clone ran (it marks the copy), which
+the self-assignment tests use.
+
 The `heap` suite tests `memheap.s`. Each test is a script (`tests.s`,
 language in `heap.inc`) that checks every address and the exact MAT, and
 that `heapAlloc` changes only ptr1 to intOp32 in zero page and `heapFree`
