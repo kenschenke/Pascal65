@@ -1370,7 +1370,7 @@ pushPtrs:
 ; This routine sets the type of p^ to what p points to: the subtype of the
 ; base type of p's type. Like a name's type (see evalName), it has the
 ; kind, size, param fields and index type of that type's base type (a
-; declared type is resolved), and a subtype: the base type's subtype (what
+; declared type is resolved), a dynamic array's flag, and a subtype: the base type's subtype (what
 ; a pointer points to), or the base type itself. So p^^ looks at what p^
 ; points to, icode finds what p^ points to in its subtype, and a field of
 ; p^ finds the record's symbol table (getRecordSymtab). The name is a copy
@@ -1417,7 +1417,19 @@ pushPtrs:
     lda (ptr3),z
     nop
     sta (ptr1),z
-    ldz #type::size
+    ; A dynamic array stays one, so d := p^ and p^ := d are the same
+    ; type (the flag's bit means something else in other kinds)
+    cmp #TYPE_ARRAY
+    bne :+
+    ldz #type::flags
+    nop
+    lda (ptr3),z
+    and #TYPE_FLAG_ISDYNAMIC
+    nop
+    ora (ptr1),z
+    nop
+    sta (ptr1),z
+:   ldz #type::size
     nop
     lda (ptr3),z
     nop

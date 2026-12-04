@@ -189,6 +189,41 @@ Begin
     If CompareStr(dsa[1], 'd1') <> 0 Then Error(61);
 End;
 
+// A pointer's target that is a dynamic array: p^ is the slot the
+// pointer points to, so assigning to it replaces that array's block
+Procedure TestPointers;
+Var
+    pd : ^TDynStr;
+    dc : TDynStr;
+Begin
+    SetLength(dsa, 1);
+    dsa[0] := 'pa';
+    SetLength(dsb, 3);
+    For i := 0 To 2 Do dsb[i] := WriteStr('pb', i);
+    pd := @dsa;
+    // Read through the pointer
+    dc := pd^;
+    If Length(dc) <> 1 Then Error(80);
+    dsa[0] := 'changed';
+    If CompareStr(dc[0], 'pa') <> 0 Then Error(81);
+    // Written through the pointer
+    pd^ := dsb;
+    If Length(dsa) <> 3 Then Error(82);
+    If Length(pd^) <> 3 Then Error(83);
+    dsb[1] := 'changed';
+    If CompareStr(dsa[1], 'pb1') <> 0 Then Error(84);
+    If CompareStr(pd^[1], 'pb1') <> 0 Then Error(85);
+    // Passed by Var through the pointer
+    AssignVar(pd^, dc);
+    If Length(dsa) <> 1 Then Error(86);
+    If CompareStr(dsa[0], 'pa') <> 0 Then Error(87);
+    // To itself
+    pd^ := dsa;
+    If CompareStr(dsa[0], 'pa') <> 0 Then Error(88);
+    For i := 1 To Loops Do pd^ := dsb;
+    If CompareStr(dsa[2], 'pb2') <> 0 Then Error(89);
+End;
+
 // Thousands of assignments: each frees the target's block and strings
 // and makes new ones, so a leak runs the heap out
 Procedure TestLeaks;
@@ -224,6 +259,7 @@ Begin
     TestParams;
     TestSwap;
     TestSelf;
+    TestPointers;
     TestLeaks;
 
     If anyErrors Then ReportFailure;

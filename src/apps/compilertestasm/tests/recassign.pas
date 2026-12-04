@@ -35,6 +35,12 @@ Var
     inr : TInner;
     list : TRecList;
     outer : TOuter;
+    // Declared together, with one record type
+    x1, x2, x3 : Record
+        n : Integer;
+        s : String;
+        in2 : TInner;
+    End;
 
 Procedure Error(num : Integer);
 Begin
@@ -235,6 +241,26 @@ Begin
     If Not IsRec(list[3], 33, 'e3') Then Error(43);
 End;
 
+// Records declared together share their type, written out in place
+Procedure TestAnonymous;
+Begin
+    x2.n := 91;
+    x2.s := 'anon';
+    x2.in2.s := 'anoninner';
+    x2.in2.n := 92;
+    x1 := x2;
+    x2.s := 'gone';
+    x2.in2.s := 'gone';
+    If (x1.n <> 91) Or (CompareStr(x1.s, 'anon') <> 0) Then Error(50);
+    If CompareStr(x1.in2.s, 'anoninner') <> 0 Then Error(51);
+    If x1.in2.n <> 92 Then Error(52);
+    x3 := x1;
+    x1.n := 0;
+    If (x3.n <> 91) Or (CompareStr(x3.s, 'anon') <> 0) Then Error(53);
+    inr := x3.in2;
+    If CompareStr(inr.s, 'anoninner') <> 0 Then Error(54);
+End;
+
 Begin
     Writeln('Running record assignment tests');
 
@@ -245,6 +271,7 @@ Begin
     TestLocals;
     TestParams;
     TestFieldsAndElements;
+    TestAnonymous;
 
     If anyErrors Then ReportFailure;
 End.

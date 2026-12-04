@@ -4,7 +4,9 @@
 // A record takes only the same record type, a type that holds a file
 // can't be assigned, a function can't return a record, and one side
 // must start at a variable or a parameter: p^ := q^ has no declaration
-// block to copy with. Nor has p^ passed by value.
+// block to copy with. Nor has p^ passed by value. A pointer's target
+// that is a dynamic array is one, and variables declared together with
+// one record type share it.
 
 Program StructAssign;
 
@@ -25,6 +27,8 @@ Type
     POuter = ^TOuter;
     TStat = Array[1..3] Of Integer;
     PStat = ^TStat;
+    TDyn = Array Of Integer;
+    PDyn = ^TDyn;
     TRecs = Array[1..3] Of TRec;
     TOthers = Array[1..3] Of TOther;
     TGrid = Array[1..2, 1..3] Of Integer;
@@ -50,6 +54,12 @@ Var
     po, qo : POuter;
     sa, sb : TStat;
     pa, pb : PStat;
+    d, d2 : TDyn;
+    pd, pd2 : PDyn;
+    x1, x2, x3 : Record
+        a : Integer;
+        s : String;
+    End;
     recs : TRecs;
     others : TOthers;
     g1, g2 : TGrid;
@@ -89,6 +99,10 @@ Begin
     r := recs[2];
     recs[1] := recs[2];
     recs[1] := o.sub;
+    x1 := x2;
+    x3 := x1;
+    x2.a := x3.a;
+    x1 := r;                    (* $ExpectError 38 *)
 
     // A different record type, or not a record
     r := other;                 (* $ExpectError 38 *)
@@ -138,12 +152,20 @@ Begin
     sa := pb^;
     recs[1] := p^;
     p^ := recs[2];
+    pd := @d;
+    pd2 := @d2;
+    d2 := pd^;
+    pd^ := d2;
+    i := pd^[0];
+    sa := pd^;                  (* $ExpectError 72 *)
+    pd^ := sa;                  (* $ExpectError 72 *)
 
     // But not from one pointer's target to another's
     p^ := q^;                   (* $ExpectError 88 *)
     po^.sub := qo^.sub;         (* $ExpectError 88 *)
     p^ := qo^.sub;              (* $ExpectError 88 *)
     pa^ := pb^;                 (* $ExpectError 88 *)
+    pd^ := pd2^;                (* $ExpectError 88 *)
 
     Take(r, r2);
 
