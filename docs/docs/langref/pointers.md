@@ -104,6 +104,23 @@ Array elements are accessed through the array like this.
 
     ptr↑[index]
 
+### Copying Records and Arrays Through Pointers
+
+A whole record or array can be copied to or from the one a pointer points
+at, as long as the other side is a variable or a parameter, or a field or
+element of one.
+
+    p↑ := rec;      // allowed
+    rec := p↑;      // allowed
+    p↑ := q↑;       // error: Pointer-to-pointer copy
+    p↑.sub := q↑.sub;   // error as well
+
+The copy needs a description of the record or array's layout, which the
+compiler finds through a variable or parameter but not through a pointer.
+For the same reason, `p↑` (or a field or element reached through it) can't
+be passed by value to a record or array parameter. To copy between two
+pointers, copy through a variable or pass `p↑` as a **Var** parameter.
+
 ## Pointer Math
 
 Pointers become especially powerful when used to access data in multi-value data structures

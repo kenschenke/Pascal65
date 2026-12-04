@@ -816,6 +816,27 @@ and 2) and `strleak` test it.
 more is `rteStringOverflow`. It once wrapped 256 to 0. `dynarraya` and
 `strovf` (run by `rtdyntest.sh`) check this.
 
+### Record and array assignment
+
+`a := b` of a whole record or array is a deep copy
+(`plans/structassign.md`). The type checker's `checkStructAssign`
+(`checkStructAssign.s`) requires the same type (`isSameType`: a record by
+its field list, `paramFields`; arrays both static or both dynamic, with
+the same element type and, if static, bounds), no file inside
+(`typeHasFile`) and one side whose path starts at a variable or parameter
+(`pathHasRoot`, else `errPointerCopy`). A function can't return a record
+or array (`errArrayReturnType`); `errArrayAssignment` is no longer
+reported. icode's `structAssign` pushes the source, then the target (a
+dynamic array's slot, else its data's address), and writes `DCA` with the
+declaration block `declBlockLabel` (`icodeDeclLabel.s`) names from either
+side's path. Every record and array parameter has a block (`paramDecls`).
+Codegen calls `RT_ASSIGNDECL` (`assignDecl` in `decl.s`), which frees the
+target's members and clones the source into it in place, or for a dynamic
+array frees the block and stores a new clone in the slot; a target that is
+the source does nothing. icodetest 49, runtimetest's `decl` suite and
+compilertestasm's `recassign`, `recassignb`, `arrassign` and `arrassignb`
+check this.
+
 ### Source line length
 
 Source lines are limited to 80 characters. This limitation includes comments.

@@ -16,6 +16,21 @@
     NEW: Add overlays
     FIX: Fix left-to-right multiplication and division operator precedence
     FIX: File handles in records and arrays not properly freed.
+    NEW: An array can be assigned to another array as a whole (a := b).
+         The elements are copied, strings and records included. The
+         arrays must both be static or both dynamic, with the same
+         element type and, if static, the same bounds
+    FIX: Assigning a record copied only a pointer to it, so the two
+         variables shared one record and its memory was freed twice.
+         The record is now copied, and both sides must be the same
+         record type. A record or array that contains a file can't be
+         assigned, nor one reached through a pointer from another
+         (p^ := q^). A function can no longer return a record, as in
+         standard Pascal: use a Var parameter instead
+    FIX: A record or array passed as a Var parameter from an array
+         element or a record field was written through the wrong address
+    FIX: An array or record after a record field in a record was at the
+         wrong offset, so indexing it could be a range error
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing
