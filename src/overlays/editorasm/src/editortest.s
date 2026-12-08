@@ -30,7 +30,7 @@
 .include "4510macros.inc"
 .include "asmlib.inc"
 
-.export editorTestSetup, editorTestCleanup, editorTestNextKey
+.export editorTestSetup, editorTestCleanup, editorTestNextKey, editorTestPeekKey
 .export editorTestSP, editorTestPascal, editorTestState
 
 .import closeEditBuf, fileFree, firstFile, titleScreen, clipboard
@@ -77,6 +77,17 @@ DN: jsr closeEditBuf        ; Put edits in progress into the line
     ldx editorTestSP
     txs
     lda #EDITOR_LOOP_QUIT
+    rts
+.endproc
+
+; Returns the script's next key in A, without taking it, with Z set if the
+; script has ended
+.proc editorTestPeekKey
+    lda editorTestNextKey::keyAddr
+    sta PK+1
+    lda editorTestNextKey::keyAddr+1
+    sta PK+2
+PK: lda $ffff
     rts
 .endproc
 

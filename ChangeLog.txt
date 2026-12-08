@@ -31,6 +31,7 @@
          element or a record field was written through the wrong address
     FIX: An array or record after a record field in a record was at the
          wrong offset, so indexing it could be a range error
+    NEW: The cursor now blinks in the editor.
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing

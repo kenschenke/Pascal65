@@ -80,6 +80,10 @@ CH_25_ROWS = $83
 CH_50_ROWS = $84
 CH_ESC_LAST = $84
 
+; In an editortest key script, BLINK_FRAMES frames pass while editorWaitKey
+; waits (keybuf.s). The test build only; no test types the key it is.
+CH_TEST_BLINK = $e0
+
 ; These are screen codes, not PETSCII
 CH_UL_CORNER = 112
 CH_HORIZ_LINE = 64

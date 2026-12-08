@@ -162,6 +162,14 @@ so, and `OPENFILE` opens a file by its row in the directory screen.
 pointer to a build result. A test gives it one with `TEST`'s eighth
 argument (`BUILD` in `tests.inc`), or gets an empty one, and checks it
 with `CHKBUILD`.
+The edit screen's cursor blinks while `editorWaitKey` (`keybuf.s`) waits
+for a key: `renderCursor` erases and draws it every `BLINK_FRAMES` frames,
+counted by the raster passing line 256, and draws it again when a key
+comes. It doesn't blink with no file open or in a selection, where erasing
+it would un-reverse a selected character. In a script, `CH_TEST_BLINK`
+(`BLINK` in `tests.inc`) stands for the period passing, and the end of the
+script leaves the cursor as it was, so a check can see it erased
+(`tests8.s`).
 `editorTestCleanup` frees everything without prompts before the leak check.
 A script that ends in the directory screen leaks its list, so it leaves it.
 

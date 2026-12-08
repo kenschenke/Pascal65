@@ -17,6 +17,9 @@
 ; row 2 and lines200.txt (lines "1" to "200") row 3. Neither is a Pascal
 ; file, so their text is in the UI color. With 25 rows there are 22 text
 ; rows.
+;
+; The cursor blinks while the editor waits for a key (editorWaitKey in
+; keybuf.s). BLINK in a script stands for the blink's period passing.
 
 .include "editor.inc"
 .include "buildresult.inc"
@@ -26,6 +29,7 @@
 
 F9 = CH_F9
 F11 = CH_F11
+BLINK = CH_TEST_BLINK
 
 .data
 
@@ -33,6 +37,7 @@ tests:
     .addr errorLine, warningLine, cursorLeaves, scrolledOff, scrolledBack
     .addr typing, noFile, otherFile, rows50, cursorRight, cursorBack
     .addr lineAdded, lineDeleted, lineCountBack, staleThenNext
+    .addr blinkOff, blinkOn, blinkKey, blinkError, blinkSelect, blinkNoFile
     .addr 0
 
 ; The key scripts
@@ -122,6 +127,34 @@ keysAddDelete:
 keysAddNext:
     OPENFILE 3
     .byte F11, DOWN, CR, F11, 0
+
+; A blink erases the cursor, and the next draws it again
+keysBlinkOff:
+    OPENFILE 2
+    .byte BLINK, 0
+
+keysBlinkOn:
+    OPENFILE 2
+    .byte BLINK, BLINK, 0
+
+; A key draws it again before the editor moves it
+keysBlinkKey:
+    OPENFILE 2
+    .byte BLINK, RIGHT, 0
+
+keysBlinkErr:
+    OPENFILE 3
+    .byte F11, BLINK, 0
+
+; In a selection the cursor doesn't blink
+keysBlinkSelect:
+    OPENFILE 2
+    .byte SELECT, RIGHT, BLINK, 0
+
+; With no file there's no cursor, and the keys after are read
+keysBlinkNoFile:
+    NEWFILE
+    .byte BACK, "c", BLINK, CTRL_X, BACK, "n", 0
 
 ; The tests
 
@@ -268,6 +301,50 @@ staleThenNext:
     CHKATTR 11, 0, 1, 1, COLOR_CURSOR
     CHKATTR 11, 1, 79, 1, COLOR_WARNING
     CHKATTR 9, 0, 80, 0, COLOR_UI
+    ENDTEST
+
+; The erased cursor leaves its character as it was
+blinkOff:
+    TEST "blink erases", keysBlinkOff, 0, 0, 0, 2, 2
+    .asciiz "hello"
+    .asciiz "world"
+    CHKATTR 0, 0, 80, 0, COLOR_UI
+    ENDTEST
+
+blinkOn:
+    TEST "blink draws", keysBlinkOn, 0, 0, 0, 2, 2
+    .asciiz "hello"
+    .asciiz "world"
+    CHKATTR 0, 0, 1, 1, COLOR_CURSOR
+    CHKATTR 0, 1, 79, 0, COLOR_UI
+    ENDTEST
+
+blinkKey:
+    TEST "key after a blink", keysBlinkKey, 0, 1, 0, 2, 2
+    .asciiz "hello"
+    .asciiz "world"
+    CHKATTR 0, 0, 1, 0, COLOR_UI
+    CHKATTR 0, 1, 1, 1, COLOR_CURSOR
+    CHKATTR 0, 2, 78, 0, COLOR_UI
+    ENDTEST
+
+; On the highlighted line the erased cursor is reversed again
+blinkError:
+    TEST "blink, error line", keysBlinkErr, F_SKIPLINES, 0, 9, 200, 0, buildLines
+    CHKATTR 9, 0, 80, 1, COLOR_ERROR
+    ENDTEST
+
+; The frames are dropped, not typed
+blinkSelect:
+    TEST "no blink in a selection", keysBlinkSelect, 0, 1, 0, 2, 2
+    .asciiz "hello"
+    .asciiz "world"
+    CHKATTR 0, 1, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+blinkNoFile:
+    TEST "no blink with no file", keysBlinkNoFile, F_NOFILE, 0, 0, 0, 0
+    CHKFILES 0
     ENDTEST
 
 ; The build results

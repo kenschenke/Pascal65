@@ -11,15 +11,105 @@
 
 .include "editor.inc"
 .include "zeropage.inc"
+.include "4510macros.inc"
+.include "asmlib.inc"
 
-.export clearKeyBuf, editorReadKey
+.export clearKeyBuf, editorReadKey, editorWaitKey
+
+.import renderCursor
 
 .ifdef __EDITORTEST__
-.import editorTestNextKey
+.import editorTestNextKey, editorTestPeekKey
 .export fixAlphaCase        ; For the test's getline (editortest.s)
 .endif
 
 KEYBUF = $d610
+VICCTRL1 = $d011            ; Bit 7 is bit 8 of the raster line
+
+; Frames between the cursor's blinks: about three a second
+BLINK_FRAMES = 20
+
+.bss
+
+blinkCount: .res 1          ; Frames left until the next blink
+cursorShown: .res 1         ; 1 if the cursor is drawn
+lastRaster: .res 1          ; VICCTRL1 bit 7 when last looked at
+
+.code
+
+; Waits for a key in the edit screen and reads it (editorReadKey). While it
+; waits, the cursor blinks: renderCursor erases and draws it again every
+; BLINK_FRAMES frames. A frame is counted when the raster passes line 256,
+; once a frame. The cursor is drawn again when the key comes, so the
+; callers find it drawn, as editorRefreshScreen left it.
+;
+; It doesn't blink with no file open, which has no cursor, or in a
+; selection: erasing the cursor there would take the reverse off a selected
+; character.
+;
+; In the test build the script's CH_TEST_BLINK stands for BLINK_FRAMES
+; frames passing. The end of the script leaves the cursor as the blinks
+; left it, for the test's checks.
+.proc editorWaitKey
+    ldq currentFile
+    jsr isQZero
+    beq RD                  ; No file, no cursor
+    ldz #EDITFILE::inSelection
+    nop
+    lda (currentFile),z
+    bne RD                  ; No blink in a selection
+    lda #1
+    sta cursorShown
+.ifndef __EDITORTEST__
+    lda VICCTRL1
+    and #$80
+    sta lastRaster
+.endif
+NB: lda #BLINK_FRAMES
+    sta blinkCount
+L1:
+.ifdef __EDITORTEST__
+    jsr editorTestPeekKey   ; The script's next key, not taken
+    beq RD                  ; The script ends: leave the cursor as it is
+    cmp #CH_TEST_BLINK
+    bne KY
+    jsr editorTestNextKey   ; Take it
+.else
+    lda KEYBUF
+    bne KY
+    lda VICCTRL1
+    and #$80
+    tax
+    eor lastRaster
+    stx lastRaster
+    beq L1                  ; No change
+    txa
+    beq L1                  ; Back to the top of the frame
+    dec blinkCount
+    bne L1
+.endif
+    lda cursorShown         ; Blink
+    eor #1
+    sta cursorShown
+    lsr                     ; C set to draw it, clear to erase it
+    jsr renderCursor
+    bra NB
+
+KY: lda cursorShown
+    bne RD
+    sec                     ; Draw it again
+    jsr renderCursor
+RD:
+.ifdef __EDITORTEST__
+    jsr editorTestPeekKey   ; Frames pass with no blink: drop them
+    cmp #CH_TEST_BLINK
+    bne :+
+    jsr editorTestNextKey
+    bra RD
+:
+.endif
+    jmp editorReadKey
+.endproc
 
 .proc clearKeyBuf
     lda #0

@@ -26,7 +26,7 @@
 
 .import readTitleFile, editorRefreshScreen, openHelpFile, clearKeyBuf
 .import renderCursor, currentEditorRow, editBufKey, initEditBuf, closeEditBuf
-.import editorEnterKey, editorReadKey, clearScreen, showDirScreen, showFileScreen
+.import editorEnterKey, editorReadKey, editorWaitKey, clearScreen, showDirScreen, showFileScreen
 .import saveToExisting, fileSaveAs, editorDrawMessageBar, editorCloseAllFiles
 .import startTextSelection, editorCalcSelection, editorClearSelection, editorCopySelection
 .import editorDeleteSelection, editorPasteClipboard, initScreen, setupScreen
@@ -246,7 +246,7 @@ L2: ldz #EDITFILE::nextFile
     lda #EDITOR_LOOP_CONTINUE
     sta loopCode
 
-    jsr editorReadKey
+    jsr editorWaitKey
 
     cmp #CH_25_ROWS
     bne :+
