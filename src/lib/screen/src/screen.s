@@ -19,6 +19,7 @@
 .import setLowerCase, setUpperCase
 .import gotoXY, whereX, whereY, cursorOn, cursorOff
 .import window, fullWindow, clrEol, insLine, delLine
+.import getChar, getCharRaw, getColor
 
 .segment "JMPTBL"
 
@@ -47,3 +48,6 @@ jmp fullWindow
 jmp clrEol
 jmp insLine
 jmp delLine
+jmp getChar
+jmp getCharRaw
+jmp getColor

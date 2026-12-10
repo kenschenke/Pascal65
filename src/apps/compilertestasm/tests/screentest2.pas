@@ -1,11 +1,11 @@
 Program ScreenTest2;
 
 // Tests the Screen library's cursor and window routines, phase 2 of
-// plans/screenlib.md (screentest.pas has the rest; one program was too
-// big to compile). The cursor and the window are the KERNAL editor's, so
-// the checks read its variables (ROM 920413) as well as screen and colour
-// RAM, found as in screentest. Rows and columns are 1-based on the whole
-// screen.
+// plans/screenlib.md, and reading the screen, phase 3 (screentest.pas
+// has the rest; one program was too big to compile). The cursor and the
+// window are the KERNAL editor's, so the checks read its variables (ROM
+// 920413) as well as screen and colour RAM, found as in screentest. Rows
+// and columns are 1-based on the whole screen.
 //
 // The letters drawn are lower case in the source, which petcat makes
 // PETSCII $41-$5A, screen codes 1-26.
@@ -362,6 +362,93 @@ Begin
     ReadLayout;
 End;
 
+// The PETSCII GetChar gives for a screen code, the reverse bit ignored
+Function PetsciiOf(code : Byte) : Byte;
+Begin
+    code := code & $7F;
+    If code < 32 Then PetsciiOf := code + 64
+    Else If code < 64 Then PetsciiOf := code
+    Else If code < 96 Then PetsciiOf := code + 128
+    Else PetsciiOf := code + 64;
+End;
+
+Procedure ReadTests;
+Begin
+    SetTextColor(3);
+    ClearScreen;
+    DrawText(1, 1, 'abc');
+    If GetCharRaw(2, 1) <> 2 Then Error(260);
+    If GetChar(2, 1) <> 'b' Then Error(261);
+    If GetColor(2, 1) <> 3 Then Error(262);
+
+    // Every screen code, plain and reversed, reads as the PETSCII that
+    // DrawChar draws as that code
+    For i := 0 To 127 Do Begin
+        SetCell(10, 2, i, 1);
+        If GetCharRaw(10, 2) <> i Then Error(263);
+        If GetChar(10, 2) <> Chr(PetsciiOf(i)) Then Error(264);
+        DrawChar(11, 2, GetChar(10, 2));
+        If ScrAt(11, 2) <> i Then Error(265);
+        SetCell(10, 2, i + 128, 1);
+        If GetCharRaw(10, 2) <> i + 128 Then Error(266);
+        If GetChar(10, 2) <> Chr(PetsciiOf(i)) Then Error(267);
+    End;
+
+    // The colour is the low nibble, plus 16 for bold (bit 6); the other
+    // attributes are left out
+    SetCell(12, 2, 1, $42);
+    If GetColor(12, 2) <> 18 Then Error(268);
+    SetCell(12, 2, 1, $B5);
+    If GetColor(12, 2) <> 5 Then Error(269);
+    SetCell(12, 2, 1, $FF);
+    If GetColor(12, 2) <> 31 Then Error(270);
+
+    // A cell off the screen reads as 0. Column 81 would be row 2's first.
+    SetCell(1, 2, 5, 5);
+    SetCell(80, 25, 6, 6);
+    If GetCharRaw(0, 2) <> 0 Then Error(271);
+    If GetCharRaw(81, 1) <> 0 Then Error(272);
+    If GetCharRaw(1, 0) <> 0 Then Error(273);
+    If GetCharRaw(1, 26) <> 0 Then Error(274);
+    If GetColor(81, 1) <> 0 Then Error(275);
+    If GetChar(81, 1) <> Chr(0) Then Error(276);
+    If (GetCharRaw(80, 25) <> 6) Or (GetColor(80, 25) <> 6) Then
+        Error(277);
+
+    // Outside the window too
+    Window(5, 3, 20, 10);
+    If (GetCharRaw(1, 2) <> 5) Or (GetColor(1, 2) <> 5) Then Error(278);
+    FullWindow;
+
+    // The cell under the cursor reads as it is, not reversed
+    SetCell(1, 1, 1, 7);
+    GotoXY(1, 1);
+    CursorOn;
+    WaitCursorDrawn(279);
+    If GetCharRaw(1, 1) <> 1 Then Error(280);
+    If GetColor(1, 1) <> 7 Then Error(281);
+    CursorOff;
+
+    // 40 columns
+    SetScreenSize(40, 25);
+    ReadLayout;
+    SetCell(40, 25, 7, 4);
+    If (GetCharRaw(40, 25) <> 7) Or (GetColor(40, 25) <> 4) Then
+        Error(282);
+    If GetCharRaw(41, 1) <> 0 Then Error(283);
+
+    // 80x50
+    SetScreenSize(80, 50);
+    ReadLayout;
+    SetCell(80, 50, 9, 2);
+    If (GetCharRaw(80, 50) <> 9) Or (GetColor(80, 50) <> 2) Then
+        Error(284);
+    If GetCharRaw(1, 51) <> 0 Then Error(285);
+
+    SetScreenSize(80, 25);
+    ReadLayout;
+End;
+
 Begin
     Writeln('Running screen tests 2');
 
@@ -376,6 +463,7 @@ Begin
     Else Begin
         CursorTests;
         WindowTests;
+        ReadTests;
     End;
 
     SetTextColor(1);

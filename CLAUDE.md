@@ -1213,7 +1213,9 @@ reads `SCRNPTR`, `COLPTR`, `LINESTEP`, `CHRCOUNT` and `DISPROWS`, and
 RAM addresses in ptr1 and ptr3 with the hardware multiplier. Every
 drawing routine calls `syncLayout` first and clips to the KERNAL
 editor's window, which `syncLayout` reads (`$E4`-`$E7`) and cuts to the
-screen (`clipLeft` to `clipBottom`): nothing outside it is written. The
+screen (`clipLeft` to `clipBottom`): nothing outside it is written.
+`GetChar`, `GetCharRaw` and `GetColor` (`read.s`) read anywhere on the
+screen, and a cell off it reads as 0. The
 cursor and window routines are the editor's (`PLOT`, `ESC` codes), with
 rows and columns 1-based on the whole screen. The editor flashes the
 cursor from its interrupt while `$1120` is 0 and puts the cell under it

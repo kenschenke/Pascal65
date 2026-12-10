@@ -29,7 +29,7 @@
 .p4510
 
 .export gotoXY, whereX, whereY, cursorOn, cursorOff
-.export hideCursor, showCursor, plotAbs, initCursor
+.export hideCursor, showCursor, plotAbs, initCursor, retByte
 
 CURSSTATE = $111f               ; Bit 7 drawn, bit 6 not flashing (ESC E)
 CURSOFF = $1120                 ; 0 to flash the cursor
@@ -112,6 +112,11 @@ NO: rts
 ; Returns A plus 1 as a Byte
 .proc ret
     inc a
+    ; Fall through to retByte
+.endproc
+
+; Returns A as a Byte. Also used by read.s.
+.proc retByte
     ldx #0
     stx sreg
     stx sreg + 1

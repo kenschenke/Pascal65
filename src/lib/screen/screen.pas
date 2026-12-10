@@ -43,6 +43,11 @@ Procedure ClrEol;
 Procedure InsLine;
 Procedure DelLine;
 
+// Reading the screen, anywhere on it. A cell off the screen reads as 0.
+Function GetChar(col, row : Byte) : Char;       // PETSCII
+Function GetCharRaw(col, row : Byte) : Byte;    // Screen code
+Function GetColor(col, row : Byte) : Byte;      // 0-31, 16-31 bold
+
 Implementation Library
 
 End.
