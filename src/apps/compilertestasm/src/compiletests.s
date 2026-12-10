@@ -119,6 +119,7 @@ strMkBad: .asciiz "mkbad"
 strWdSearch: .asciiz "wdsearch"
 strNetSpike: .asciiz "netspike"
 strTelnet: .asciiz "telnet"
+strScreenDemo: .asciiz "screendemo"
 strRun1: .asciiz "Run "
 strRun2: .asciiz " to begin tests"
 
@@ -451,6 +452,8 @@ compileOnlyTests:
 .if TESTSET = 5
     ; The telnet example, with the Net library
     .byte .lobyte(strTelnet), .hibyte(strTelnet)
+    ; The Screen library's demo
+    .byte .lobyte(strScreenDemo), .hibyte(strScreenDemo)
 .endif
 .if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
     ; Ends with an error from the overlay manager. ovltest.sh runs it.

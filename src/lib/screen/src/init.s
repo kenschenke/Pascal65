@@ -11,7 +11,7 @@
 
 .export initScreenLibrary, cleanupScreenLibrary
 
-.import textColor, reverse, resetCase, restoreCase
+.import textColor, attrs, reverse, resetCase, restoreCase
 .import initCursor, cursorOff, initWindow, restoreWindow
 
 ; The loader zeros the library's BSS, but a program run again from memory
@@ -21,6 +21,7 @@
     sta textColor
     lda #0
     sta reverse
+    sta attrs
     jsr initCursor
     jsr initWindow
     jmp resetCase
@@ -28,8 +29,11 @@
 
 ; Puts back what the library changed, so a program ends, normally or with
 ; a runtime error, on the KERNAL's screen: the cursor off and CHROUT's
-; vector, the window, the editor's colour and the case
+; vector, the window, the editor's colour and the case. The attributes are
+; only recorded, so clearing them puts nothing back.
 .proc cleanupScreenLibrary
+    lda #0
+    sta attrs
     jsr cursorOff
     jsr initCursor
     jsr restoreWindow

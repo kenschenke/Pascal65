@@ -20,6 +20,7 @@
 .import gotoXY, whereX, whereY, cursorOn, cursorOff
 .import window, fullWindow, clrEol, insLine, delLine
 .import getChar, getCharRaw, getColor
+.import setAttributes, waitVBlank, waitRaster
 
 .segment "JMPTBL"
 
@@ -51,3 +52,6 @@ jmp delLine
 jmp getChar
 jmp getCharRaw
 jmp getColor
+jmp setAttributes
+jmp waitVBlank
+jmp waitRaster

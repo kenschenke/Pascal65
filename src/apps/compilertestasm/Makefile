@@ -198,7 +198,7 @@ ASMLIB = ../../lib/asmlib/bin/$(TARGET)/asmlib
 # Set 5 (NETSET) tests the Net library (src/lib/net), with Mega-IP's
 # eth.bin, and compiles the telnet example. Only its disk has them. It
 # also runs screentest and screentest2 (the Screen library), which set
-# 3's disk has no room for.
+# 3's disk has no room for, and compiles the screendemo example.
 NETSET := 5
 NETLIB = $(NETLIBDIR)/bin/$(TARGET)/net
 ETHBIN = $(NETLIBDIR)/bin/$(TARGET)/eth.bin
@@ -207,9 +207,11 @@ NETWRITE = -write $(NETLIB) net.lib,prg -write net.petscii net.pas,seq \
 	-write $(ETHBIN) eth.bin,prg \
 	-write $(PETSCIIDIR)/netspike.pas netspike.pas,seq \
 	-write telnet.petscii telnet.pas,seq \
+	-write screendemo.petscii screendemo.pas,seq \
 	-write $(PETSCIIDIR)/screentest.pas screentest.pas,seq \
 	-write $(PETSCIIDIR)/screentest2.pas screentest2.pas,seq
-NETFILES = $(NETLIB) $(ETHBIN) net.petscii telnet.petscii
+NETFILES = $(NETLIB) $(ETHBIN) net.petscii telnet.petscii \
+	screendemo.petscii
 endif
 DEMOLIB = ../../lib/demolib/bin/$(TARGET)/demolib
 DEMOLIB2 = ../../lib/demolib/bin/$(TARGET)/demolib2
@@ -420,6 +422,9 @@ net.petscii: $(NETLIBDIR)/net.pas
 # Compiled, but not run: it needs a network
 telnet.petscii: ../../../examples/telnet.pas
 	dos2unix < ../../../examples/telnet.pas | petcat -w2 -text -o telnet.petscii
+
+screendemo.petscii: ../../../examples/screendemo.pas
+	dos2unix < ../../../examples/screendemo.pas | petcat -w2 -text -o screendemo.petscii
 
 $(SYSTEMLIB): FORCE
 	cd $(SYSTEMLIBDIR) && $(MAKE) TARGET=$(TARGET)

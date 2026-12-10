@@ -9,9 +9,12 @@ Const
     LowerLeft = $5f;
     Block = $a0;
     Space = $20;
+    Ball = $71;
 
 Var
     color : Byte;
+    i, col, blocks : Byte;
+    ch : Char;
 
 Procedure DrawP(col, row : Byte);
 Var
@@ -107,6 +110,76 @@ Begin
     End;
 End;
 
+// SetAttributes: the VIC-III's blink, reverse, bold and underline
+Procedure ShowAttributes;
+Begin
+    SetTextColor(7);
+    DrawText(45, 2, 'attributes:');
+    SetAttributes(AttrBlink);
+    DrawText(57, 2, 'blink');
+    SetAttributes(AttrReverse);
+    DrawText(63, 2, 'reverse');
+    SetAttributes(AttrBold);
+    DrawText(71, 2, 'bold');
+    SetAttributes(AttrUnderline);
+    DrawText(57, 3, 'underline');
+    SetAttributes(0);
+    SetTextColor(23);   // Yellow (7) in bold
+    DrawText(67, 3, 'color 23');
+End;
+
+// Write in a window: it scrolls only the window
+Procedure ShowWindow;
+Begin
+    SetTextColor(13);
+    DrawText(45, 5, 'a window:');
+    Window(45, 6, 78, 12);
+    SetTextColor(11);
+    ClearScreen;
+    For i := 1 To 12 Do Begin
+        Writeln('line ', i, ' scrolls the window');
+        For col := 1 To 8 Do WaitVBlank;
+    End;
+    GotoXY(45, 6);
+    InsLine;
+    SetTextColor(1);
+    Write('inserted at the top');
+    GotoXY(45, 9);
+    DelLine;
+    FullWindow;
+End;
+
+// GetCharRaw reads the screen back
+Procedure CountBlocks;
+Var
+    r : Byte;
+Begin
+    blocks := 0;
+    For r := 7 To 25 Do
+        For col := 1 To 40 Do
+            If GetCharRaw(col, r) = Block Then blocks := blocks + 1;
+    SetTextColor(13);
+    DrawText(45, 14, WriteStr('blocks in the logo: ', blocks));
+End;
+
+// WaitVBlank paces a ball, once a frame
+Procedure Bounce;
+Var
+    pass : Byte;
+Begin
+    SetTextColor(10);
+    For pass := 1 To 3 Do Begin
+        For col := 45 To 78 Do Begin
+            WaitVBlank;
+            DrawText(col, 17, ' ' + Chr(Ball) + ' ');
+        End;
+        For col := 78 DownTo 45 Do Begin
+            WaitVBlank;
+            DrawText(col, 17, ' ' + Chr(Ball) + ' ');
+        End;
+    End;
+End;
+
 Begin
     SetBackgroundColor(0);  // Black
     SetBorderColor(0);      // Black
@@ -146,4 +219,17 @@ Begin
     SetTextColor(color);
 
     DrawGrid(25, 17);
+
+    ShowAttributes;
+    ShowWindow;
+    CountBlocks;
+    Bounce;
+
+    SetTextColor(1);
+    GotoXY(45, 20);
+    Write('press a key ');
+    CursorOn;
+    ch := GetKey;
+    CursorOff;
+    ClearScreen;
 End.

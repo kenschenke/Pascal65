@@ -117,12 +117,24 @@ nav:
     - TcpSendByte: net/tcpsendbyte.md
     - TcpTxIdle: net/tcptxidle.md
   - Screen Library:
+    - Introduction: screen/intro.md
     - ClearScreen: screen/clearscreen.md
+    - ClrEol: screen/clreol.md
+    - CursorOff: screen/cursoroff.md
+    - CursorOn: screen/cursoron.md
+    - DelLine: screen/delline.md
     - DrawChar: screen/drawchar.md
     - DrawCharRaw: screen/drawcharraw.md
     - DrawText: screen/drawtext.md
     - DrawTextRaw: screen/drawtextraw.md
+    - FullWindow: screen/fullwindow.md
+    - GetChar: screen/getchar.md
+    - GetCharRaw: screen/getcharraw.md
+    - GetColor: screen/getcolor.md
     - GetScreenSize: screen/getscreensize.md
+    - GotoXY: screen/gotoxy.md
+    - InsLine: screen/insline.md
+    - SetAttributes: screen/setattributes.md
     - SetBackgroundColor: screen/setbackgroundcolor.md
     - SetBorderColor: screen/setbordercolor.md
     - SetLowerCase: screen/setlowercase.md
@@ -130,6 +142,11 @@ nav:
     - SetScreenSize: screen/setscreensize.md
     - SetTextColor: screen/settextcolor.md
     - SetUpperCase: screen/setuppercase.md
+    - WaitRaster: screen/waitraster.md
+    - WaitVBlank: screen/waitvblank.md
+    - WhereX: screen/wherex.md
+    - WhereY: screen/wherey.md
+    - Window: screen/window.md
   - Sound Library:
     - Introduction: sound/intro.md
     - Notes: sound/notes.md

@@ -5,7 +5,8 @@ Program ScreenTest;
 // VIC-IV's registers: SCRNPTR ($D060), COLPTR ($D064, an offset in colour
 // RAM at $FF80000) and LINESTEP ($D058, the bytes per row). Rows and
 // columns are 1-based, and nothing off the screen may be written: row 0,
-// column 0, past the right edge and past the last row.
+// column 0, past the right edge and past the last row. Phase 4's
+// attributes and raster waits are here too (AttrTests, TimingTests).
 //
 // The letters drawn are lower case in the source, which petcat makes
 // PETSCII $41-$5A, screen codes 1-26. Upper case would be $C1-$DA.
@@ -32,6 +33,8 @@ Var
     saved, charset : Cardinal;
     savedW : Word;
     savedB, border, bkgd : Byte;
+    counting : Boolean;
+    ticks : Word;
 
 // Records an error. Nothing is printed until the end: a line printed now
 // would change the cells the next checks read.
@@ -334,6 +337,125 @@ Begin
     SetBackgroundColor(bkgd);
 End;
 
+// Colour RAM's high nibble is the attributes: blink (bit 4), reverse (5),
+// bold (6) and underline (7). Colours 16-31 are 0-15 with bold.
+Procedure AttrTests;
+Begin
+    ClearScreen;
+    SetTextColor(18);
+    DrawChar(1, 1, 'a');
+    Expect(1, 1, 1, $42, 300);
+    If GetColor(1, 1) <> 18 Then Error(302);
+    SetTextColor(37);
+    DrawChar(2, 1, 'a');
+    Expect(2, 1, 1, 5, 303);
+
+    SetTextColor(5);
+    SetAttributes(AttrBlink);
+    DrawChar(1, 2, 'a');
+    Expect(1, 2, 1, $15, 305);
+    SetAttributes(AttrReverse);
+    DrawText(2, 2, 'a');
+    Expect(2, 2, 1, $25, 307);
+    SetAttributes(AttrBold);
+    DrawChar(3, 2, 'a');
+    Expect(3, 2, 1, $45, 309);
+    If GetColor(3, 2) <> 21 Then Error(311);
+    SetAttributes(AttrUnderline);
+    DrawChar(4, 2, 'a');
+    Expect(4, 2, 1, $85, 312);
+    SetAttributes(AttrBlink + AttrReverse + AttrBold + AttrUnderline);
+    DrawText(5, 2, 'ab');
+    Expect(5, 2, 1, $F5, 314);
+    Expect(6, 2, 2, $F5, 316);
+
+    // Bold from the colour and the attribute; bits past the four ignored
+    SetTextColor(20);
+    SetAttributes(AttrBold);
+    DrawChar(7, 2, 'a');
+    Expect(7, 2, 1, $44, 318);
+    SetTextColor(5);
+    SetAttributes(16 + AttrBlink);
+    DrawChar(8, 2, 'a');
+    Expect(8, 2, 1, $15, 320);
+
+    // The raw routines take them too, and clearing doesn't: the cells
+    // cleared, and Write, get the colour alone
+    SetTextColor(18);
+    SetAttributes(AttrUnderline);
+    DrawCharRaw(1, 3, Chr(1));
+    Expect(1, 3, 1, $C2, 322);
+    ClearScreen;
+    Expect(1, 3, 32, $42, 324);
+    If Peek($F1) <> $42 Then Error(326);
+    SetAttributes(0);
+    DrawChar(2, 3, 'a');
+    Expect(2, 3, 1, $42, 327);
+    SetTextColor(1);
+End;
+
+// The VIC-II raster line, the high bit read on both sides of the low byte.
+// A line can pass between two Peeks, but the high bit changes only
+// twice a frame.
+Function Raster : Word;
+Var
+    lo : Byte;
+    w : Word;
+Begin
+    Repeat
+        w := Peek($D011) & 128;
+        lo := Peek($D012);
+    Until Peek($D011) & 128 = w;
+    Raster := w * 2 + lo;
+End;
+
+// Checks the raster is at the line or a little past it
+Procedure ExpectRaster(line : Word; num : Integer);
+Var
+    r : Word;
+Begin
+    r := Raster;
+    If (r < line) Or (r > line + 20) Then Error(num);
+End;
+
+Procedure Tick;
+Begin
+    If counting Then ticks := ticks + 1;
+End;
+
+Procedure TimingTests;
+Var
+    n : Byte;
+Begin
+    WaitRaster(100);
+    ExpectRaster(100, 330);
+    WaitRaster(50);
+    ExpectRaster(50, 331);
+    WaitRaster(256);
+    ExpectRaster(256, 332);
+    WaitVBlank;
+    ExpectRaster(251, 333);
+    // A line past the frame's last is reached at its end
+    WaitRaster(1000);
+    If Raster > 20 Then Error(334);
+
+    // Each wait is a frame, with a raster callback running (once a frame)
+    SetRasterCallback(@Tick);
+    WaitVBlank;
+    ticks := 0;
+    counting := True;
+    For n := 1 To 50 Do WaitVBlank;
+    counting := False;
+    If (ticks < 49) Or (ticks > 51) Then Error(335);
+    ticks := 0;
+    counting := True;
+    For n := 1 To 50 Do WaitRaster(100);
+    counting := False;
+    If (ticks < 49) Or (ticks > 51) Then Error(336);
+    WaitRaster(100);
+    ExpectRaster(100, 337);
+End;
+
 Begin
     Writeln('Running screen tests');
 
@@ -347,7 +469,11 @@ Begin
     SetScreenSize(80, 25);
     ReadLayout;
     If (scrBase <> $800) Or (colBase <> ColorRam) Then Error(116)
-    Else RunTests;
+    Else Begin
+        RunTests;
+        AttrTests;
+        TimingTests;
+    End;
 
     SetTextColor(1);
     ClearScreen;

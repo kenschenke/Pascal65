@@ -15,7 +15,7 @@
 
 .export drawChar, drawCharRaw, drawText, drawTextRaw
 
-.import syncLayout, cellAddr, toScreenCode, textColor
+.import syncLayout, cellAddr, toScreenCode, textColor, attrs
 .import clipLeft, clipTop, clipRight, clipBottom
 .import hideCursor, showCursor
 
@@ -87,7 +87,8 @@ oneCharAddr: .addr oneChar
 ; parameters (1-based), in the text colour. Nothing outside the window (the
 ; KERNAL editor's, cut to the screen) is written: a row of 0 or outside it
 ; draws nothing, the characters left of it are skipped (column 0 is left of
-; the screen), and the string stops at its right edge.
+; the screen), and the string stops at its right edge. Colour RAM gets the
+; text colour with SetAttributes' attributes.
 .proc drawStr
     sta strPtr
     stx strPtr + 1
@@ -161,6 +162,7 @@ LP: lda (strPtr),y
 :   nop
     sta (ptr1),z
     lda textColor
+    ora attrs
     nop
     sta (ptr3),z
     iny
