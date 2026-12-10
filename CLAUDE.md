@@ -778,6 +778,13 @@ a variable, a step past 32 bits) is checked by its type as before. The
 value is only for warnings: the expression isn't folded or marked
 `TYPE_FLAG_ISCONST`.
 
+A binary operation between a constant and a variable takes the
+variable's type, widened if the constant is wider
+(`getBinaryExpressionType`, rule 3). A named constant's width is its
+type's: `setLiteralSize` once knew only literal nodes, so with `Big =
+$FF80000`, `Big + w` (w a Word) was a Word and lost its upper bytes
+(icodetest 50, typechecktest 22).
+
 ### Subranges
 
 A subrange's limits must both be integers, both characters or both values

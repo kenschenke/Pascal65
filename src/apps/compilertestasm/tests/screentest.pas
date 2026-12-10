@@ -62,10 +62,7 @@ End;
 Procedure ReadLayout;
 Begin
     scrBase := PeekL(ScrnPtr) & $FFFFFFF;
-    // Two steps: ColorRam + PeekW(ColPtr) gave 0 (a Cardinal constant plus
-    // a Word is computed in 16 bits), and the colour checks poked zero page
-    colBase := PeekW(ColPtr);
-    colBase := colBase + ColorRam;
+    colBase := ColorRam + PeekW(ColPtr);
     lineStep := PeekW(LineStepReg);
 End;
 
