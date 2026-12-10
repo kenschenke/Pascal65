@@ -12,7 +12,9 @@ Sets the character set to lower case.
 
 *SetLowerCase* is a part of the screen library.  You must reference the screen library in a *Uses* statement.
 
-This procedure sets the current character set to lower case.
+This procedure switches the font in use to its lower case half. The font itself doesn't change, so
+a font selected with BASIC's *FONT* command stays. When the program ends, the case it started with
+is put back.
 
 ## Example ##
 

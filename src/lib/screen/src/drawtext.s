@@ -1,9 +1,9 @@
 ;
 ; drawtext.s
 ; Ken Schenke (kenschenke@gmail.com)
-; 
+;
 ; drawChar and drawText
-; 
+;
 ; Copyright (c) 2024
 ; Use of this source code is governed by an MIT-style
 ; license that can be found in the LICENSE file or at
@@ -15,127 +15,58 @@
 
 .export drawChar, drawCharRaw, drawText, drawTextRaw
 
-.import calcScreen, toScreenCode, is80Cols, textColor
+.import syncLayout, cellAddr, numCols, numRows, toScreenCode, textColor
 
-isRaw: .res 1
+strPtr = intOp1                 ; The string being drawn
 
-; Calculate the address in color RAM for Mega65
-; Column in X, row in Y
-; X and Y are preserved
-; Address is left in ptr1/ptr2
-.ifdef __MEGA65__
-.proc calcColorAddr
-    phx
-    phy
-    stx tmp1
-    sty tmp2
-    jsr is80Cols
-    bne :+
-    lda #40
-    bne S3
-:   lda #80
-S3: sta intOp32
-    lda #0
-    sta intOp32+1
-    sta intOp32+2
-    sta intOp32+3
-    ; 0x0FF80000 is base of color RAM
-    lda #$f
-    sta ptr2 + 1
-    lda #$f8
-    sta ptr2
-    lda #0
-    sta ptr1 + 1
-    sta ptr1
-LY: dec tmp2
-    beq AX
-    neg
-    neg
-    lda ptr1
-    clc
-    neg
-    neg
-    adc intOp32
-    neg
-    neg
-    sta ptr1
-    bra LY
-AX: ldx tmp1
-    dex
-    stx intOp32
-    neg
-    neg
-    lda ptr1
-    clc
-    neg
-    neg
-    adc intOp32
-    neg
-    neg
-    sta ptr1
-    ply
-    plx
-    rts
-.endproc
-.endif
+.bss
+
+convert: .res 1                 ; Non-zero to convert PETSCII to screen codes
+curCol: .res 1                  ; Column, 0-based once clipped
+curRow: .res 1                  ; Row, 0-based once clipped
+first: .res 1                   ; Index in the string of the first to draw
+count: .res 1                   ; Characters to draw
+oneChar: .res 2                 ; drawChar's character, as a string
+
+.rodata
+
+oneCharAddr: .addr oneChar
+
+.code
 
 ; This routine draws a character to the screen
 
 .proc drawChar
     lda #1
-    sta isRaw
     bne drawCharX
 .endproc
 
 .proc drawCharRaw
     lda #0
-    sta isRaw
     ; Fall through to drawCharX
 .endproc
 
 ; A : 0 if character is raw screen code
 ;   : non-0 if character is PETSCII
 .proc drawCharX
-    lda #0                  ; Get the first parameter (column)
+    sta convert
+    lda #2                      ; Get the third parameter (character)
     jsr rtLibLoadParam
-    pha
-    lda #1                  ; Get the second parameter (row)
-    jsr rtLibLoadParam
-    tay
-    plx
-    phy
-    phx
-    jsr calcScreen          ; Get the address for the character
-    neg
-    neg
-    sta ptr3
-    lda #2                  ; Get the third parameter (character)
-    jsr rtLibLoadParam
-    ldx isRaw
-    beq :+
-    jsr toScreenCode
-:   ldz #0
-    nop
-    sta (ptr3),z
-    plx
-    ply
-    jsr calcColorAddr
-    lda textColor
-    ldz #0
-    nop
-    sta (ptr1),z
-    rts
+    sta oneChar + 1
+    lda #1
+    sta oneChar
+    lda oneCharAddr
+    ldx oneCharAddr + 1
+    jmp drawStr
 .endproc
 
 .proc drawText
     lda #1
-    sta isRaw
     bne drawTextX
 .endproc
 
 .proc drawTextRaw
     lda #0
-    sta isRaw
     ; Fall through to drawTextX
 .endproc
 
@@ -144,57 +75,76 @@ AX: ldx tmp1
 ; A : 0 if character is raw screen code
 ;   : non-0 if character is PETSCII
 .proc drawTextX
-    lda #0                  ; Get the first parameter (column)
+    sta convert
+    lda #2                      ; Get the third parameter (string)
     jsr rtLibLoadParam
-    pha
-    lda #1                  ; Get the second parameter (row)
+    ; Fall through to drawStr
+.endproc
+
+; Draws the string at A/X at the column and row in the first two
+; parameters (1-based), in the text colour. Nothing off the screen is
+; written: a row of 0 or past the last draws nothing, column 0 is left of
+; the screen, and the string stops at the right edge.
+.proc drawStr
+    sta strPtr
+    stx strPtr + 1
+    lda #0                      ; Get the first parameter (column)
     jsr rtLibLoadParam
-    tay
-    plx
-    phy
-    phx
-    jsr calcScreen          ; Get the address for the first character
-    neg
-    neg
-    sta ptr3
-    lda #2                  ; Get the third parameter (string)
+    sta curCol
+    lda #1                      ; Get the second parameter (row)
     jsr rtLibLoadParam
-    sta ptr1
-    stx ptr1 + 1
-    ldy #0
-    lda (ptr1),y            ; Length of string
+    sta curRow
+    jsr syncLayout
+
+    ldx curRow
+    beq DN                      ; Branch if row 0
+    dex
+    cpx numRows
+    bcs DN                      ; Branch if past the last row
+    stx curRow
+
+    ldy #1                      ; Start with the first character
+    ldx curCol
     bne :+
-    pla
-    pla
-    rts
-:   ldz #0
-    pha
-    tax
-    dex
-LP: iny
-    lda isRaw
-    bne NS
-    lda (ptr1),y
-    bne SC
-NS: lda (ptr1),y
+    iny                         ; Column 0: skip the first character
+    inx
+:   dex
+    cpx numCols
+    bcs DN                      ; Branch if past the right edge
+    stx curCol
+    sty first
+
+    ldy #0
+    lda (strPtr),y              ; Length of string
+    sec
+    sbc first
+    bcc DN                      ; Branch if nothing left to draw
+    inc a
+    sta count                   ; Characters from first to the end
+    lda numCols
+    sec
+    sbc curCol                  ; Columns from the column to the right edge
+    cmp count
+    bcs :+
+    sta count                   ; Stop at the right edge
+
+:   ldx curCol
+    ldy curRow
+    jsr cellAddr
+    ldy first
+LP: lda (strPtr),y
+    ldx convert
+    beq :+
     jsr toScreenCode
-SC: nop
-    sta (ptr3),z
-    inz
-    dex
-    bpl LP
-    pla
-    plx
-    ply
-    pha
-    jsr calcColorAddr
-    lda textColor
-    plx
-    ldz #0
-L2: nop
+:   nop
     sta (ptr1),z
+    lda textColor
+    nop
+    sta (ptr3),z
+    iny
     inz
-    dex
-    bpl L2
-    rts
+    dec count
+    bne LP
+    ldz #0
+DN: rts
 .endproc

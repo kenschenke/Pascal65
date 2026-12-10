@@ -679,7 +679,7 @@ of `memheap.s` runs.
 
 ### Compiler Tests
 
-`compilertestasm` runs as seven sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The record and array assignment tests (`recassign`, `recassignb`, `arrassign`, `arrassignb`; `ASSIGNPAS`) run dynamic in set 5, first in its chain, and static in set 7 (`ASSIGNSET`), on a disk of their own, since sets 1 and 2 have no room for them either. They are split in four because a program's heap is what's left below `rtLow` (dynamic) or $C000 (static): as two programs they left a few hundred bytes to 2.5K, and the string copies ran it out. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
+`compilertestasm` runs as seven sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The record and array assignment tests (`recassign`, `recassignb`, `arrassign`, `arrassignb`; `ASSIGNPAS`) run dynamic in set 5, after `screentest`, and static in set 7 (`ASSIGNSET`), on a disk of their own, since sets 1 and 2 have no room for them either. They are split in four because a program's heap is what's left below `rtLow` (dynamic) or $C000 (static): as two programs they left a few hundred bytes to 2.5K, and the string copies ran it out. `screentest` (the Screen library) runs first in set 5, its source on that disk alone (with the Net files, `NETWRITE`): on set 3's it left soundfx's compile no room. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
 
 Set 4 (`WORKSETS`) runs some of the others' tests again with a work disk on unit 9 (see "Work disks"): the units, `unitlib`, `libtest`, the file tests, the make tests and `mkcycle` and `mkbad`. `initlib.s` sets `workDevice` to `WORKUNIT`. The system disk (`compilertest4.d81`) has the compiler, overlays, libraries and runtime; the work disk (`compilertest4work.d81`) has the marker, `runtimeN` and the sources (`SYSSRC`, `WORKSRC`), and gets the PRGs, TPUs, objects and the programs' files. `wdsearch` uses WdUnit, whose source is on both disks (the system disk's is `wdunitsys.pas`), and must get the work disk's. The system disk's SHA-256 must be the same after the compile step and after the run step. The run step's PRG is `compilertest4-boot.prg` (`mkboot.py`), a BASIC `RUN "unitobjs",U9`, since a program the emulator starts with `-prg` doesn't have `DEVNUM` 9 and would read `runtimeN` and write `testfailed` on the system disk. Set 4's PRGs differ from the other sets' only in the chain loader's device byte and the next program's name.
 
@@ -1196,6 +1196,20 @@ v2 (load address $0000) carries a table of the addresses, written by
 `#>label`. Its BSS isn't in the file; the loader writes zeros for it.
 `demolib2` (demolib's `src2`, tested by compilertestasm's `libtest2`)
 is the v2 twin of demolib.
+
+## Screen library
+
+`src/lib/screen` is being grown in phases (`plans/screenlib.md`). It is
+a v2 library. No routine knows a mode by name: `syncLayout` (`layout.s`)
+reads `SCRNPTR`, `COLPTR`, `LINESTEP`, `CHRCOUNT` and `DISPROWS`, and
+`cellAddr` turns a 0-based column and row into 32-bit screen and colour
+RAM addresses in ptr1 and ptr3 with the hardware multiplier. Every
+drawing routine calls `syncLayout` first and clips: nothing off the
+screen is written. A Q load (`neg neg lda`) sets X, Y and Z too, so a
+routine that stores through `(zp),z` after one must set Z again.
+compilertestasm's `screentest` (set 5) checks what the routines write.
+In Pascal, upper case letters in a string are PETSCII $C1-$DA after
+petcat, screen codes $41-$5A; lower case ones are screen codes 1-26.
 
 ## Net library
 

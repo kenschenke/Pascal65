@@ -12,7 +12,8 @@ Gets the current screen size.
 
 *GetScreenSize* is a part of the screen library.  You must reference the screen library in a *Uses* statement.
 
-This procedure gets the current screen size.
+This procedure gets the current screen size in columns and rows. It reads the size from the VIC-IV,
+so it is right whatever set it.
 
 ## Example ##
 

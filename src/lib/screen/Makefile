@@ -1,7 +1,6 @@
 SRCDIR := src
 OBJDIR := obj
 BINDIR := bin
-LIBCOMMONDIR := ../common
 
 PROGRAM := screen
 CC65TARGET = c64
@@ -10,20 +9,14 @@ BINTARGETDIR := $(BINDIR)/$(TARGET)
 PRGFILE := $(BINTARGETDIR)/$(PROGRAM)
 OBJTARGETDIR := $(OBJDIR)/$(TARGET)
 
-c64_CFLAGS =
-c128_CFLAGS =
-mega65_CFLAGS = -D __MEGA65__ -I ../../mega65-libc/include
-ifeq ($(TARGET),mega65)
-ASFLAGS = -I ../../asminc -D __MEGA65__
-SOURCES += $(wildcard $(SRCDIR)/mega65/*.s)
-else
-ASFLAGS = -I ../../asminc
-endif
-LDFLAGS =
+ASFLAGS = -I ../../asminc -I $(SRCDIR) -D __MEGA65__
 
-SOURCES += $(wildcard $(SRCDIR)/*.s)
+SOURCES := $(wildcard $(SRCDIR)/*.s)
 
-CONFIG := cfg-$(TARGET).cfg
+# The library is in the v2 format (a relocation table, see
+# docs/docs/libraries/objfile.md), linked by mkreloc.py.
+CONFIG := screen.cfg
+MKRELOC := ../mkreloc.py
 
 OBJECTS := $(addsuffix .o,$(basename $(addprefix $(OBJTARGETDIR)/,$(notdir $(SOURCES)))))
 
@@ -54,20 +47,12 @@ $(OBJTARGETDIR)/%.o: %.s | $(OBJTARGETDIR)
 	ca65 -t $(CC65TARGET) $(ASFLAGS) $(DEPFLAGS) -o $@ $<
 	$(FIXDEP)
 
-ifeq ($(TARGET),mega65)
-vpath %.s $(SRCDIR)/mega65
-$(OBJTARGETDIR)/%.o: %.s | $(OBJTARGETDIR)
-	ca65 -t $(CC65TARGET) $(ASFLAGS) $(DEPFLAGS) -o $@ $<
-	$(FIXDEP)
-endif
-
-$(PRGFILE): $(OBJECTS) $(CONFIG)
-	ld65 $(LDFLAGS) -o $(PRGFILE) -C $(CONFIG) $(OBJECTS)
+$(PRGFILE): $(OBJECTS) $(CONFIG) $(MKRELOC)
+	python3 $(MKRELOC) -C $(CONFIG) -S 0x3000 -o $(PRGFILE) $(OBJECTS)
 
 clean:
 	$(RM) $(OBJECTS)
 	$(RM) $(DEPENDS) $(DEPENDS:.d=.dep)
-	$(RM) $(PRGFILE)
 	$(RM) $(BINTARGETDIR)/*
 
 -include $(DEPENDS)

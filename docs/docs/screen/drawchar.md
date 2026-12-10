@@ -15,6 +15,8 @@ Draws a character on the screen.
 This procedure draws a character on the screen in the current text color. The *col* and *row* parameters
 are 1-based.  The character is a PETSCII code.  Use *DrawCharRaw* to draw a screen code instead.
 
+A character off the screen, at a *col* or *row* of 0 or past the last column or row, isn't drawn.
+
 ## Example ##
 
 ```

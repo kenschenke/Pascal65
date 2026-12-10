@@ -1,7 +1,7 @@
 ;
 ; setcolor.s
 ; Ken Schenke (kenschenke@gmail.com)
-; 
+;
 ; Copyright (c) 2024
 ; Use of this source code is governed by an MIT-style
 ; license that can be found in the LICENSE file or at
@@ -11,7 +11,11 @@
 
 .export setBackgroundColor, setBorderColor, setTextColor, textColor
 
-textColor: .byte 1
+.bss
+
+textColor: .res 1               ; Set to 1 (white) by init
+
+.code
 
 .proc setBackgroundColor
     lda #0

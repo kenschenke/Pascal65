@@ -1,0 +1,30 @@
+;
+; init.s
+; Ken Schenke (kenschenke@gmail.com)
+;
+; Screen library init and cleanup
+;
+; Copyright (c) 2026
+; Use of this source code is governed by an MIT-style
+; license that can be found in the LICENSE file or at
+; https://opensource.org/licenses/MIT
+
+.export initScreenLibrary, cleanupScreenLibrary
+
+.import textColor, reverse, resetCase, restoreCase
+
+; The loader zeros the library's BSS, but a program run again from memory
+; finds it as the last run left it.
+.proc initScreenLibrary
+    lda #1
+    sta textColor
+    lda #0
+    sta reverse
+    jmp resetCase
+.endproc
+
+; Puts back what the library changed, so a program ends, normally or with
+; a runtime error, on the KERNAL's screen
+.proc cleanupScreenLibrary
+    jmp restoreCase
+.endproc

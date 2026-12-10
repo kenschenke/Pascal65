@@ -36,7 +36,7 @@ FIRSTTEST1 := ovlptr
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
-FIRSTTEST5 := recassign
+FIRSTTEST5 := screentest
 FIRSTTEST6 := ovlptr
 FIRSTTEST7 := recassign
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
@@ -196,7 +196,9 @@ endif
 
 ASMLIB = ../../lib/asmlib/bin/$(TARGET)/asmlib
 # Set 5 (NETSET) tests the Net library (src/lib/net), with Mega-IP's
-# eth.bin, and compiles the telnet example. Only its disk has them.
+# eth.bin, and compiles the telnet example. Only its disk has them. It
+# also runs screentest (the Screen library), which set 3's disk has no
+# room for.
 NETSET := 5
 NETLIB = $(NETLIBDIR)/bin/$(TARGET)/net
 ETHBIN = $(NETLIBDIR)/bin/$(TARGET)/eth.bin
@@ -204,7 +206,8 @@ ifeq ($(TESTSET),$(NETSET))
 NETWRITE = -write $(NETLIB) net.lib,prg -write net.petscii net.pas,seq \
 	-write $(ETHBIN) eth.bin,prg \
 	-write $(PETSCIIDIR)/netspike.pas netspike.pas,seq \
-	-write telnet.petscii telnet.pas,seq
+	-write telnet.petscii telnet.pas,seq \
+	-write $(PETSCIIDIR)/screentest.pas screentest.pas,seq
 NETFILES = $(NETLIB) $(ETHBIN) net.petscii telnet.petscii
 endif
 DEMOLIB = ../../lib/demolib/bin/$(TARGET)/demolib
