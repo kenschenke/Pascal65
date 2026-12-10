@@ -15,7 +15,9 @@
 
 .export drawChar, drawCharRaw, drawText, drawTextRaw
 
-.import syncLayout, cellAddr, numCols, numRows, toScreenCode, textColor
+.import syncLayout, cellAddr, toScreenCode, textColor
+.import clipLeft, clipTop, clipRight, clipBottom
+.import hideCursor, showCursor
 
 strPtr = intOp1                 ; The string being drawn
 
@@ -82,9 +84,10 @@ oneCharAddr: .addr oneChar
 .endproc
 
 ; Draws the string at A/X at the column and row in the first two
-; parameters (1-based), in the text colour. Nothing off the screen is
-; written: a row of 0 or past the last draws nothing, column 0 is left of
-; the screen, and the string stops at the right edge.
+; parameters (1-based), in the text colour. Nothing outside the window (the
+; KERNAL editor's, cut to the screen) is written: a row of 0 or outside it
+; draws nothing, the characters left of it are skipped (column 0 is left of
+; the screen), and the string stops at its right edge.
 .proc drawStr
     sta strPtr
     stx strPtr + 1
@@ -99,20 +102,37 @@ oneCharAddr: .addr oneChar
     ldx curRow
     beq DN                      ; Branch if row 0
     dex
-    cpx numRows
-    bcs DN                      ; Branch if past the last row
-    stx curRow
+    cpx clipTop
+    bcc DN                      ; Branch if above the window
+    cpx clipBottom
+    beq :+
+    bcs DN                      ; Branch if below the window
+:   stx curRow
 
-    ldy #1                      ; Start with the first character
-    ldx curCol
-    bne :+
-    iny                         ; Column 0: skip the first character
-    inx
-:   dex
-    cpx numCols
-    bcs DN                      ; Branch if past the right edge
+    lda curCol
+    beq LF                      ; Column 0 is left of the window
+    dec a
+    cmp clipLeft
+    bcc LF                      ; Branch if left of the window
+    cmp clipRight
+    beq :+
+    bcs DN                      ; Branch if right of the window
+:   sta curCol
+    lda #1                      ; Start with the first character
+    bne ST
+DN: rts
+LF: lda clipLeft                ; Start at the window's left edge
+    cmp clipRight
+    beq :+
+    bcs DN                      ; Branch if the window is empty
+:   clc
+    adc #2
+    bcs DN
+    sec
+    sbc curCol                  ; The character that lands there
+    ldx clipLeft
     stx curCol
-    sty first
+ST: sta first
 
     ldy #0
     lda (strPtr),y              ; Length of string
@@ -121,14 +141,16 @@ oneCharAddr: .addr oneChar
     bcc DN                      ; Branch if nothing left to draw
     inc a
     sta count                   ; Characters from first to the end
-    lda numCols
+    lda clipRight
     sec
-    sbc curCol                  ; Columns from the column to the right edge
+    sbc curCol
+    inc a                       ; Columns from the column to the right edge
     cmp count
     bcs :+
     sta count                   ; Stop at the right edge
 
-:   ldx curCol
+:   jsr hideCursor
+    ldx curCol
     ldy curRow
     jsr cellAddr
     ldy first
@@ -146,5 +168,5 @@ LP: lda (strPtr),y
     dec count
     bne LP
     ldz #0
-DN: rts
+    jmp showCursor
 .endproc

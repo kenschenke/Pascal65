@@ -68,6 +68,7 @@ strLibTest: .asciiz "libtest"
 strLibTest2: .asciiz "libtest2"
 strSoundTest: .asciiz "soundtest"
 strScreenTest: .asciiz "screentest"
+strScreenTest2: .asciiz "screentest2"
 strSoundFx: .asciiz "soundfx"
 strSoundSeq: .asciiz "soundseq"
 strIrqCb: .asciiz "irqcb"
@@ -144,6 +145,8 @@ tests:
     ; room for it. First, so adding it changed no other program's chain
     ; target.
     .byte .lobyte(strScreenTest), .hibyte(strScreenTest)
+    ; Its cursor and window routines: one program was too big to compile
+    .byte .lobyte(strScreenTest2), .hibyte(strScreenTest2)
 .endif
 .if TESTSET = 0 || TESTSET = 5 || TESTSET = 7
     ; Whole record and array assignment, dynamic in set 5 and static in

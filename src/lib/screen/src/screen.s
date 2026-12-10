@@ -17,6 +17,8 @@
 .import getScreenSize, setScreenSize
 .import setBackgroundColor, setBorderColor, setReverse, setTextColor
 .import setLowerCase, setUpperCase
+.import gotoXY, whereX, whereY, cursorOn, cursorOff
+.import window, fullWindow, clrEol, insLine, delLine
 
 .segment "JMPTBL"
 
@@ -35,3 +37,13 @@ jmp setReverse
 jmp setScreenSize
 jmp setTextColor
 jmp setUpperCase
+jmp gotoXY
+jmp whereX
+jmp whereY
+jmp cursorOn
+jmp cursorOff
+jmp window
+jmp fullWindow
+jmp clrEol
+jmp insLine
+jmp delLine

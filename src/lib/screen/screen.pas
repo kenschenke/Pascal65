@@ -29,6 +29,20 @@ Procedure SetScreenSize(cols, rows : Byte);
 Procedure SetTextColor(color : Byte);
 Procedure SetUpperCase;
 
+// Cursor (the KERNAL's, so Write follows it)
+Procedure GotoXY(col, row : Byte);
+Function WhereX : Byte;
+Function WhereY : Byte;
+Procedure CursorOn;
+Procedure CursorOff;
+
+// Window (the KERNAL editor's)
+Procedure Window(col1, row1, col2, row2 : Byte);
+Procedure FullWindow;
+Procedure ClrEol;
+Procedure InsLine;
+Procedure DelLine;
+
 Implementation Library
 
 End.

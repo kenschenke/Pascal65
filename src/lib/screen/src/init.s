@@ -12,6 +12,7 @@
 .export initScreenLibrary, cleanupScreenLibrary
 
 .import textColor, reverse, resetCase, restoreCase
+.import initCursor, cursorOff, initWindow, restoreWindow
 
 ; The loader zeros the library's BSS, but a program run again from memory
 ; finds it as the last run left it.
@@ -20,11 +21,17 @@
     sta textColor
     lda #0
     sta reverse
+    jsr initCursor
+    jsr initWindow
     jmp resetCase
 .endproc
 
 ; Puts back what the library changed, so a program ends, normally or with
-; a runtime error, on the KERNAL's screen
+; a runtime error, on the KERNAL's screen: the cursor off and CHROUT's
+; vector, the window, the editor's colour and the case
 .proc cleanupScreenLibrary
+    jsr cursorOff
+    jsr initCursor
+    jsr restoreWindow
     jmp restoreCase
 .endproc
