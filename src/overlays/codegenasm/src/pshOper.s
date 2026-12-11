@@ -50,8 +50,12 @@ label: .res 16
     cmp #IC_ILS
     beq dwordOper
     cmp #IC_STR
-    bne :+
-    jsr strOper
+    beq :+
+    ; A String constant: a literal that starts with its length, so its
+    ; address is a String's
+    cmp #IC_PST
+    bne :++
+:   jsr strOper
     rts
 :   cmp #IC_FLT
     bne :+

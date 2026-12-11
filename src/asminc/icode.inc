@@ -106,6 +106,10 @@ IC_ILU          = $17  ; 0001 0111 : Unsigned 32-bit integer
 IC_ILS          = $18  ; 0001 1000 : Signed 32-bit integer
 IC_FLT          = $19  ; 0001 1001 : Real number
 IC_STR          = $1a  ; 0001 1010 : String
+; A String constant's value: a string literal whose first byte is its
+; length, so its address is a String's (a length, then the characters).
+; In the file, as STR, the length (the String's plus 1) and the bytes.
+IC_PST          = $1c  ; 0001 1100 : String constant
 
 ; Variable operand types. The operand is the variable's type, its level,
 ; its offset and its frame: 0 for the module's own, or the number of a

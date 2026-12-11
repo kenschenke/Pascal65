@@ -14,7 +14,7 @@
 
 .export icodeOper1Bool, icodeOper1Int, icodeOper1Long, icodeOper1Char
 .export icodeOper1Short, icodeOper1Word, icodeOper1Real, icodeOper1Label
-.export icodeOper1String, icodeOper2Label
+.export icodeOper1String, icodeOper1PString, icodeOper2Label
 
 .export icodeOper2Short
 
@@ -128,6 +128,14 @@ operand3: .res 5
 .proc icodeOper1String
     stq operand1+1
     lda #IC_STR
+    sta operand1
+    rts
+.endproc
+
+; A String constant's value (IC_PST): the literal in Q
+.proc icodeOper1PString
+    stq operand1+1
+    lda #IC_PST
     sta operand1
     rts
 .endproc

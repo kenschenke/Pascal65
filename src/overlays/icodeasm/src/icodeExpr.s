@@ -28,7 +28,7 @@ exprOffset = isReadOffset + 1
 
 .import icodeBoolValue, icodeShortValue, icodeWordValue, icodeLongValue, icodeRealValue
 .import icodeCharValue, icodeOper1Word, getTypeSize, declBlockLabel
-.import isStructByAddr
+.import isStructByAddr, icodeOper1PString
 
 .bss
 
@@ -842,11 +842,19 @@ RD: jmp DN
     cmp #DECL_VARIABLE
     beq L4
     cmp #DECL_CONST
+    bne NC
+    ; A constant's value is written where it's read (constValue). Its
+    ; address (@) is still its slot's.
+    ldz #isReadOffset
+    nop
+    lda (stackPointer),z
     beq L4
+    jsr constValue
+    jmp DN
     ; A routine. One with no code is in a library or a unit loaded from
     ; its TPU, whose symbols name the interface's declarations, not the
     ; bodies: it isn't a constant.
-    lda rightType
+NC: lda rightType
     cmp #TYPE_FUNCTION
     beq L4
     cmp #TYPE_PROCEDURE
@@ -991,6 +999,59 @@ IV: jsr pushA               ; operation
 
 DN: lda rightType
     rts
+.endproc
+
+; This routine writes the value of the constant whose declaration is in
+; ptr1: its literal, as it would push it into a slot
+; (icodeVariableDeclarations), by its type in rightType. The read is of
+; that type, which exprName returns. A String constant's literal has its
+; length first (IC_PST), so its address is a String's, which nothing
+; frees or writes.
+.proc constValue
+    ldz #decl::value
+    neg
+    neg
+    nop
+    lda (ptr1),z
+    stq ptr2
+    lda rightType
+    cmp #TYPE_BYTE
+    beq SV
+    cmp #TYPE_SHORTINT
+    beq SV
+    cmp #TYPE_CHARACTER
+    beq CV
+    cmp #TYPE_BOOLEAN
+    beq BV
+    cmp #TYPE_LONGINT
+    beq LV
+    cmp #TYPE_CARDINAL
+    beq LV
+    cmp #TYPE_REAL
+    beq RV
+    cmp #TYPE_STRING_VAR
+    beq ST
+    ; Integer, Word and nil
+    ldq ptr2
+    jmp icodeWordValue
+SV: ldq ptr2
+    jmp icodeShortValue
+CV: ldq ptr2
+    jmp icodeCharValue
+BV: ldq ptr2
+    jmp icodeBoolValue
+LV: ldq ptr2
+    jmp icodeLongValue
+RV: ldq ptr2
+    jmp icodeRealValue
+ST: ldz #expr::value
+    neg
+    neg
+    nop
+    lda (ptr2),z
+    jsr icodeOper1PString
+    lda #IC_PSH
+    jmp icodeWriteInstruction
 .endproc
 
 ; This routine negates the expression's operand. The typecheck gave the
