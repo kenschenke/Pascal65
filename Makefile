@@ -12,7 +12,11 @@ BINTARGETDIR := $(BINDIR)/$(TARGET)
 D81FILE := $(BINTARGETDIR)/$(PROGRAM).d81
 # The Hangman game's own disk (see the hangman target)
 HANGMAND81 := $(BINTARGETDIR)/hangman.d81
-HANGMANPRG := examples/hangman.prg
+HANGMANDIR := examples/hangman
+HANGMANPRG := $(HANGMANDIR)/hangman.prg
+# The game's program and units, on the disk to compile it again
+HANGMANSRC := hangman hmgame hmsound hmdraw
+HANGMANTXT := $(addsuffix .petscii,$(HANGMANSRC))
 # The disks the run and runwork targets mount on unit 9: a blank one, and
 # a work disk with its marker (see mkmarker.py)
 BLANKD81 := $(BINTARGETDIR)/blank.d81
@@ -322,28 +326,28 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 
 # The Hangman game's disk, apart from the compiler's. It boots the intro,
 # which loads the game. The game is compiled in the emulator (it's static,
-# so it doesn't need runtimeN) and copied to examples/hangman.prg. The
+# so it doesn't need runtimeN) and copied to examples/hangman. The
 # libraries and runtime files are there to compile it again.
 hangman: $(HANGMAND81)
 
 .PHONY: hangman
 
-hangman-autoboot.prg: examples/hangman-autoboot.bas
-	dos2unix < examples/hangman-autoboot.bas | petcat -w65 -o hangman-autoboot.prg
+hangman-autoboot.prg: $(HANGMANDIR)/hangman-autoboot.bas
+	dos2unix < $< | petcat -w65 -o hangman-autoboot.prg
 
-hangman.petscii: examples/hangman.pas
-	dos2unix < examples/hangman.pas | petcat -w2 -text -o hangman.petscii
+$(HANGMANTXT): %.petscii: $(HANGMANDIR)/%.pas
+	dos2unix < $< | petcat -w2 -text -o $@
 
-words.petscii: examples/words.txt
-	dos2unix < examples/words.txt | petcat -w2 -text -o words.petscii
+words.petscii: $(HANGMANDIR)/words.txt
+	dos2unix < $< | petcat -w2 -text -o words.petscii
 
-$(HANGMAND81): $(HANGMANPRG) hangman-autoboot.prg hangman.petscii \
+$(HANGMAND81): $(HANGMANPRG) hangman-autoboot.prg $(HANGMANTXT) \
 		words.petscii $(SCREENLIB) $(SOUNDLIB) $(RUNTIME) | $(BINTARGETDIR)
 	c1541 -format hangman,8a d81 $(HANGMAND81) \
 	-write hangman-autoboot.prg autoboot.c65,prg \
 	-write $(HANGMANPRG) hangman,prg \
 	-write words.petscii words,seq \
-	-write hangman.petscii hangman.pas,seq \
+	$(foreach t,$(HANGMANSRC),-write $(t).petscii $(t).pas,seq) \
 	-write $(SCREENLIB) screen.lib,prg \
 	-write $(SOUNDLIB) sound.lib,prg \
 	$(RTWRITE)
@@ -364,7 +368,7 @@ clean:
 	$(RM) $(THEMESDEF)
 	$(RM) $(D81FILE)
 	$(RM) $(BLANKD81) $(WORKD81) $(WORKMARKER)
-	$(RM) $(HANGMAND81) hangman-autoboot.prg hangman.petscii words.petscii
+	$(RM) $(HANGMAND81) hangman-autoboot.prg $(HANGMANTXT) words.petscii
 
 RUNDEPS = $(RUNTIME) editorapp compiler $(SYSTEMLIB) $(SCREENLIB) $(ASMLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(BINTARGETDIR) $(D81FILE)
 

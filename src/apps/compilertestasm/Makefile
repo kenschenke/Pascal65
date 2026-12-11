@@ -144,7 +144,6 @@ SET3WRITE = -write fivedice.petscii fivedice.pas$(comma)seq \
 	-write sfxdemo.petscii sfxdemo.pas$(comma)seq \
 	-write tunedemo.petscii tunedemo.pas$(comma)seq \
 	-write stereodemo.petscii stereodemo.pas$(comma)seq \
-	-write hangman.petscii hangman.pas$(comma)seq \
 	$(foreach t,$(SET3PAS),-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
 # The sources every set's disk has
@@ -181,9 +180,15 @@ ifeq ($(filter $(TESTSET),1 2 3 4 $(OVLSET)),)
 ASSIGNWRITE = $(foreach t,$(ASSIGNPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
+# Hangman (a program and three units) is compiled in set 7, whose disk has
+# room for its TPUs and objects; set 3's filled up.
+ifeq ($(TESTSET),$(ASSIGNSET))
+HANGMANWRITE = $(foreach t,$(HANGMANSRC),-write $(t).petscii $(t).pas$(comma)seq)
+endif
 SRCWRITE =$(foreach t,$(COMMONPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
-	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE)
+	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE) \
+	$(HANGMANWRITE)
 # A work set's sources are on the work disk, with wdsearch's unit, and
 # the system disk has the other wdunit.pas, which must not be found
 ifdef WORKSET
@@ -241,7 +246,10 @@ BUBBLESPAS = ../../../examples/bubbles.pas
 SFXDEMOPAS = ../../../examples/sfxdemo.pas
 TUNEDEMOPAS = ../../../examples/tunedemo.pas
 STEREODEMOPAS = ../../../examples/stereodemo.pas
-HANGMANPAS = ../../../examples/hangman.pas
+# The Hangman game: its program and the units it uses
+HANGMANDIR = ../../../examples/hangman
+HANGMANSRC = hangman hmgame hmsound hmdraw
+HANGMANTXT = $(addsuffix .petscii,$(HANGMANSRC))
 
 BINFILES += $(TOKENIZER)
 BINFILES += $(PARSER)
@@ -300,7 +308,7 @@ TXTFILES += bubbles.petscii
 TXTFILES += sfxdemo.petscii
 TXTFILES += tunedemo.petscii
 TXTFILES += stereodemo.petscii
-TXTFILES += hangman.petscii
+TXTFILES += $(HANGMANTXT)
 TXTFILES += sound.petscii
 
 TESTS := $(wildcard $(TESTSDIR)/*.pas)
@@ -344,9 +352,10 @@ tunedemo.petscii: $(TUNEDEMOPAS)
 stereodemo.petscii: $(STEREODEMOPAS)
 	dos2unix < $(STEREODEMOPAS) | petcat -w2 -text -o stereodemo.petscii
 
-# Compiled, but not run, to check the game still fits with Screen and Sound
-hangman.petscii: $(HANGMANPAS)
-	dos2unix < $(HANGMANPAS) | petcat -w2 -text -o hangman.petscii
+# Compiled, but not run, to check the game still fits with Screen and
+# Sound. Its units are compiled to TPUs first, as a program's are.
+$(HANGMANTXT): %.petscii: $(HANGMANDIR)/%.pas
+	dos2unix < $< | petcat -w2 -text -o $@
 
 $(BINDIR):
 	mkdir -p $@

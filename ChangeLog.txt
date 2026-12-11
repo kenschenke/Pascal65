@@ -4,6 +4,8 @@
          programs to use the unit.
     NEW: Work disks introduced
     NEW: The comparison operators compare strings, in PETSCII order
+    NEW: Hangman is split into a program and three units, in
+         examples/hangman
     FIX: A program's heap could hand out memory it uses for its own
          records, after the first block was freed or for a very large
          request, instead of reporting out of memory

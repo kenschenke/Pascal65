@@ -446,7 +446,11 @@ compileOnlyTests:
     .byte .lobyte(strTuneDemo), .hibyte(strTuneDemo)
     ; The Sound library's stereo demo
     .byte .lobyte(strStereoDemo), .hibyte(strStereoDemo)
-    ; The Hangman game, with the Screen and Sound libraries
+.endif
+.if TESTSET = 0 || TESTSET = 7
+    ; The Hangman game, with the Screen and Sound libraries: a program
+    ; and three units, which runCompiler compiles to TPUs first. Set 3's
+    ; disk has no room for them.
     .byte .lobyte(strHangman), .hibyte(strHangman)
 .endif
 .if TESTSET = 5
