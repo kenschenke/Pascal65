@@ -44,7 +44,12 @@
     jsr memWrite
 .endmacro
 .else
+; Otherwise each stage checks the compile leaves the heap a margin
+; (memmargin.s)
+.import marginStart, marginCheck
 .macro MEMSTAGE letter
+    lda #letter
+    jsr marginCheck
 .endmacro
 .macro MEMWRITE
 .endmacro
@@ -193,6 +198,8 @@ ER: lda expectedError
     lda sourceFn
     ldx sourceFn+1
     jsr memStart
+.else
+    jsr marginStart
 .endif
 
     ; Tokenize the source file

@@ -740,6 +740,15 @@ and `hangone`, the single-file Hangman, which still runs out of memory
 and ends the run with an entry `!` (`memFail`, from `onExit`). It needs
 asmlib built with `MEMCHECK=1`.
 
+Every other set checks each compile's memory (`memmargin.s`):
+`runCompiler` resets the heap's peaks as a compile (a unit's too) begins
+and, after each stage, fails the compile step if the peak span leaves
+less than `MEMMARGIN` (8192) bytes of the heap's capacity, printing the
+stage and the bytes left. A change that costs the compiler memory is
+caught there, not when a large program stops compiling. telnet leaves
+the least (about 10K). `make TARGET=mega65 test MEMMARGIN=n` checks
+another margin.
+
 A program that only has to compile and link, without an error or warning, goes in `compileOnlyTests`. It isn't run. `examples/fivedice.pas` is there, with the Screen library on the D81, to check the runtime leaves it room.
 
 A program whose object files are checked goes in `objTests` (set 1, after
