@@ -44,6 +44,9 @@ and *DrawTextRaw* take screen codes. *GetChar*, *GetCharRaw* and
 The **ScreenBlocks** library fills, colors, scrolls, boxes, saves and
 restores rectangles of the screen, in the same rows, columns and window.
 
+The **Fonts** library selects the ROM fonts and defines and loads fonts
+in RAM. *SetLowerCase* and *SetUpperCase* switch the case of any of them.
+
 ## Timing
 
 *WaitVBlank* and *WaitRaster* wait for the raster to reach a line, to

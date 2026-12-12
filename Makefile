@@ -26,6 +26,7 @@ MKMARKER := src/shared/mkmarker.py
 RUNTIMEDIR := src/lib/runtime
 SCREENLIBDIR := src/lib/screen
 SCREENBLOCKSDIR := src/lib/screenblocks
+FONTSDIR := src/lib/fonts
 SPRITESDIR := src/lib/sprites
 SPRITEMOVEDIR := src/lib/spritemove
 SYSTEMLIBDIR := src/lib/system
@@ -58,6 +59,7 @@ HDRFILES := $(wildcard src/lib/hdr/*.hdr)
 include $(RUNTIMEDIR)/rtfiles.mk
 SCREENLIB = $(SCREENLIBDIR)/bin/$(TARGET)/screen
 SCREENBLOCKSLIB = $(SCREENBLOCKSDIR)/bin/$(TARGET)/screenblocks
+FONTSLIB = $(FONTSDIR)/bin/$(TARGET)/fonts
 SPRITESLIB = $(SPRITESDIR)/bin/$(TARGET)/sprites
 SPRITEMOVELIB = $(SPRITEMOVEDIR)/bin/$(TARGET)/spritemove
 SYSTEMLIB = $(SYSTEMLIBDIR)/bin/$(TARGET)/system
@@ -92,6 +94,7 @@ BINFILES += $(TOKENIZER)
 BINFILES += $(PARSER)
 BINFILES += $(SCREENLIB)
 BINFILES += $(SCREENBLOCKSLIB)
+BINFILES += $(FONTSLIB)
 BINFILES += $(SPRITESLIB)
 BINFILES += $(SPRITEMOVELIB)
 BINFILES += $(SYSTEMLIB)
@@ -113,9 +116,9 @@ BINFILES += $(THEMES)
 BINFILES += $(WORKDISK)
 BINFILES += $(MKHDR)
 
-TXTFILES := help.petscii title.petscii abortmsgs.petscii errormsgs.petscii runtimemsgs.petscii system.petscii screen.petscii screenblocks.petscii time.petscii screendemo.petscii fivedice.petscii license.petscii bubbles.petscii sprites.petscii spritemove.petscii sound.petscii sfxdemo.petscii tunedemo.petscii stereodemo.petscii net.petscii telnet.petscii
+TXTFILES := help.petscii title.petscii abortmsgs.petscii errormsgs.petscii runtimemsgs.petscii system.petscii screen.petscii screenblocks.petscii fonts.petscii time.petscii screendemo.petscii fivedice.petscii license.petscii bubbles.petscii sprites.petscii spritemove.petscii sound.petscii sfxdemo.petscii tunedemo.petscii stereodemo.petscii net.petscii telnet.petscii
 
-all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(SCREENBLOCKSLIB) $(TIMELIB) $(SOUNDLIB) $(NETLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81)
+all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(SCREENBLOCKSLIB) $(FONTSLIB) $(TIMELIB) $(SOUNDLIB) $(NETLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81)
 
 help.petscii: src/shared/help.txt
 	dos2unix < src/shared/help.txt | petcat -w2 -text -o help.petscii
@@ -125,6 +128,9 @@ screen.petscii: $(SCREENLIBDIR)/screen.pas
 
 screenblocks.petscii: $(SCREENBLOCKSDIR)/screenblocks.pas
 	dos2unix < $(SCREENBLOCKSDIR)/screenblocks.pas | petcat -w2 -text -o screenblocks.petscii
+
+fonts.petscii: $(FONTSDIR)/fonts.pas
+	dos2unix < $(FONTSDIR)/fonts.pas | petcat -w2 -text -o fonts.petscii
 
 screendemo.petscii: examples/screendemo.pas
 	dos2unix < examples/screendemo.pas | petcat -w2 -text -o screendemo.petscii
@@ -206,6 +212,9 @@ $(SCREENLIB):
 
 $(SCREENBLOCKSLIB):
 	cd $(SCREENBLOCKSDIR) && $(MAKE) TARGET=$(TARGET)
+
+$(FONTSLIB):
+	cd $(FONTSDIR) && $(MAKE) TARGET=$(TARGET)
 
 $(SPRITESLIB):
 	cd $(SPRITESDIR) && $(MAKE) TARGET=$(TARGET)
@@ -301,6 +310,7 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 	$(RTWRITE) \
 	-write $(SCREENLIB) screen.lib,prg \
 	-write $(SCREENBLOCKSLIB) screenblocks.lib,prg \
+	-write $(FONTSLIB) fonts.lib,prg \
 	-write $(SPRITESLIB) sprites.lib,prg \
 	-write $(SPRITEMOVELIB) spritemove.lib,prg \
 	-write $(SYSTEMLIB) system.lib,prg \
@@ -316,6 +326,7 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 	-write help.petscii help.txt,seq \
 	-write screen.petscii screen.pas,seq \
 	-write screenblocks.petscii screenblocks.pas,seq \
+	-write fonts.petscii fonts.pas,seq \
 	-write screendemo.petscii screendemo.pas,seq \
 	-write fivedice.petscii fivedice.pas,seq \
 	-write time.petscii time.pas,seq \

@@ -71,6 +71,8 @@ strScreenTest: .asciiz "screentest"
 strScreenTest2: .asciiz "screentest2"
 strBlocksTest: .asciiz "blockstest"
 strBlocksTest2: .asciiz "blockstest2"
+strFontsTest: .asciiz "fontstest"
+strFontsClean: .asciiz "fontsclean"
 strSoundFx: .asciiz "soundfx"
 strSoundSeq: .asciiz "soundseq"
 strIrqCb: .asciiz "irqcb"
@@ -140,11 +142,18 @@ strRun2: .asciiz " to begin tests"
 ; are dynamic). Set 2's disk has no room for them.
 ; Set 5 also runs the record and array assignment tests, with the dynamic
 ; runtime, and set 7 runs them with the static one.
+; Set 8 tests the Fonts library, on a disk of its own.
 .ifndef TESTSET
 TESTSET = 0
 .endif
 
 tests:
+.if TESTSET = 0 || TESTSET = 8
+    ; The Fonts library. Only set 8's disk has it. fontsclean, run next,
+    ; checks that its cleanup put the charset back.
+    .byte .lobyte(strFontsTest), .hibyte(strFontsTest)
+    .byte .lobyte(strFontsClean), .hibyte(strFontsClean)
+.endif
 .if TESTSET = 0 || TESTSET = 7
     ; Constants have no slots (plans/constslots.md): 300 of them in a
     ; program and a unit, and a unit's of each kind read from its TPU.

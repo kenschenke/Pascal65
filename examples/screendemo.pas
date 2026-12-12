@@ -1,6 +1,6 @@
 Program ScreenDemo;
 
-Uses Screen, ScreenBlocks;
+Uses Screen, ScreenBlocks, Fonts;
 
 Const
     UpperLeft = $e9;
@@ -10,11 +10,13 @@ Const
     Block = $a0;
     Space = $20;
     Ball = $71;
+    BallCode = $51;    // The ball's screen code
 
 Var
     color : Byte;
     i, col, blocks : Byte;
     ch : Char;
+    smiley : CharBitmap = ($3C, $42, $A5, $81, $A5, $99, $42, $3C);
 
 Procedure DrawP(col, row : Byte);
 Var
@@ -162,6 +164,24 @@ Begin
     DrawText(45, 14, WriteStr('blocks in the logo: ', blocks));
 End;
 
+// Fonts: each ROM font in turn, then a copy of C in RAM whose ball is a
+// smiley. The library puts the KERNAL's font back when the program ends.
+Procedure ShowFonts;
+Var
+    f, n : Byte;
+Begin
+    SetTextColor(15);
+    DrawText(45, 16, 'rom fonts a, b and c');
+    For f := RomFontA To RomFontC Do Begin
+        SelectRomFont(f);
+        For n := 1 To 60 Do WaitVBlank;
+    End;
+    CopyRomCharset(FontArea);   // C, the font selected last
+    SetCharset(FontArea);
+    DefineChar(BallCode, smiley);
+    DrawText(45, 16, 'a ball of its own   ');
+End;
+
 // WaitVBlank paces a ball, once a frame
 Procedure Bounce;
 Var
@@ -256,6 +276,7 @@ Begin
     ShowAttributes;
     ShowWindow;
     CountBlocks;
+    ShowFonts;
     Bounce;
     ShowBlocks;
 

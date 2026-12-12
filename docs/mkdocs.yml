@@ -79,6 +79,14 @@ nav:
     - Write: funcref/write.md
     - WriteLn: funcref/write.md
     - WriteStr: funcref/write.md
+  - Fonts Library:
+    - Introduction: fonts/intro.md
+    - CopyRomCharset: fonts/copyromcharset.md
+    - DefineChar: fonts/definechar.md
+    - GetCharset: fonts/getcharset.md
+    - LoadCharset: fonts/loadcharset.md
+    - SelectRomFont: fonts/selectromfont.md
+    - SetCharset: fonts/setcharset.md
   - Net Library:
     - Introduction: net/intro.md
     - DhcpPoll: net/dhcppoll.md
