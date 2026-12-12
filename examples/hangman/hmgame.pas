@@ -45,11 +45,9 @@ Function InSecret(letter : Char) : Boolean;
 Implementation
 
 Const
-    // The word list grows by this many elements at a time
-    ChunkSize = 64;
     // The most words the game loads; the rest of the file is ignored.
-    // The heap holds about 256, but growing the list past that needs
-    // the old and new arrays at once, and play needs some room too.
+    // A word takes about 13 bytes of the heap's 3.9K, and play needs
+    // some room too.
     MaxWords = 220;
     MinWordLen = 3;
     MaxWordLen = 12;
@@ -90,21 +88,23 @@ Begin
     IsUsableWord := ok;
 End;
 
-// Reads the "words" file into Words. The array grows in chunks of
-// ChunkSize, since SetLength copies the whole array each time, and
-// is trimmed to NumWords at the end. Lines that aren't usable words
-// are skipped, and reading stops at MaxWords. Returns False, after
-// printing why, if the file can't be read or holds no usable words.
-Function LoadWords : Boolean;
+// Reads the "words" file once. Lines that aren't usable words are
+// skipped. With store False it counts the usable words, up to
+// MaxWords, in NumWords. With store True it puts the first NumWords
+// of them in Words, which must have room for them. Returns False,
+// after printing why, if the file can't be read.
+Function ReadWords(store : Boolean) : Boolean;
 Var
     f : Text;
     line : String;
     err : Word;
+    count, limit : Integer;
     readFailed : Boolean;
 Begin
-    LoadWords := False;
-    NumWords := 0;
+    ReadWords := False;
     readFailed := False;
+    count := 0;
+    If store Then limit := NumWords Else limit := MaxWords;
 
     Assign(f, 'words');
     Reset(f);
@@ -113,7 +113,7 @@ Begin
         Writeln('Cannot open the words file (error ', err, ')')
     Else Begin
         While (Not readFailed) And (Not Eof(f))
-            And (NumWords < MaxWords) Do Begin
+            And (count < limit) Do Begin
             Readln(f, line);
             err := IOResult;
             If err <> 0 Then Begin
@@ -122,22 +122,38 @@ Begin
             End Else Begin
                 line := Trim(UpCase(line));
                 If IsUsableWord(line) Then Begin
-                    If NumWords = Length(Words) Then
-                        SetLength(Words, NumWords + ChunkSize);
-                    Words[NumWords] := line;
-                    Inc(NumWords);
+                    If store Then Words[count] := line;
+                    Inc(count);
                 End;
             End;
         End;
         Close(f);
 
-        SetLength(Words, NumWords);
-        If readFailed Then
-            NumWords := 0
-        Else If NumWords = 0 Then
+        NumWords := count;
+        ReadWords := Not readFailed;
+    End;
+End;
+
+// Reads the "words" file into Words. The file is read twice: once to
+// count the words, so SetLength makes the array once at its size, and
+// once to store them. Growing the array as the words came in held the
+// old and new arrays at once, and the heap ran out. Returns False,
+// after printing why, if the file can't be read or holds no usable
+// words.
+Function LoadWords : Boolean;
+Begin
+    LoadWords := False;
+    NumWords := 0;
+    If ReadWords(False) Then Begin
+        If NumWords = 0 Then
             Writeln('The words file has no usable words')
-        Else
-            LoadWords := True;
+        Else Begin
+            SetLength(Words, NumWords);
+            If ReadWords(True) Then
+                LoadWords := True
+            Else
+                NumWords := 0;
+        End;
     End;
 End;
 

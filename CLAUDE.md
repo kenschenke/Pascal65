@@ -329,6 +329,18 @@ the units list (`icodeImports.s`), so a library only a unit uses is linked
 with its init, cleanup and jump table. icodetest 45 and compilertestasm's
 `unitlib` (set 1's first program) check this.
 
+Only a variable takes a slot. `setVarOffset` (`setDeclOffsets.s`) numbers
+a `DECL_VARIABLE` and leaves a constant its level and offset 0, so a
+scope's slots, a unit's `slots`, a frame's count and a TPU's slot count
+count variables alone, and a library with only constants (Sound, Screen)
+has no frame. A constant once took a slot like a variable, which cost 4
+bytes of runtime stack and a push at startup each: the split Hangman's
+modules held 110 level 1 slots, 87 of them constants, which was 440 of
+its 512-byte stack, and a routine's frame ran into the heap's MAT
+(`plans/constslots.md`). icode writes a constant's value where it's used
+(see "Icode Tests"). resolvertest 3, 9 and 11 and error test 48 and
+compilertestasm's `manyconsts` (300 constants) check this.
+
 A symbol for a declaration (`resolveDeclarationName`), a parameter
 (`paramListResolve`) or a unit's interface (`injectUnit`) shares the type it
 was made from and has `SYMBOL_FLAG_SHAREDTYPE`, so `freeSymbol` leaves the
@@ -480,6 +492,19 @@ program's startup. A Pascal unit's are pushed by its own init block
 unit's routines. The startup calls it with `UIC`. Codegen makes `UIC` a
 6502 `JSR` and `UIR` an `RTS`, since a routine's stack frame would pop
 the slots. icodetest 39 and compilertestasm's `unitinit` check this.
+
+A constant has no slot (see "Resolver Tests"). A use of one is its value
+(`constValue` in `icodeExpr.s`, the literal chosen by the constant's
+type), and `exprName` returns the constant's type as its kind, so nothing
+pushes or frees one or counts it in a routine's cleanup
+(`icodeVariableDeclarations`, `countLocals`). A String constant is `PST`
+(`IC_PST`), a literal whose first byte is its length: its uses take a
+String's path and kind from the type checker, and a plain literal has no
+length byte. Codegen puts it with the literals, and dumpicode shows it
+without the length byte. The type checker refuses `@` of a constant
+(`evalAddressOf`, `errInvalidIdentifierUsage`). icodetest 51,
+typechecktest error test 27 and compilertestasm's `constants` and
+`unitconsts` check this.
 
 The resolver records each unit's first slot and count in its `unit`
 (`firstSlot`, `slots`), and the apps pass the program's own count to icode
@@ -679,7 +704,7 @@ of `memheap.s` runs.
 
 ### Compiler Tests
 
-`compilertestasm` runs as seven sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The record and array assignment tests (`recassign`, `recassignb`, `arrassign`, `arrassignb`; `ASSIGNPAS`) run dynamic in set 5, after `screentest`, and static in set 7 (`ASSIGNSET`), on a disk of their own, since sets 1 and 2 have no room for them either. They are split in four because a program's heap is what's left below `rtLow` (dynamic) or $C000 (static): as two programs they left a few hundred bytes to 2.5K, and the string copies ran it out. `screentest` and `screentest2` (the Screen library) run first in set 5, their sources on that disk alone (with the Net files, `NETWRITE`): on set 3's they left soundfx's compile no room. Only set 5's disk has `net.hdr` (`HDRWRITE`): with it, set 3's had no room for fivedice's compile. `examples/hangman` (a program and three units, `HANGMANSRC`) is compiled only in set 7, whose disk has its sources (`HANGMANWRITE`): its TPUs and objects filled set 3's. It was split into units because, as one file, its compile ran the compiler out of memory (`plans/compilermem.md`). The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
+`compilertestasm` runs as seven sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The record and array assignment tests (`recassign`, `recassignb`, `arrassign`, `arrassignb`; `ASSIGNPAS`) run dynamic in set 5, after `screentest`, and static in set 7 (`ASSIGNSET`), on a disk of their own, since sets 1 and 2 have no room for them either. They are split in four because a program's heap is what's left below `rtLow` (dynamic) or $C000 (static): as two programs they left a few hundred bytes to 2.5K, and the string copies ran it out. `screentest` and `screentest2` (the Screen library) run first in set 5, their sources on that disk alone (with the Net files, `NETWRITE`): on set 3's they left soundfx's compile no room. Only set 5's disk has `net.hdr` (`HDRWRITE`): with it, set 3's had no room for fivedice's compile. `examples/hangman` (a program and three units, `HANGMANSRC`) is compiled only in set 7, whose disk has its sources (`HANGMANWRITE`): its TPUs and objects filled set 3's. It was split into units because, as one file, its compile ran the compiler out of memory (`plans/compilermem.md`). `manyconsts` (with `McUnit`: 300 constants, more than a scope's slots if they took them) and `unitconsts` (with `UcUnit`) run first in set 7, whose disk alone has their sources (`CONSTPAS`). The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
 
 Set 4 (`WORKSETS`) runs some of the others' tests again with a work disk on unit 9 (see "Work disks"): the units, `unitlib`, `libtest`, the file tests, the make tests and `mkcycle` and `mkbad`. `initlib.s` sets `workDevice` to `WORKUNIT`. The system disk (`compilertest4.d81`) has the compiler, overlays, libraries and runtime; the work disk (`compilertest4work.d81`) has the marker, `runtimeN` and the sources (`SYSSRC`, `WORKSRC`), and gets the PRGs, TPUs, objects and the programs' files. `wdsearch` uses WdUnit, whose source is on both disks (the system disk's is `wdunitsys.pas`), and must get the work disk's. The system disk's SHA-256 must be the same after the compile step and after the run step. The run step's PRG is `compilertest4-boot.prg` (`mkboot.py`), a BASIC `RUN "unitobjs",U9`, since a program the emulator starts with `-prg` doesn't have `DEVNUM` 9 and would read `runtimeN` and write `testfailed` on the system disk. Set 4's PRGs differ from the other sets' only in the chain loader's device byte and the next program's name.
 
@@ -1224,8 +1249,16 @@ back later, but `CHROUT` and `PLOT` never take it off first, so
 character, and the library's own writes and moves call `hideCursor` and `showCursor` (`cursor.s`, which
 nest). Cleanup unhooks it. A Q load (`neg neg lda`) sets X, Y and Z too, so a
 routine that stores through `(zp),z` after one must set Z again.
+A colour RAM byte's low nibble is the colour and its high nibble the
+VIC-III's attributes (blink, reverse, bold, underline), which the KERNAL
+keeps on. Colours 16-31 are 0-15 with bold, as `SetTextColor` takes and
+`GetColor` gives them. `SetAttributes` (`setcolor.s`) keeps all four
+(`AttrBlink` to `AttrUnderline`) in `attrs`, which the drawing routines add to the text colour; clearing and
+`Write` don't. `WaitVBlank` and `WaitRaster` (`timing.s`) sample the
+VIC-II raster, since an interrupt can stop the CPU while the line passes.
 compilertestasm's `screentest` and `screentest2` (set 5; one program
-ran the compiler out of memory) check what the routines write.
+ran the compiler out of memory) check what the routines write, and set 5
+compiles `examples/screendemo.pas`.
 In Pascal, upper case letters in a string are PETSCII $C1-$DA after
 petcat, screen codes $41-$5A; lower case ones are screen codes 1-26.
 
