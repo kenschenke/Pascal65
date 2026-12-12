@@ -38,6 +38,8 @@
          wrong offset, so indexing it could be a range error
     NEW: The cursor now blinks in the editor.
     FIX: Fix expression binary type evaluation when one operand is a constant
+    NEW: Update the screen library to incorporate the MEGA65's VIC-IV screen capabilities.
+         Also adds fonts, screenblocks, and textmode libraries.
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing
