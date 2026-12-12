@@ -213,6 +213,8 @@ L1: ldx workDevice
     beq IL
     cmp #IC_STR
     beq IS
+    cmp #IC_PST
+    beq IS
     cmp #IC_FLT
     beq IS
     cmp #IC_RET
@@ -300,7 +302,9 @@ L2: jsr CHROUT
 
 ; This routine writes an operand string.
 ; The pointer to the operand is expected in ptr1.
-; The length of the string is written, followed by the string.
+; The length of the string is written, followed by the string. A String
+; constant's (IC_PST) has its length before its characters, which the
+; operand's length counts.
 .proc writeOperandString
     ldy #1
     ldx #0
@@ -327,6 +331,16 @@ CS: ldz #0
     inz
     bne :-
 :   tza
+    pha
+    ldy #0
+    lda (ptr1),y
+    cmp #IC_PST
+    bne :+
+    pla
+    pha
+    inc a
+    jsr CHROUT              ; The operand's length
+:   pla
     jsr CHROUT
 
 ; Write the string

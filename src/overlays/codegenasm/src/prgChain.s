@@ -15,6 +15,7 @@
 .include "codegen.inc"
 .include "zeropage.inc"
 .include "cbm_kernal.inc"
+.include "libshared.inc"
 
 .export setChainProg, writeChainCode, chainPrgLength
 
@@ -44,7 +45,8 @@ tagPromptMsg: .asciiz "promptmsg"
 ; The loader is copied to CHAIN_LOADER and runs from there. The next PRG
 ; loads at $2001 and can be as large as it likes without overwriting the
 ; loader, because $1600 - $1EFF is free for program use on the MEGA65.
-; The loader and the filename must fit below $1F00.
+; The loader and the filename must end below the shared library area
+; (libshared.inc), which the libraries still use in their cleanup.
 CHAIN_LOADER = $1600
 
 ; This block of code is what is copied to CHAIN_LOADER
@@ -52,7 +54,7 @@ CHAINCALL_DEVICE = 3
 CHAINCALL_STRLEN = 10
 CHAINCALL_LENGTH = 28
 CHAIN_FILENAME = CHAIN_LOADER + CHAINCALL_LENGTH
-.assert CHAIN_FILENAME + 255 <= RTERR_RECORD, error, "Chain loader does not fit"
+.assert CHAIN_FILENAME + 255 <= LIBSHARED, error, "Chain loader does not fit"
 prgChainCall:
     .byte OC_LDA_IMMEDIATE, 0
     .byte OC_LDX_IMMEDIATE, 8   ; device

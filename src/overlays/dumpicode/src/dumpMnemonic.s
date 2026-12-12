@@ -19,6 +19,7 @@ strIC_ILU: .byte "ILU"
 strIC_ILS: .byte "ILS"
 strIC_FLT: .byte "FLT"
 strIC_STR: .byte "STR"
+strIC_PST: .byte "PST"
 strIC_VDR: .byte "VDR"
 strIC_VDW: .byte "VDW"
 strIC_VVR: .byte "VVR"
@@ -112,6 +113,7 @@ mne:
 .byte IC_ILS, .LOBYTE(strIC_ILS), .HIBYTE(strIC_ILS)
 .byte IC_FLT, .LOBYTE(strIC_FLT), .HIBYTE(strIC_FLT)
 .byte IC_STR, .LOBYTE(strIC_STR), .HIBYTE(strIC_STR)
+.byte IC_PST, .LOBYTE(strIC_PST), .HIBYTE(strIC_PST)
 .byte IC_VDR, .LOBYTE(strIC_VDR), .HIBYTE(strIC_VDR)
 .byte IC_VDW, .LOBYTE(strIC_VDW), .HIBYTE(strIC_VDW)
 .byte IC_VVR, .LOBYTE(strIC_VVR), .HIBYTE(strIC_VVR)

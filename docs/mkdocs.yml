@@ -79,6 +79,14 @@ nav:
     - Write: funcref/write.md
     - WriteLn: funcref/write.md
     - WriteStr: funcref/write.md
+  - Fonts Library:
+    - Introduction: fonts/intro.md
+    - CopyRomCharset: fonts/copyromcharset.md
+    - DefineChar: fonts/definechar.md
+    - GetCharset: fonts/getcharset.md
+    - LoadCharset: fonts/loadcharset.md
+    - SelectRomFont: fonts/selectromfont.md
+    - SetCharset: fonts/setcharset.md
   - Net Library:
     - Introduction: net/intro.md
     - DhcpPoll: net/dhcppoll.md
@@ -117,12 +125,24 @@ nav:
     - TcpSendByte: net/tcpsendbyte.md
     - TcpTxIdle: net/tcptxidle.md
   - Screen Library:
+    - Introduction: screen/intro.md
     - ClearScreen: screen/clearscreen.md
+    - ClrEol: screen/clreol.md
+    - CursorOff: screen/cursoroff.md
+    - CursorOn: screen/cursoron.md
+    - DelLine: screen/delline.md
     - DrawChar: screen/drawchar.md
     - DrawCharRaw: screen/drawcharraw.md
     - DrawText: screen/drawtext.md
     - DrawTextRaw: screen/drawtextraw.md
+    - FullWindow: screen/fullwindow.md
+    - GetChar: screen/getchar.md
+    - GetCharRaw: screen/getcharraw.md
+    - GetColor: screen/getcolor.md
     - GetScreenSize: screen/getscreensize.md
+    - GotoXY: screen/gotoxy.md
+    - InsLine: screen/insline.md
+    - SetAttributes: screen/setattributes.md
     - SetBackgroundColor: screen/setbackgroundcolor.md
     - SetBorderColor: screen/setbordercolor.md
     - SetLowerCase: screen/setlowercase.md
@@ -130,6 +150,19 @@ nav:
     - SetScreenSize: screen/setscreensize.md
     - SetTextColor: screen/settextcolor.md
     - SetUpperCase: screen/setuppercase.md
+    - WaitRaster: screen/waitraster.md
+    - WaitVBlank: screen/waitvblank.md
+    - WhereX: screen/wherex.md
+    - WhereY: screen/wherey.md
+    - Window: screen/window.md
+  - ScreenBlocks Library:
+    - Introduction: screenblocks/intro.md
+    - ColorRect: screenblocks/colorrect.md
+    - DrawBox: screenblocks/drawbox.md
+    - FillRect: screenblocks/fillrect.md
+    - RestoreRect: screenblocks/restorerect.md
+    - SaveRect: screenblocks/saverect.md
+    - ScrollRect: screenblocks/scrollrect.md
   - Sound Library:
     - Introduction: sound/intro.md
     - Notes: sound/notes.md
@@ -177,6 +210,13 @@ nav:
     - SpriteSize: sprites/spritesize.md
   - SpriteMove Library:
     - SpriteMove: spritemove/spritemove.md
+  - TextMode Library:
+    - Introduction: textmode/intro.md
+    - SetCharScale: textmode/setcharscale.md
+    - SetDrawPage: textmode/setdrawpage.md
+    - SetFineScroll: textmode/setfinescroll.md
+    - SetTextSize: textmode/settextsize.md
+    - ShowPage: textmode/showpage.md
   - Time Library:
     - GetDateTime: time/getdatetime.md
     - GetTicks: time/getticks.md
@@ -191,6 +231,8 @@ nav:
     - Writing Routines: libraries/routines.md
     - Calling Pascal Routines: libraries/calls.md
     - Memory Heap: libraries/memheap.md
+    - Library Memory: libraries/memory.md
+    - Shared Library Area: libraries/shared.md
     - Demo Library: libraries/demolib.md
   - Runtime Library:
     - Introduction: runtime/intro.md

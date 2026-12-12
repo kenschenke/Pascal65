@@ -31,9 +31,13 @@ LIBPAS = ../../lib/system/system.pas \
 	../../lib/spritemove/spritemove.pas \
 	../../lib/time/time.pas \
 	../../lib/sound/sound.pas \
-	../../lib/net/net.pas
+	../../lib/net/net.pas \
+	../../lib/screenblocks/screenblocks.pas \
+	../../lib/fonts/fonts.pas \
+	../../lib/textmode/textmode.pas
 LIBPETSCII = system.petscii screen.petscii sprites.petscii spritemove.petscii time.petscii \
-	sound.petscii net.petscii
+	sound.petscii net.petscii screenblocks.petscii fonts.petscii \
+	textmode.petscii
 
 BINFILES += $(TOKENIZER)
 BINFILES += $(PARSER)
@@ -65,6 +69,15 @@ errormsgs.petscii: ../../shared/errormsgs.txt
 	dos2unix < ../../shared/errormsgs.txt | petcat -w2 -text -o errormsgs.petscii
 
 system.petscii: ../../lib/system/system.pas
+	dos2unix < $< | petcat -w2 -text -o $@
+
+screenblocks.petscii: ../../lib/screenblocks/screenblocks.pas
+	dos2unix < $< | petcat -w2 -text -o $@
+
+fonts.petscii: ../../lib/fonts/fonts.pas
+	dos2unix < $< | petcat -w2 -text -o $@
+
+textmode.petscii: ../../lib/textmode/textmode.pas
 	dos2unix < $< | petcat -w2 -text -o $@
 
 screen.petscii: ../../lib/screen/screen.pas
@@ -138,7 +151,10 @@ $(D81FILE): $(BINFILES) $(TXTFILES)
 	-write spritemove.petscii spritemove.pas,seq \
 	-write time.petscii time.pas,seq \
 	-write sound.petscii sound.pas,seq \
-	-write net.petscii net.pas,seq
+	-write net.petscii net.pas,seq \
+	-write screenblocks.petscii screenblocks.pas,seq \
+	-write fonts.petscii fonts.pas,seq \
+	-write textmode.petscii textmode.pas,seq
 
 clean:
 	$(RM) $(TXTFILES)

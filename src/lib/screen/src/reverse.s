@@ -1,7 +1,7 @@
 ;
 ; reverse.s
 ; Ken Schenke (kenschenke@gmail.com)
-; 
+;
 ; Copyright (c) 2024
 ; Use of this source code is governed by an MIT-style
 ; license that can be found in the LICENSE file or at
@@ -11,7 +11,11 @@
 
 .export setReverse, reverse
 
-reverse: .byte 0
+.bss
+
+reverse: .res 1                 ; $80 when reversed, cleared by init
+
+.code
 
 .proc setReverse
     lda #0

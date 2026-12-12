@@ -18,6 +18,7 @@ ASMLIBDIR := ../../lib/asmlib
 SYSTEMLIBDIR := ../../lib/system
 DEMOLIBDIR := ../../lib/demolib
 SCREENLIBDIR := ../../lib/screen
+SCREENBLOCKSLIBDIR := ../../lib/screenblocks
 SPRITESLIBDIR := ../../lib/sprites
 SPRITEMOVELIBDIR := ../../lib/spritemove
 SOUNDLIBDIR := ../../lib/sound
@@ -31,14 +32,15 @@ TARGET := mega65
 # compiletests.s) because the programs produced by the whole list do not fit
 # on one disk image. A set's disk also needs room for the files its tests
 # write (filetesta and filetestb in set 2).
-TESTSETS := 1 2 3 4 5 6 7
+TESTSETS := 1 2 3 4 5 6 7 8
 FIRSTTEST1 := ovlptr
 FIRSTTEST2 := strcomp
 FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
-FIRSTTEST5 := recassign
+FIRSTTEST5 := blockstest
 FIRSTTEST6 := ovlptr
-FIRSTTEST7 := recassign
+FIRSTTEST7 := manyconsts
+FIRSTTEST8 := fontstest
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
 # compiler, overlays, libraries and runtime are on the system disk (unit
 # 8), and the sources, the marker and runtimeN on the work disk, where
@@ -63,6 +65,10 @@ OVLSET := 6
 # have none.
 ASSIGNPAS = recassign recassignb arrassign arrassignb
 ASSIGNSET := 7
+# Set 8 tests the Fonts library (src/lib/fonts) and the TextMode library
+# (src/lib/textmode), on a disk of its own, which keeps set 5's from
+# growing further.
+FONTSET := 8
 # ovltest.sh runs ovlfail, as each of these sets compiled it
 OVLTESTSETS := 1 $(OVLSET)
 # Set 3 also tests the dynamic runtime's loader (rtdyntest.sh)
@@ -128,7 +134,7 @@ OBJDUMPS = ovlcall.pob ovla.obj ovlb.obj ovlr.obj
 # match the layout their object files give (ovllayout.py)
 OVLLAYOUTS = ovlcall
 MKSTALE = $(BINTARGETDIR)/mkstale.tpu
-ifeq ($(filter $(TESTSET),2 3 $(OVLSET) $(ASSIGNSET)),)
+ifeq ($(filter $(TESTSET),2 3 5 $(OVLSET) $(ASSIGNSET) $(FONTSET)),)
 SET1WRITE = $(foreach t,$(SET1PAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
 	-write $(MKSTALE) mkstale.tpu$(comma)seq
@@ -138,13 +144,12 @@ SET3PAS = libtest2 soundtest soundfx soundseq irqcb soundcalls dynarraya \
 	dynarrayb dynarrayc \
 	rtpkgnone rtpkga rtpkgb rtpkgc rtdyn rtdyna rtdynb rterrexit \
 	strovf
-ifeq ($(filter $(TESTSET),1 2 4 $(OVLSET) $(ASSIGNSET)),)
+ifeq ($(filter $(TESTSET),1 2 4 5 $(OVLSET) $(ASSIGNSET) $(FONTSET)),)
 SET3WRITE = -write fivedice.petscii fivedice.pas$(comma)seq \
 	-write bubbles.petscii bubbles.pas$(comma)seq \
 	-write sfxdemo.petscii sfxdemo.pas$(comma)seq \
 	-write tunedemo.petscii tunedemo.pas$(comma)seq \
 	-write stereodemo.petscii stereodemo.pas$(comma)seq \
-	-write hangman.petscii hangman.pas$(comma)seq \
 	$(foreach t,$(SET3PAS),-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
 # The sources every set's disk has
@@ -164,26 +169,41 @@ SET1ONLYPAS = add assign varinit bitwisea bitwiseb ifthen loops \
 ifeq ($(TESTSET),2)
 COMMONPAS := $(filter-out $(SET1ONLYPAS),$(COMMONPAS))
 endif
-# Set 6's disk has only the overlay tests and set 7's only the
-# assignment tests, each ending with done
-ifneq ($(filter $(TESTSET),$(OVLSET) $(ASSIGNSET)),)
+# Set 5's disk has only its own tests (the libraries' and the
+# assignment tests), set 6's only the overlay tests and set 7's only the
+# assignment tests and set 8's only the Fonts tests, each ending with
+# done
+ifneq ($(filter $(TESTSET),5 $(OVLSET) $(ASSIGNSET) $(FONTSET)),)
 COMMONPAS := done
 endif
-ifeq ($(filter $(TESTSET),2 3 4 5 $(ASSIGNSET)),)
+ifeq ($(filter $(TESTSET),2 3 4 5 $(ASSIGNSET) $(FONTSET)),)
 OVLWRITE = $(foreach t,$(OVLPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
-ifeq ($(filter $(TESTSET),1 2 3 4 5 $(ASSIGNSET)),)
+ifeq ($(filter $(TESTSET),1 2 3 4 5 $(ASSIGNSET) $(FONTSET)),)
 OVLWRITE += $(foreach t,$(OVLBIGPAS) $(OVLGEN), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
-ifeq ($(filter $(TESTSET),1 2 3 4 $(OVLSET)),)
+ifeq ($(filter $(TESTSET),1 2 3 4 $(OVLSET) $(FONTSET)),)
 ASSIGNWRITE = $(foreach t,$(ASSIGNPAS), \
+	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
+endif
+# Hangman (a program and three units) is compiled in set 7, whose disk has
+# room for its TPUs and objects; set 3's filled up.
+ifeq ($(TESTSET),$(ASSIGNSET))
+HANGMANWRITE = $(foreach t,$(HANGMANSRC),-write $(t).petscii $(t).pas$(comma)seq)
+endif
+# The constant tests (plans/constslots.md) and their units, in set 7,
+# whose disk has room for them
+CONSTPAS = manyconsts mcunit unitconsts ucunit
+ifeq ($(TESTSET),$(ASSIGNSET))
+CONSTWRITE = $(foreach t,$(CONSTPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
 SRCWRITE =$(foreach t,$(COMMONPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
-	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE)
+	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE) \
+	$(HANGMANWRITE) $(CONSTWRITE)
 # A work set's sources are on the work disk, with wdsearch's unit, and
 # the system disk has the other wdunit.pas, which must not be found
 ifdef WORKSET
@@ -196,7 +216,11 @@ endif
 
 ASMLIB = ../../lib/asmlib/bin/$(TARGET)/asmlib
 # Set 5 (NETSET) tests the Net library (src/lib/net), with Mega-IP's
-# eth.bin, and compiles the telnet example. Only its disk has them.
+# eth.bin, and compiles the telnet example. Only its disk has them. It
+# also runs screentest and screentest2 (the Screen library), which set
+# 3's disk has no room for, and blockstest and blockstest2 (the
+# ScreenBlocks library, src/lib/screenblocks, which only its disk has),
+# and compiles the screendemo example, which uses both and Fonts.
 NETSET := 5
 NETLIB = $(NETLIBDIR)/bin/$(TARGET)/net
 ETHBIN = $(NETLIBDIR)/bin/$(TARGET)/eth.bin
@@ -204,12 +228,35 @@ ifeq ($(TESTSET),$(NETSET))
 NETWRITE = -write $(NETLIB) net.lib,prg -write net.petscii net.pas,seq \
 	-write $(ETHBIN) eth.bin,prg \
 	-write $(PETSCIIDIR)/netspike.pas netspike.pas,seq \
-	-write telnet.petscii telnet.pas,seq
-NETFILES = $(NETLIB) $(ETHBIN) net.petscii telnet.petscii
+	-write telnet.petscii telnet.pas,seq \
+	-write screendemo.petscii screendemo.pas,seq \
+	-write $(PETSCIIDIR)/screentest.pas screentest.pas,seq \
+	-write $(PETSCIIDIR)/screentest2.pas screentest2.pas,seq \
+	-write $(PETSCIIDIR)/blockstest.pas blockstest.pas,seq \
+	-write $(PETSCIIDIR)/blockstest2.pas blockstest2.pas,seq \
+	-write $(SCREENBLOCKSLIB) screenblocks.lib,prg \
+	-write $(FONTSLIB) fonts.lib,prg \
+	-write $(TEXTMODELIB) textmode.lib,prg
+NETFILES = $(NETLIB) $(ETHBIN) net.petscii telnet.petscii \
+	screendemo.petscii $(SCREENBLOCKSLIB) $(FONTSLIB) $(TEXTMODELIB)
+endif
+FONTSLIB = ../../lib/fonts/bin/$(TARGET)/fonts
+TEXTMODELIB = ../../lib/textmode/bin/$(TARGET)/textmode
+ifeq ($(TESTSET),$(FONTSET))
+FONTWRITE = -write $(FONTSLIB) fonts.lib,prg \
+	-write $(PETSCIIDIR)/fontstest.pas fontstest.pas,seq \
+	-write $(PETSCIIDIR)/fontsclean.pas fontsclean.pas,seq \
+	-write $(TEXTMODELIB) textmode.lib,prg \
+	-write $(SCREENBLOCKSLIB) screenblocks.lib,prg \
+	-write $(PETSCIIDIR)/tmodetest.pas tmodetest.pas,seq \
+	-write $(PETSCIIDIR)/tmodetest2.pas tmodetest2.pas,seq \
+	-write $(PETSCIIDIR)/tmodeclean.pas tmodeclean.pas,seq
+FONTFILES = $(FONTSLIB) $(TEXTMODELIB) $(SCREENBLOCKSLIB)
 endif
 DEMOLIB = ../../lib/demolib/bin/$(TARGET)/demolib
 DEMOLIB2 = ../../lib/demolib/bin/$(TARGET)/demolib2
 SCREENLIB = ../../lib/screen/bin/$(TARGET)/screen
+SCREENBLOCKSLIB = ../../lib/screenblocks/bin/$(TARGET)/screenblocks
 SPRITESLIB = ../../lib/sprites/bin/$(TARGET)/sprites
 SPRITEMOVELIB = ../../lib/spritemove/bin/$(TARGET)/spritemove
 SOUNDLIB = ../../lib/sound/bin/$(TARGET)/sound
@@ -235,7 +282,10 @@ BUBBLESPAS = ../../../examples/bubbles.pas
 SFXDEMOPAS = ../../../examples/sfxdemo.pas
 TUNEDEMOPAS = ../../../examples/tunedemo.pas
 STEREODEMOPAS = ../../../examples/stereodemo.pas
-HANGMANPAS = ../../../examples/hangman.pas
+# The Hangman game: its program and the units it uses
+HANGMANDIR = ../../../examples/hangman
+HANGMANSRC = hangman hmgame hmsound hmdraw
+HANGMANTXT = $(addsuffix .petscii,$(HANGMANSRC))
 
 BINFILES += $(TOKENIZER)
 BINFILES += $(PARSER)
@@ -272,6 +322,15 @@ HDRSHAREDDIR := ../../shared/hdr
 # Pre-compiled library headers, generated by the mkhdr app. A library with no
 # header here is parsed from its .pas file at compile time.
 HDRFILES := $(wildcard ../../lib/hdr/*.hdr)
+# Only set 5 (NETSET) compiles programs that use Net, and only sets 5
+# (screendemo) and 8 (FONTSET) programs that use ScreenBlocks, Fonts and
+# TextMode, so the other sets' disks leave their headers off: set 3's had
+# no room for fivedice's compile with net.hdr.
+NETHDRS = %/net.hdr
+FONTHDRS = %/screenblocks.hdr %/fonts.hdr %/textmode.hdr
+HDRWRITE = $(filter-out \
+	$(if $(filter $(TESTSET),$(NETSET)),,$(NETHDRS)) \
+	$(if $(filter $(TESTSET),$(NETSET) $(FONTSET)),,$(FONTHDRS)),$(HDRFILES))
 
 SOURCES := $(wildcard $(SRCDIR)/*.s)
 OBJECTS := $(addsuffix .o,$(basename $(addprefix $(OBJTARGETDIR)/,$(notdir $(SOURCES)))))
@@ -290,7 +349,7 @@ TXTFILES += bubbles.petscii
 TXTFILES += sfxdemo.petscii
 TXTFILES += tunedemo.petscii
 TXTFILES += stereodemo.petscii
-TXTFILES += hangman.petscii
+TXTFILES += $(HANGMANTXT)
 TXTFILES += sound.petscii
 
 TESTS := $(wildcard $(TESTSDIR)/*.pas)
@@ -334,9 +393,10 @@ tunedemo.petscii: $(TUNEDEMOPAS)
 stereodemo.petscii: $(STEREODEMOPAS)
 	dos2unix < $(STEREODEMOPAS) | petcat -w2 -text -o stereodemo.petscii
 
-# Compiled, but not run, to check the game still fits with Screen and Sound
-hangman.petscii: $(HANGMANPAS)
-	dos2unix < $(HANGMANPAS) | petcat -w2 -text -o hangman.petscii
+# Compiled, but not run, to check the game still fits with Screen and
+# Sound. Its units are compiled to TPUs first, as a program's are.
+$(HANGMANTXT): %.petscii: $(HANGMANDIR)/%.pas
+	dos2unix < $< | petcat -w2 -text -o $@
 
 $(BINDIR):
 	mkdir -p $@
@@ -392,6 +452,15 @@ $(DEMOLIB2): $(DEMOLIB)
 $(SCREENLIB): FORCE
 	cd $(SCREENLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
+$(SCREENBLOCKSLIB): FORCE
+	cd $(SCREENBLOCKSLIBDIR) && $(MAKE) TARGET=$(TARGET)
+
+$(FONTSLIB): FORCE
+	cd ../../lib/fonts && $(MAKE) TARGET=$(TARGET)
+
+$(TEXTMODELIB): FORCE
+	cd ../../lib/textmode && $(MAKE) TARGET=$(TARGET)
+
 $(SPRITESLIB): FORCE
 	cd $(SPRITESLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
@@ -412,6 +481,9 @@ net.petscii: $(NETLIBDIR)/net.pas
 # Compiled, but not run: it needs a network
 telnet.petscii: ../../../examples/telnet.pas
 	dos2unix < ../../../examples/telnet.pas | petcat -w2 -text -o telnet.petscii
+
+screendemo.petscii: ../../../examples/screendemo.pas
+	dos2unix < ../../../examples/screendemo.pas | petcat -w2 -text -o screendemo.petscii
 
 $(SYSTEMLIB): FORCE
 	cd $(SYSTEMLIBDIR) && $(MAKE) TARGET=$(TARGET)
@@ -444,7 +516,8 @@ FORCE:
 $(MKSTALE): | $(BINTARGETDIR)
 	printf 'TP\001\000' > $@
 
-$(D81FILE): $(BINFILES) $(TXTFILES) $(SET1FILES) $(NETFILES)
+$(D81FILE): $(BINFILES) $(TXTFILES) $(SET1FILES) $(NETFILES) \
+	$(FONTFILES)
 	c1541 -format $(PROGRAM),8a d81 $(D81FILE) \
 	-write $(PRGFILE) compiler,prg \
 	-write $(TOKENIZER) tokenizer,prg \
@@ -470,8 +543,8 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(SET1FILES) $(NETFILES)
 	-write demolib.petscii demolib.pas,seq \
 	-write demolib2.petscii demolib2.pas,seq \
 	-write sound.petscii sound.pas,seq \
-	$(SYSSRC) $(NETWRITE) \
-	$(foreach h,$(HDRFILES),-write $(h) $(notdir $(h)),prg)
+	$(SYSSRC) $(NETWRITE) $(FONTWRITE) \
+	$(foreach h,$(HDRWRITE),-write $(h) $(notdir $(h)),prg)
 
 ifdef WORKSET
 $(WORKMARKER): ../../shared/mkmarker.py ../../asminc/workdisk.inc \

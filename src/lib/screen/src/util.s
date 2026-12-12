@@ -11,87 +11,9 @@
 
 .p4510
 
-.export calcScreen, toScreenCode, is80Cols, is50Rows
+.export toScreenCode
 
 .import reverse
-
-; Calculate screen or color RAM address
-; Column in X, Row in Y
-; Base address is expected in ptr1/ptr2 (24-bit address)
-; Address returned in Q
-.proc calcAddr
-    stx tmp1
-    sty tmp2
-    jsr is80Cols
-    beq C4                  ; branch if 40 columns
-    lda #80                 ; assume 80 columns
-    bne SC
-C4: lda #40
-SC: sta intOp32
-    dec tmp2                ; Row is 1-based, so subtract one
-    lda #0
-    sta intOp32+1
-    sta intOp32+2
-    sta intOp32+3
-LR: dec tmp2
-    bmi DR                  ; branch if done counting rows
-    neg
-    neg
-    lda ptr1
-    clc
-    neg
-    neg
-    adc intOp32
-    neg
-    neg
-    sta ptr1
-    bra LR
-DR: ldx tmp1
-    dex
-    stx intOp32
-    neg
-    neg
-    lda ptr1
-    clc
-    neg
-    neg
-    adc intOp32
-    rts
-.endproc
-
-; Column in X, Row in Y
-; Rows and columns are 1-based
-; Address returned in A/X
-.proc calcScreen
-    lda #0
-    sta ptr1
-    sta ptr2+1
-    lda #8
-    sta ptr1+1
-    jsr is50Rows
-    bne L1
-    ; 25 rows -- screen RAM is at $800
-    lda #0
-    bra L2
-L1: ; 50 rows -- screen RAM is at $40800
-    lda #4
-L2: sta ptr2
-    jmp calcAddr
-.endproc
-
-; Column in X, Row in Y
-; Address returned in A/X
-.proc calcColorMem
-    lda #0
-    sta ptr1
-.ifdef __MEGA65__
-    lda #0
-.else
-    lda #$d8
-.endif
-    sta ptr1 + 1
-    jmp calcAddr
-.endproc
 
 ; Convert PETSCII to a screen code
 ; PETSCII is passed in A and screen code returned in A
@@ -135,16 +57,3 @@ DN: ora reverse
     rts
 .endproc
 
-; Returns non-zero in A if screen is 80 columns
-.proc is80Cols
-    lda $d031
-    and #$80
-    rts
-.endproc
-
-; Returns non-zero in A if screen is 50 rows
-.proc is50Rows
-    lda $d031
-    and #8
-    rts
-.endproc

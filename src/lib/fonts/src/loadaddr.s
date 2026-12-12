@@ -1,5 +1,5 @@
 ;
-; clearscreen.s
+; loadaddr.s
 ; Ken Schenke (kenschenke@gmail.com)
 ; 
 ; Copyright (c) 2024
@@ -7,15 +7,8 @@
 ; license that can be found in the LICENSE file or at
 ; https://opensource.org/licenses/MIT
 
-; ClearScreen library function
+.export __LOADADDR__: absolute = 1
 
-.include "cbm_kernal.inc"
+.segment "LOADADDR"
 
-.export clearScreen
-
-; This routine clears the screen
-
-.proc clearScreen
-    lda #$93
-    jmp CHROUT
-.endproc
+.addr *+2

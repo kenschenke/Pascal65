@@ -67,6 +67,15 @@ strUnit: .asciiz "unit"
 strLibTest: .asciiz "libtest"
 strLibTest2: .asciiz "libtest2"
 strSoundTest: .asciiz "soundtest"
+strScreenTest: .asciiz "screentest"
+strScreenTest2: .asciiz "screentest2"
+strBlocksTest: .asciiz "blockstest"
+strBlocksTest2: .asciiz "blockstest2"
+strFontsTest: .asciiz "fontstest"
+strFontsClean: .asciiz "fontsclean"
+strTModeTest: .asciiz "tmodetest"
+strTModeTest2: .asciiz "tmodetest2"
+strTModeClean: .asciiz "tmodeclean"
 strSoundFx: .asciiz "soundfx"
 strSoundSeq: .asciiz "soundseq"
 strIrqCb: .asciiz "irqcb"
@@ -108,6 +117,8 @@ strSfxDemo: .asciiz "sfxdemo"
 strTuneDemo: .asciiz "tunedemo"
 strStereoDemo: .asciiz "stereodemo"
 strHangman: .asciiz "hangman"
+strManyConsts: .asciiz "manyconsts"
+strUnitConsts: .asciiz "unitconsts"
 strDone: .asciiz "done"
 strTooLarge: .asciiz "toolarge"
 strTooManyVars: .asciiz "toomanyvars"
@@ -117,6 +128,7 @@ strMkBad: .asciiz "mkbad"
 strWdSearch: .asciiz "wdsearch"
 strNetSpike: .asciiz "netspike"
 strTelnet: .asciiz "telnet"
+strScreenDemo: .asciiz "screendemo"
 strRun1: .asciiz "Run "
 strRun2: .asciiz " to begin tests"
 
@@ -133,11 +145,46 @@ strRun2: .asciiz " to begin tests"
 ; are dynamic). Set 2's disk has no room for them.
 ; Set 5 also runs the record and array assignment tests, with the dynamic
 ; runtime, and set 7 runs them with the static one.
+; Set 8 tests the Fonts and TextMode libraries, on a disk of its own.
 .ifndef TESTSET
 TESTSET = 0
 .endif
 
 tests:
+.if TESTSET = 0 || TESTSET = 8
+    ; The Fonts library. Only set 8's disk has it. fontsclean, run next,
+    ; checks that its cleanup put the charset back.
+    .byte .lobyte(strFontsTest), .hibyte(strFontsTest)
+    .byte .lobyte(strFontsClean), .hibyte(strFontsClean)
+    ; The TextMode library: tmodeclean, run after tmodetest2, checks
+    ; that its cleanup put the layout back.
+    .byte .lobyte(strTModeTest), .hibyte(strTModeTest)
+    .byte .lobyte(strTModeTest2), .hibyte(strTModeTest2)
+    .byte .lobyte(strTModeClean), .hibyte(strTModeClean)
+.endif
+.if TESTSET = 0 || TESTSET = 7
+    ; Constants have no slots (plans/constslots.md): 300 of them in a
+    ; program and a unit, and a unit's of each kind read from its TPU.
+    ; Set 7's disk has room for them. First, so adding them changed no
+    ; other program's chain target.
+    .byte .lobyte(strManyConsts), .hibyte(strManyConsts)
+    .byte .lobyte(strUnitConsts), .hibyte(strUnitConsts)
+.endif
+.if TESTSET = 0 || TESTSET = 5
+    ; The ScreenBlocks library, with Screen. Only set 5's disk has it.
+    ; Two programs: one ran the compiler out of memory.
+    ; First, so adding it changed no other program's chain target.
+    .byte .lobyte(strBlocksTest), .hibyte(strBlocksTest)
+    .byte .lobyte(strBlocksTest2), .hibyte(strBlocksTest2)
+.endif
+.if TESTSET = 0 || TESTSET = 5
+    ; The Screen library, with the dynamic runtime. Set 3's disk has no
+    ; room for it. First, so adding it changed no other program's chain
+    ; target.
+    .byte .lobyte(strScreenTest), .hibyte(strScreenTest)
+    ; Its cursor and window routines: one program was too big to compile
+    .byte .lobyte(strScreenTest2), .hibyte(strScreenTest2)
+.endif
 .if TESTSET = 0 || TESTSET = 5 || TESTSET = 7
     ; Whole record and array assignment, dynamic in set 5 and static in
     ; set 7: sets 1 and 2 have no room. First, so adding them changed no
@@ -435,12 +482,18 @@ compileOnlyTests:
     .byte .lobyte(strTuneDemo), .hibyte(strTuneDemo)
     ; The Sound library's stereo demo
     .byte .lobyte(strStereoDemo), .hibyte(strStereoDemo)
-    ; The Hangman game, with the Screen and Sound libraries
+.endif
+.if TESTSET = 0 || TESTSET = 7
+    ; The Hangman game, with the Screen and Sound libraries: a program
+    ; and three units, which runCompiler compiles to TPUs first. Set 3's
+    ; disk has no room for them.
     .byte .lobyte(strHangman), .hibyte(strHangman)
 .endif
 .if TESTSET = 5
     ; The telnet example, with the Net library
     .byte .lobyte(strTelnet), .hibyte(strTelnet)
+    ; The Screen library's demo
+    .byte .lobyte(strScreenDemo), .hibyte(strScreenDemo)
 .endif
 .if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
     ; Ends with an error from the overlay manager. ovltest.sh runs it.

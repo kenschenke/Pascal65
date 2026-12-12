@@ -4,6 +4,11 @@
          programs to use the unit.
     NEW: Work disks introduced
     NEW: The comparison operators compare strings, in PETSCII order
+    NEW: Hangman is split into a program and three units, in
+         examples/hangman
+    NEW: Constants no longer use the runtime stack: a constant's value
+         is written where it's used, so programs have more stack and
+         are smaller
     FIX: A program's heap could hand out memory it uses for its own
          records, after the first block was freed or for a very large
          request, instead of reporting out of memory
@@ -32,6 +37,9 @@
     FIX: An array or record after a record field in a record was at the
          wrong offset, so indexing it could be a range error
     NEW: The cursor now blinks in the editor.
+    FIX: Fix expression binary type evaluation when one operand is a constant
+    NEW: Update the screen library to incorporate the MEGA65's VIC-IV screen capabilities.
+         Also adds fonts, screenblocks, and textmode libraries.
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing

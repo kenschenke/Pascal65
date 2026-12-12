@@ -57,6 +57,10 @@ lblBuf: .res LBLMAX+1
     jsr dumpString
     rts
 
+:   cmp #IC_PST
+    bne :+
+    jmp dumpPString
+
 :   cmp #IC_VDR
     bne :+
     jsr dumpVar
@@ -221,6 +225,18 @@ L1: jsr CHRIN
     bne L1
 
 L2: rts
+.endproc
+
+; A String constant (IC_PST): as a string, without its length byte
+.proc dumpPString
+    jsr CHRIN
+    beq DN
+    sta strlen
+    jsr CHRIN               ; The length byte
+    dec strlen
+    beq DN
+    jmp dumpString::L1
+DN: rts
 .endproc
 
 .proc dumpNumber

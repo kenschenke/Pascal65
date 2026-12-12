@@ -31,6 +31,7 @@
 ;   19. Arithmetic between two constants
 ;   20. String comparisons
 ;   21. Record and array assignment
+;   22. A named constant wider than the variable it's added to
 
 .include "asmlib.inc"
 .include "cbm_kernal.inc"
@@ -39,7 +40,7 @@
 
 .import runTest, logError, printLine
 
-NUM_TESTS = 21
+NUM_TESTS = 22
 
 ; Only some of the tests can be run:
 ; make test TESTSEL="-D FIRST_TEST=n -D LAST_TEST=m"

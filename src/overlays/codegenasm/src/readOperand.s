@@ -63,6 +63,8 @@ strbuf: .res MAX_LINE_LENGTH+1
     beq readString
     cmp #IC_STR
     beq readString
+    cmp #IC_PST             ; Its length byte is the first character
+    beq readString
     cmp #IC_VDR
     beq read4
     cmp #IC_VDW

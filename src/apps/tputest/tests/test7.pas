@@ -1,5 +1,5 @@
 (* Test 7 - A unit that uses a unit loaded from its TPU
-TPU 1 7 0 xxxx dee8
+TPU 1 8 0 xxxx dee8
 USE system bf05
 USE test2 1f5f
 INT 188 9

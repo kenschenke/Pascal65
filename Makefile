@@ -12,7 +12,11 @@ BINTARGETDIR := $(BINDIR)/$(TARGET)
 D81FILE := $(BINTARGETDIR)/$(PROGRAM).d81
 # The Hangman game's own disk (see the hangman target)
 HANGMAND81 := $(BINTARGETDIR)/hangman.d81
-HANGMANPRG := examples/hangman.prg
+HANGMANDIR := examples/hangman
+HANGMANPRG := $(HANGMANDIR)/hangman.prg
+# The game's program and units, on the disk to compile it again
+HANGMANSRC := hangman hmgame hmsound hmdraw
+HANGMANTXT := $(addsuffix .petscii,$(HANGMANSRC))
 # The disks the run and runwork targets mount on unit 9: a blank one, and
 # a work disk with its marker (see mkmarker.py)
 BLANKD81 := $(BINTARGETDIR)/blank.d81
@@ -21,6 +25,9 @@ WORKMARKER := $(BINTARGETDIR)/p65work
 MKMARKER := src/shared/mkmarker.py
 RUNTIMEDIR := src/lib/runtime
 SCREENLIBDIR := src/lib/screen
+SCREENBLOCKSDIR := src/lib/screenblocks
+FONTSDIR := src/lib/fonts
+TEXTMODEDIR := src/lib/textmode
 SPRITESDIR := src/lib/sprites
 SPRITEMOVEDIR := src/lib/spritemove
 SYSTEMLIBDIR := src/lib/system
@@ -52,6 +59,9 @@ HDRFILES := $(wildcard src/lib/hdr/*.hdr)
 # The runtime core and package files (RUNTIME, RTWRITE)
 include $(RUNTIMEDIR)/rtfiles.mk
 SCREENLIB = $(SCREENLIBDIR)/bin/$(TARGET)/screen
+SCREENBLOCKSLIB = $(SCREENBLOCKSDIR)/bin/$(TARGET)/screenblocks
+FONTSLIB = $(FONTSDIR)/bin/$(TARGET)/fonts
+TEXTMODELIB = $(TEXTMODEDIR)/bin/$(TARGET)/textmode
 SPRITESLIB = $(SPRITESDIR)/bin/$(TARGET)/sprites
 SPRITEMOVELIB = $(SPRITEMOVEDIR)/bin/$(TARGET)/spritemove
 SYSTEMLIB = $(SYSTEMLIBDIR)/bin/$(TARGET)/system
@@ -85,6 +95,9 @@ BINFILES += $(COMPILER)
 BINFILES += $(TOKENIZER)
 BINFILES += $(PARSER)
 BINFILES += $(SCREENLIB)
+BINFILES += $(SCREENBLOCKSLIB)
+BINFILES += $(FONTSLIB)
+BINFILES += $(TEXTMODELIB)
 BINFILES += $(SPRITESLIB)
 BINFILES += $(SPRITEMOVELIB)
 BINFILES += $(SYSTEMLIB)
@@ -106,15 +119,24 @@ BINFILES += $(THEMES)
 BINFILES += $(WORKDISK)
 BINFILES += $(MKHDR)
 
-TXTFILES := help.petscii title.petscii abortmsgs.petscii errormsgs.petscii runtimemsgs.petscii system.petscii screen.petscii time.petscii screendemo.petscii fivedice.petscii license.petscii bubbles.petscii sprites.petscii spritemove.petscii sound.petscii sfxdemo.petscii tunedemo.petscii stereodemo.petscii net.petscii telnet.petscii
+TXTFILES := help.petscii title.petscii abortmsgs.petscii errormsgs.petscii runtimemsgs.petscii system.petscii screen.petscii screenblocks.petscii fonts.petscii textmode.petscii time.petscii screendemo.petscii fivedice.petscii license.petscii bubbles.petscii sprites.petscii spritemove.petscii sound.petscii sfxdemo.petscii tunedemo.petscii stereodemo.petscii net.petscii telnet.petscii
 
-all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(TIMELIB) $(SOUNDLIB) $(NETLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81)
+all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(SCREENBLOCKSLIB) $(FONTSLIB) $(TEXTMODELIB) $(TIMELIB) $(SOUNDLIB) $(NETLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81)
 
 help.petscii: src/shared/help.txt
 	dos2unix < src/shared/help.txt | petcat -w2 -text -o help.petscii
 
 screen.petscii: $(SCREENLIBDIR)/screen.pas
 	dos2unix < $(SCREENLIBDIR)/screen.pas | petcat -w2 -text -o screen.petscii
+
+screenblocks.petscii: $(SCREENBLOCKSDIR)/screenblocks.pas
+	dos2unix < $(SCREENBLOCKSDIR)/screenblocks.pas | petcat -w2 -text -o screenblocks.petscii
+
+fonts.petscii: $(FONTSDIR)/fonts.pas
+	dos2unix < $(FONTSDIR)/fonts.pas | petcat -w2 -text -o fonts.petscii
+
+textmode.petscii: $(TEXTMODEDIR)/textmode.pas
+	dos2unix < $(TEXTMODEDIR)/textmode.pas | petcat -w2 -text -o textmode.petscii
 
 screendemo.petscii: examples/screendemo.pas
 	dos2unix < examples/screendemo.pas | petcat -w2 -text -o screendemo.petscii
@@ -193,6 +215,15 @@ compiler:
 
 $(SCREENLIB):
 	cd $(SCREENLIBDIR) && $(MAKE) TARGET=$(TARGET)
+
+$(SCREENBLOCKSLIB):
+	cd $(SCREENBLOCKSDIR) && $(MAKE) TARGET=$(TARGET)
+
+$(FONTSLIB):
+	cd $(FONTSDIR) && $(MAKE) TARGET=$(TARGET)
+
+$(TEXTMODELIB):
+	cd $(TEXTMODEDIR) && $(MAKE) TARGET=$(TARGET)
 
 $(SPRITESLIB):
 	cd $(SPRITESDIR) && $(MAKE) TARGET=$(TARGET)
@@ -287,6 +318,9 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 	-write $(MKHDR) mkhdr,prg \
 	$(RTWRITE) \
 	-write $(SCREENLIB) screen.lib,prg \
+	-write $(SCREENBLOCKSLIB) screenblocks.lib,prg \
+	-write $(FONTSLIB) fonts.lib,prg \
+	-write $(TEXTMODELIB) textmode.lib,prg \
 	-write $(SPRITESLIB) sprites.lib,prg \
 	-write $(SPRITEMOVELIB) spritemove.lib,prg \
 	-write $(SYSTEMLIB) system.lib,prg \
@@ -301,6 +335,9 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 	-write src/lib/loadprog/bin/$(TARGET)/loadprog loadprog,prg \
 	-write help.petscii help.txt,seq \
 	-write screen.petscii screen.pas,seq \
+	-write screenblocks.petscii screenblocks.pas,seq \
+	-write fonts.petscii fonts.pas,seq \
+	-write textmode.petscii textmode.pas,seq \
 	-write screendemo.petscii screendemo.pas,seq \
 	-write fivedice.petscii fivedice.pas,seq \
 	-write time.petscii time.pas,seq \
@@ -322,28 +359,28 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 
 # The Hangman game's disk, apart from the compiler's. It boots the intro,
 # which loads the game. The game is compiled in the emulator (it's static,
-# so it doesn't need runtimeN) and copied to examples/hangman.prg. The
+# so it doesn't need runtimeN) and copied to examples/hangman. The
 # libraries and runtime files are there to compile it again.
 hangman: $(HANGMAND81)
 
 .PHONY: hangman
 
-hangman-autoboot.prg: examples/hangman-autoboot.bas
-	dos2unix < examples/hangman-autoboot.bas | petcat -w65 -o hangman-autoboot.prg
+hangman-autoboot.prg: $(HANGMANDIR)/hangman-autoboot.bas
+	dos2unix < $< | petcat -w65 -o hangman-autoboot.prg
 
-hangman.petscii: examples/hangman.pas
-	dos2unix < examples/hangman.pas | petcat -w2 -text -o hangman.petscii
+$(HANGMANTXT): %.petscii: $(HANGMANDIR)/%.pas
+	dos2unix < $< | petcat -w2 -text -o $@
 
-words.petscii: examples/words.txt
-	dos2unix < examples/words.txt | petcat -w2 -text -o words.petscii
+words.petscii: $(HANGMANDIR)/words.txt
+	dos2unix < $< | petcat -w2 -text -o words.petscii
 
-$(HANGMAND81): $(HANGMANPRG) hangman-autoboot.prg hangman.petscii \
+$(HANGMAND81): $(HANGMANPRG) hangman-autoboot.prg $(HANGMANTXT) \
 		words.petscii $(SCREENLIB) $(SOUNDLIB) $(RUNTIME) | $(BINTARGETDIR)
 	c1541 -format hangman,8a d81 $(HANGMAND81) \
 	-write hangman-autoboot.prg autoboot.c65,prg \
 	-write $(HANGMANPRG) hangman,prg \
 	-write words.petscii words,seq \
-	-write hangman.petscii hangman.pas,seq \
+	$(foreach t,$(HANGMANSRC),-write $(t).petscii $(t).pas,seq) \
 	-write $(SCREENLIB) screen.lib,prg \
 	-write $(SOUNDLIB) sound.lib,prg \
 	$(RTWRITE)
@@ -364,7 +401,7 @@ clean:
 	$(RM) $(THEMESDEF)
 	$(RM) $(D81FILE)
 	$(RM) $(BLANKD81) $(WORKD81) $(WORKMARKER)
-	$(RM) $(HANGMAND81) hangman-autoboot.prg hangman.petscii words.petscii
+	$(RM) $(HANGMAND81) hangman-autoboot.prg $(HANGMANTXT) words.petscii
 
 RUNDEPS = $(RUNTIME) editorapp compiler $(SYSTEMLIB) $(SCREENLIB) $(ASMLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(BINTARGETDIR) $(D81FILE)
 

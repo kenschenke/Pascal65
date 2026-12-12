@@ -19,17 +19,34 @@ Const
     IntK = -500;
     BigK = 100000;
     NegBigK = -100000;
+    EmptyConst = '';
 
 Var
 	anyErrors : Boolean;
     errList : String;
     s : ShortInt;
+    str : String;
 
 Procedure Error(num : Integer);
 Begin
     Writeln('Constants (', num, ')');
     anyErrors := true;
     If Length(errList) < 60 Then errList := errList + WriteStr(' ', num);
+End;
+
+// A String parameter is a copy of its argument
+Function CopyLen(t : String) : Integer;
+Begin
+    t[1] := 'J';
+    CopyLen := Length(t);
+End;
+
+// A routine's own constant
+Function LocalConst : Integer;
+Const
+    Local = 77;
+Begin
+    LocalConst := Local + 1;
 End;
 
 Procedure ReportFailure;
@@ -80,6 +97,23 @@ Begin
     If IntK + BigK <> 99500 Then Error(19);
     If WordK + NegBigK <> -98766 Then Error(20);
     If NegBigK + WordK <> -98766 Then Error(21);
+
+    // A String constant in each use
+    str := StrConst;
+    If str <> 'Hello World' Then Error(22);
+    If StrConst + '!' <> 'Hello World!' Then Error(23);
+    If '>' + StrConst <> '>Hello World' Then Error(24);
+    If CopyLen(StrConst) <> 11 Then Error(25);
+    If StrConst <> 'Hello World' Then Error(26);
+    If Length(StrConst) <> 11 Then Error(27);
+    If (StrConst[1] <> 'H') Or (StrConst[11] <> 'd') Then Error(28);
+    If Not (StrConst < 'Hello Worle') Then Error(29);
+    If Not ('Hello' < StrConst) Then Error(30);
+    If WriteStr(StrConst, '.') <> 'Hello World.' Then Error(31);
+    If Length(EmptyConst) <> 0 Then Error(32);
+    str := EmptyConst;
+    If str <> '' Then Error(33);
+    If LocalConst <> 78 Then Error(34);
 
     If anyErrors Then ReportFailure;
 End.

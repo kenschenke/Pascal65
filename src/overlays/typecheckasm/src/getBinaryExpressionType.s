@@ -371,7 +371,12 @@ DN: rts
     bne :+
     lda #4
     bra DN
-:   lda #0
+    ; A named constant: the size of its type. Without this its size was
+    ; 0, and Big + w with Big = $FF80000 and w a Word was a Word.
+:   ldz #expr::evalTypeKind
+    nop
+    lda (ptr1),z
+    jsr getExprSizeAndSign
 DN: sta literalSize
     rts
 .endproc
