@@ -69,6 +69,8 @@ strLibTest2: .asciiz "libtest2"
 strSoundTest: .asciiz "soundtest"
 strScreenTest: .asciiz "screentest"
 strScreenTest2: .asciiz "screentest2"
+strBlocksTest: .asciiz "blockstest"
+strBlocksTest2: .asciiz "blockstest2"
 strSoundFx: .asciiz "soundfx"
 strSoundSeq: .asciiz "soundseq"
 strIrqCb: .asciiz "irqcb"
@@ -150,6 +152,13 @@ tests:
     ; other program's chain target.
     .byte .lobyte(strManyConsts), .hibyte(strManyConsts)
     .byte .lobyte(strUnitConsts), .hibyte(strUnitConsts)
+.endif
+.if TESTSET = 0 || TESTSET = 5
+    ; The ScreenBlocks library, with Screen. Only set 5's disk has it.
+    ; Two programs: one ran the compiler out of memory.
+    ; First, so adding it changed no other program's chain target.
+    .byte .lobyte(strBlocksTest), .hibyte(strBlocksTest)
+    .byte .lobyte(strBlocksTest2), .hibyte(strBlocksTest2)
 .endif
 .if TESTSET = 0 || TESTSET = 5
     ; The Screen library, with the dynamic runtime. Set 3's disk has no

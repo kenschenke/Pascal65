@@ -147,6 +147,14 @@ nav:
     - WhereX: screen/wherex.md
     - WhereY: screen/wherey.md
     - Window: screen/window.md
+  - ScreenBlocks Library:
+    - Introduction: screenblocks/intro.md
+    - ColorRect: screenblocks/colorrect.md
+    - DrawBox: screenblocks/drawbox.md
+    - FillRect: screenblocks/fillrect.md
+    - RestoreRect: screenblocks/restorerect.md
+    - SaveRect: screenblocks/saverect.md
+    - ScrollRect: screenblocks/scrollrect.md
   - Sound Library:
     - Introduction: sound/intro.md
     - Notes: sound/notes.md

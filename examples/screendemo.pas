@@ -1,6 +1,6 @@
 Program ScreenDemo;
 
-Uses Screen;
+Uses Screen, ScreenBlocks;
 
 Const
     UpperLeft = $e9;
@@ -180,6 +180,39 @@ Begin
     End;
 End;
 
+// ScreenBlocks: a box, colour, a popup saved and restored, and scrolling
+Procedure ShowBlocks;
+Var
+    saved : Word;
+    n : Byte;
+Begin
+    DrawBox(3, 6, 39, 20, 14);  // Around the logo
+    For n := 1 To 6 Do Begin    // The grid changes colour
+        ColorRect(25, 17, 8, 8, n + 1);
+        For col := 1 To 10 Do WaitVBlank;
+    End;
+
+    saved := SaveRect(48, 7, 28, 7);
+    FillRect(48, 7, 28, 7, ' ');
+    ColorRect(48, 7, 28, 7, 1);
+    DrawBox(48, 7, 28, 7, 7);
+    SetTextColor(1);
+    DrawText(50, 9, 'a popup over the text');
+    DrawText(50, 11, 'press a key to close it');
+    ch := GetKey;
+    RestoreRect(saved);
+
+    // The logo slides right inside the box, and back
+    For n := 1 To 3 Do Begin
+        ScrollRect(4, 7, 37, 18, ScrollRight);
+        For col := 1 To 5 Do WaitVBlank;
+    End;
+    For n := 1 To 3 Do Begin
+        ScrollRect(4, 7, 37, 18, ScrollLeft);
+        For col := 1 To 5 Do WaitVBlank;
+    End;
+End;
+
 Begin
     SetBackgroundColor(0);  // Black
     SetBorderColor(0);      // Black
@@ -224,6 +257,7 @@ Begin
     ShowWindow;
     CountBlocks;
     Bounce;
+    ShowBlocks;
 
     SetTextColor(1);
     GotoXY(45, 20);

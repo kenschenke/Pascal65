@@ -15,7 +15,7 @@
 EMU=${XMEGA65:-xmega65}
 LIMIT=${TEST_TIMEOUT:-300}
 MODE=$1
-UNITS="system screen sprites spritemove time sound net"
+UNITS="system screen sprites spritemove time sound net screenblocks"
 BIN=bin/mega65
 HDRDIR=../../lib/hdr
 FAILED=0

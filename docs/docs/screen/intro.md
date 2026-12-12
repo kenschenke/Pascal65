@@ -41,6 +41,9 @@ underline to the text the library draws.
 and *DrawTextRaw* take screen codes. *GetChar*, *GetCharRaw* and
 *GetColor* read a cell back.
 
+The **ScreenBlocks** library fills, colors, scrolls, boxes, saves and
+restores rectangles of the screen, in the same rows, columns and window.
+
 ## Timing
 
 *WaitVBlank* and *WaitRaster* wait for the raster to reach a line, to
