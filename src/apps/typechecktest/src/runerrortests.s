@@ -44,7 +44,7 @@
 
 .import runErrorTest, logExpectedWarning, logExpectedError, printLine
 
-NUM_TESTS = 26
+NUM_TESTS = 27
 
 ; Only some of the tests can be run:
 ; make test TESTSEL="-D FIRST_ERROR_TEST=n -D LAST_ERROR_TEST=m"

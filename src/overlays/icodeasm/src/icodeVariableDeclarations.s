@@ -49,7 +49,7 @@ lblLibDecl: .asciiz "libdecl"
 ; Number of variables returned in A
 ;
 ; The storage is what a routine's cleanup frees its locals from: a byte
-; for each constant and variable, and four for each one's declaration,
+; for each variable, and four for each one's declaration,
 ; plus one entry for a declaration after the last of them. The caller
 ; sizes it (countLocals in icodeRoutineDeclaration). Null pointers mean
 ; nothing is recorded: a program's and a unit's variables are never freed.
@@ -82,11 +82,11 @@ L1: ldz #declPtrOffset
     taz
     jsr storeLocalDeclValue
 
+    ; A constant has no slot: its value is written where it's read
+    ; (constValue in icodeExpr.s).
     ldz #decl::kind
     nop
     lda (ptr1),z
-    cmp #DECL_CONST
-    beq L2
     cmp #DECL_VARIABLE
     beq L2
     jmp NX
@@ -199,13 +199,6 @@ L3: ldz #declPtrOffset
     nop
     lda (ptr1),z
     beq L4
-    ; Only a variable has a slot in the library's jump table
-    ; (processJumpTable in codegen). A constant has none.
-    ldz #decl::kind
-    nop
-    lda (ptr1),z
-    cmp #DECL_VARIABLE
-    bne L4
     ; Write the address of this library declaration
     ; to the library's jump table.
     jsr libraryDecl
@@ -518,11 +511,6 @@ L1: jsr icodeOper1Int
     ldz #declPtrOffset
     jsr loadStackValue
     stq ptr1
-    ldz #decl::kind
-    nop
-    lda (ptr1),z
-    cmp #DECL_CONST
-    beq L1
     ldz #decl::value
     neg
     neg

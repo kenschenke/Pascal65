@@ -1,5 +1,5 @@
 (* Test 13 - An overlay unit that calls another overlay unit
-TPU 1 7 1 xxxx 7970
+TPU 1 8 1 xxxx 7970
 USE system bf05
 USE test11 ad0f
 INT 1c2 a

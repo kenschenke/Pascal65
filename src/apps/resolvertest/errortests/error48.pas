@@ -1,6 +1,6 @@
 // Resolver Error Test 48
-// A routine with 257 slots: two parameters, a constant and 254
-// variables. A routine's scope holds at most 256 slots too.
+// A routine with 257 slots: two parameters and 255 variables. Its
+// constant takes no slot. A routine's scope holds at most 256 slots.
 
 Program Test;
 
@@ -33,7 +33,7 @@ Var
     v220, v221, v222, v223, v224, v225, v226, v227, v228, v229 : Integer;
     v230, v231, v232, v233, v234, v235, v236, v237, v238, v239 : Integer;
     v240, v241, v242, v243, v244, v245, v246, v247, v248, v249 : Integer;
-    v250, v251, v252 : Integer;
+    v250, v251, v252, v253 : Integer;
     Extra : Integer; // Error
 Begin
 End;

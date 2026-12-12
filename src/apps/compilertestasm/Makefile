@@ -38,7 +38,7 @@ FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
 FIRSTTEST5 := screentest
 FIRSTTEST6 := ovlptr
-FIRSTTEST7 := recassign
+FIRSTTEST7 := manyconsts
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
 # compiler, overlays, libraries and runtime are on the system disk (unit
 # 8), and the sources, the marker and runtimeN on the work disk, where
@@ -185,10 +185,17 @@ endif
 ifeq ($(TESTSET),$(ASSIGNSET))
 HANGMANWRITE = $(foreach t,$(HANGMANSRC),-write $(t).petscii $(t).pas$(comma)seq)
 endif
+# The constant tests (plans/constslots.md) and their units, in set 7,
+# whose disk has room for them
+CONSTPAS = manyconsts mcunit unitconsts ucunit
+ifeq ($(TESTSET),$(ASSIGNSET))
+CONSTWRITE = $(foreach t,$(CONSTPAS), \
+	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
+endif
 SRCWRITE =$(foreach t,$(COMMONPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
 	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE) \
-	$(HANGMANWRITE)
+	$(HANGMANWRITE) $(CONSTWRITE)
 # A work set's sources are on the work disk, with wdsearch's unit, and
 # the system disk has the other wdunit.pas, which must not be found
 ifdef WORKSET

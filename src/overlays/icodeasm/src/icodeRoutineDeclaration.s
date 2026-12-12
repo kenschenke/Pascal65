@@ -334,7 +334,7 @@ DN: ldz #localVarsOffset
 
 ; This routine returns in A/X the number of entries the cleanup storage
 ; needs for the declarations starting with the one in Q: one for each
-; constant and variable, and one more for a declaration after the last of
+; variable, and one more for a declaration after the last of
 ; them (icodeVariableDeclarations clears an entry for every declaration).
 .proc countLocals
     stq ptr1
@@ -349,11 +349,9 @@ L1: ldq ptr1
     ldz #decl::kind
     nop
     lda (ptr1),z
-    cmp #DECL_CONST
-    beq :+
-    cmp #DECL_VARIABLE
+    cmp #DECL_VARIABLE      ; a constant has no slot
     bne NX
-:   inc intOp1
+    inc intOp1
     bne NX
     inc intOp1+1
 NX: ldz #decl::next

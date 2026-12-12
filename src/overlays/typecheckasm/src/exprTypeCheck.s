@@ -1520,7 +1520,22 @@ copyField:
     lda #leftTypeOffset
     jsr calcTypeBlockAddr
     stq ptr2
-    ldz #type::kind
+    ; A constant has no slot (its value is written where it's read), so
+    ; it has no address.
+    ldz #type::flags
+    nop
+    lda (ptr2),z
+    and #TYPE_FLAG_ISCONST
+    beq :+
+    lda #errInvalidIdentifierUsage
+    jsr typeCheckError
+    ldz #typePtrOffset          ; typeCheckError changes ptr1 and ptr2
+    jsr loadStackValue
+    stq ptr1
+    lda #leftTypeOffset
+    jsr calcTypeBlockAddr
+    stq ptr2
+:   ldz #type::kind
     nop
     lda (ptr2),z
     cmp #TYPE_PROCEDURE

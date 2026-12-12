@@ -369,11 +369,11 @@ L1: ldz #decl::node
     nop
     lda (ptr1),z
     stq ptr3
+    ; Only a variable has a slot. A constant's value is written where
+    ; it's read (constValue in icode), so it needs none.
     ldz #decl::kind
     nop
     lda (ptr1),z
-    cmp #DECL_CONST
-    beq L2
     cmp #DECL_VARIABLE
     beq L2
     bra L3

@@ -61,7 +61,7 @@ setIcodeGlobalSlots = ICODE_BASE + 18   ; the program's level 1 slots in A/X
 ; generation makes the overlay's number the import "name.ovl".
 ICODE_MAGIC0 = $49      ; "IC", as numbers so no charmap changes them
 ICODE_MAGIC1 = $43
-ICODE_VERSION = 7
+ICODE_VERSION = 8
 ICODE_HDR_SLOTS = 7     ; the header's offset of the level 1 slots
 ICODE_KIND_PROGRAM = 0
 ICODE_KIND_UNIT = 1

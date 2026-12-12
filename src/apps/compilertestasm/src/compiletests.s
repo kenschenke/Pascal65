@@ -110,6 +110,8 @@ strSfxDemo: .asciiz "sfxdemo"
 strTuneDemo: .asciiz "tunedemo"
 strStereoDemo: .asciiz "stereodemo"
 strHangman: .asciiz "hangman"
+strManyConsts: .asciiz "manyconsts"
+strUnitConsts: .asciiz "unitconsts"
 strDone: .asciiz "done"
 strTooLarge: .asciiz "toolarge"
 strTooManyVars: .asciiz "toomanyvars"
@@ -141,6 +143,14 @@ TESTSET = 0
 .endif
 
 tests:
+.if TESTSET = 0 || TESTSET = 7
+    ; Constants have no slots (plans/constslots.md): 300 of them in a
+    ; program and a unit, and a unit's of each kind read from its TPU.
+    ; Set 7's disk has room for them. First, so adding them changed no
+    ; other program's chain target.
+    .byte .lobyte(strManyConsts), .hibyte(strManyConsts)
+    .byte .lobyte(strUnitConsts), .hibyte(strUnitConsts)
+.endif
 .if TESTSET = 0 || TESTSET = 5
     ; The Screen library, with the dynamic runtime. Set 3's disk has no
     ; room for it. First, so adding it changed no other program's chain

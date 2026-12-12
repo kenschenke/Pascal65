@@ -1,14 +1,14 @@
 (* Test 6 - A unit that uses test 1
-TPU 1 7 0 xxxx 7f4f
+TPU 1 8 0 xxxx 7f4f
 USE system bf05
-USE test1 9652
+USE test1 efa0
 INT 211 d
 COD 130
 HDR UNIT test6 0 0 1
 IMP LIB system 22
    RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
 IMP TPU test1
-FRM test1 4
+FRM test1 3
 LOC LBL test6.0
 NEW IWS 4
 DIR LBL test6.2
@@ -19,7 +19,7 @@ ASF IBS 2
 JSR LBL test1.4 IBS 2 IBS 0
 LOC LBL xxxxx
 POF IBS 0 IBS 0
-PSH VDR 4 1 1 test1
+PSH VDR 4 1 0 test1
 PSH VDR 14 1 0
 PSH IBS 2
 ADD IBS 3 IBS 3 IBS 3

@@ -843,12 +843,9 @@ RD: jmp DN
     beq L4
     cmp #DECL_CONST
     bne NC
-    ; A constant's value is written where it's read (constValue). Its
-    ; address (@) is still its slot's.
-    ldz #isReadOffset
-    nop
-    lda (stackPointer),z
-    beq L4
+    ; A constant's value is written where it's read (constValue). It has
+    ; no slot, so it has no address: the type checker refuses @ of one,
+    ; a Var argument and an assignment to one.
     jsr constValue
     jmp DN
     ; A routine. One with no code is in a library or a unit loaded from

@@ -1,5 +1,5 @@
 (* Test 8 - A unit that uses a unit with only a TPU
-TPU 1 7 0 xxxx b31
+TPU 1 8 0 xxxx b31
 USE system bf05
 USE tpucrc e8f0
 INT e4 5
