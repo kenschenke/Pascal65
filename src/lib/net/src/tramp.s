@@ -13,7 +13,8 @@
 ; TRAMP, below $2000: netInit copies it there. $1600-$1EFF is the program's
 ; (prgChain.s). The chain loader and its name end below $1800, the exit stub
 ; and the chain loader are only written once the program has ended, and
-; RTERR_RECORD is at $1EFA.
+; RTERR_RECORD is at $1EFA. The shared library area (libshared.inc) is
+; below it, at $1D00-$1DFF.
 ;
 ; The KERNAL's SYS map is MAPLO $E000 (offset 0, $2000-$7FFF enabled) and
 ; MAPHI $8300 ($E000-$FFFF from $30000). A compiled program never changes
@@ -30,11 +31,13 @@
 
 .p4510
 
+.include "libshared.inc"
+
 .export netInstallTramp, netFarCall
 .export trA, trX, trY, trZ, trP, trFilename
 .exportzp TR_FILENAME_LEN
 
-TRAMP = $1E00
+TRAMP = NET_TRAMP
 
 .code
 

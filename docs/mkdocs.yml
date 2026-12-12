@@ -210,6 +210,13 @@ nav:
     - SpriteSize: sprites/spritesize.md
   - SpriteMove Library:
     - SpriteMove: spritemove/spritemove.md
+  - TextMode Library:
+    - Introduction: textmode/intro.md
+    - SetCharScale: textmode/setcharscale.md
+    - SetDrawPage: textmode/setdrawpage.md
+    - SetFineScroll: textmode/setfinescroll.md
+    - SetTextSize: textmode/settextsize.md
+    - ShowPage: textmode/showpage.md
   - Time Library:
     - GetDateTime: time/getdatetime.md
     - GetTicks: time/getticks.md
@@ -224,6 +231,8 @@ nav:
     - Writing Routines: libraries/routines.md
     - Calling Pascal Routines: libraries/calls.md
     - Memory Heap: libraries/memheap.md
+    - Library Memory: libraries/memory.md
+    - Shared Library Area: libraries/shared.md
     - Demo Library: libraries/demolib.md
   - Runtime Library:
     - Introduction: runtime/intro.md

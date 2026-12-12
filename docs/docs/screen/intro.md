@@ -47,6 +47,10 @@ restores rectangles of the screen, in the same rows, columns and window.
 The **Fonts** library selects the ROM fonts and defines and loads fonts
 in RAM. *SetLowerCase* and *SetUpperCase* switch the case of any of them.
 
+The **TextMode** library shows text sizes of your own, larger
+characters, smooth scrolling and a second page. The drawing routines
+follow its size, and draw on the page it chooses.
+
 ## Timing
 
 *WaitVBlank* and *WaitRaster* wait for the raster to reach a line, to

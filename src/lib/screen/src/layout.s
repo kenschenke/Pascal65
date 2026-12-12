@@ -11,9 +11,12 @@
 
 ; No routine knows a mode by name. syncLayout reads where screen and colour
 ; RAM are, the bytes per row and the size from the VIC-IV's registers, so
-; the library follows whatever the KERNAL (or a program) set.
+; the library follows whatever the KERNAL (or a program) set. While the
+; TextMode library has set a draw page (libshared.inc), screen and colour
+; RAM are the draw page's, which needn't be the page shown.
 
 .include "runtime.inc"
+.include "libshared.inc"
 
 .p4510
 
@@ -81,7 +84,21 @@ C2: sta numCols
     lda #$0f
     sta colBase+3
 
-    lda LINESTEP
+    ; The draw page, if TextMode set one: its screen RAM and colour offset
+    lda LS_TM_FLAGS
+    and #LS_TM_DRAWPAGE
+    beq C3
+    ldx #3
+:   lda LS_TM_SCR,x
+    sta scrBase,x
+    dex
+    bpl :-
+    lda LS_TM_COL
+    sta colBase
+    lda LS_TM_COL+1
+    sta colBase+1
+
+C3: lda LINESTEP
     sta lineStep
     lda LINESTEP+1
     sta lineStep+1

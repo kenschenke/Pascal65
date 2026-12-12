@@ -9,17 +9,21 @@
 ; license that can be found in the LICENSE file or at
 ; https://opensource.org/licenses/MIT
 
+.include "libshared.inc"
+
 .export initScreenLibrary, cleanupScreenLibrary
 
 .import textColor, attrs, reverse, resetCase, restoreCase
 .import initCursor, cursorOff, initWindow, restoreWindow
 
 ; The loader zeros the library's BSS, but a program run again from memory
-; finds it as the last run left it.
+; finds it as the last run left it. A draw page a crashed program left in
+; the shared library area isn't trusted (libshared.inc).
 .proc initScreenLibrary
     lda #1
     sta textColor
     lda #0
+    sta LS_TM_FLAGS
     sta reverse
     sta attrs
     jsr initCursor

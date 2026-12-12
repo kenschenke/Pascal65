@@ -17,6 +17,8 @@
 
 .export reverse
 
+.include "libshared.inc"
+
 .segment "JMPTBL"
 
 jmp initBlocks
@@ -32,9 +34,12 @@ jmp restoreRect
 
 ; The library keeps nothing between calls: each routine reads the layout
 ; and the window again, the cursor is put back as each routine found it,
-; and a saved rectangle is a block in the program's heap. So init and
-; cleanup have nothing to do.
+; and a saved rectangle is a block in the program's heap. So cleanup has
+; nothing to do, and init only clears a draw page a crashed program left
+; in the shared library area (libshared.inc), which syncLayout reads.
 initBlocks:
+    lda #0
+    sta LS_TM_FLAGS
 cleanupBlocks:
     rts
 

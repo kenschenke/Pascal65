@@ -1,6 +1,6 @@
 Program ScreenDemo;
 
-Uses Screen, ScreenBlocks, Fonts;
+Uses Screen, ScreenBlocks, Fonts, TextMode;
 
 Const
     UpperLeft = $e9;
@@ -233,6 +233,53 @@ Begin
     End;
 End;
 
+// TextMode: the screen sways a pixel at a time, the text grows wider,
+// and a second page is drawn unseen, then shown
+Procedure ShowTextMode;
+Var
+    n, x : Byte;
+Begin
+    For n := 1 To 3 Do Begin
+        For x := 0 To 7 Do Begin
+            WaitVBlank;
+            WaitVBlank;
+            SetFineScroll(x, x);
+        End;
+        For x := 7 DownTo 0 Do Begin
+            WaitVBlank;
+            WaitVBlank;
+            SetFineScroll(x, x);
+        End;
+    End;
+    SetCharScale(2, 1);
+    For n := 1 To 90 Do WaitVBlank;
+    SetCharScale(1, 1);
+
+    // Nothing may be printed while page 1 is shown
+    SetDrawPage(1);
+    FillRect(1, 1, 80, 25, ' ');
+    DrawBox(20, 8, 40, 9, 7);
+    SetTextColor(1);
+    DrawText(30, 12, 'page 1, drawn unseen');
+    ShowPage(1);
+    For n := 1 To 120 Do WaitVBlank;
+    ShowPage(0);
+    SetDrawPage(0);
+End;
+
+// A size of its own: 100 columns and 30 rows. Write can't follow it, but
+// the drawing routines do. The library puts the KERNAL's screen back when
+// the program ends.
+Procedure ShowSize;
+Begin
+    SetTextSize(100, 30);
+    DrawBox(1, 1, 100, 30, 14);
+    SetTextColor(1);
+    DrawText(33, 14, 'one hundred columns and thirty rows');
+    DrawText(42, 16, 'press a key to end');
+    ch := GetKey;
+End;
+
 Begin
     SetBackgroundColor(0);  // Black
     SetBorderColor(0);      // Black
@@ -279,6 +326,7 @@ Begin
     ShowFonts;
     Bounce;
     ShowBlocks;
+    ShowTextMode;
 
     SetTextColor(1);
     GotoXY(45, 20);
@@ -287,4 +335,5 @@ Begin
     ch := GetKey;
     CursorOff;
     ClearScreen;
+    ShowSize;
 End.
