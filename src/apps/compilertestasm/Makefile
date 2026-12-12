@@ -69,6 +69,11 @@ ASSIGNSET := 7
 # (src/lib/textmode), on a disk of its own, which keeps set 5's from
 # growing further.
 FONTSET := 8
+# Set 9 isn't one of the tests: the memstats target compiles its
+# programs with MEMSTATS, which records the heap after each stage of each
+# compile (memstats.s), and prints what each needed (memstats.py,
+# plans/compilermem.md). Its disk has every library and header.
+MEMSET := 9
 # ovltest.sh runs ovlfail, as each of these sets compiled it
 OVLTESTSETS := 1 $(OVLSET)
 # Set 3 also tests the dynamic runtime's loader (rtdyntest.sh)
@@ -134,7 +139,8 @@ OBJDUMPS = ovlcall.pob ovla.obj ovlb.obj ovlr.obj
 # match the layout their object files give (ovllayout.py)
 OVLLAYOUTS = ovlcall
 MKSTALE = $(BINTARGETDIR)/mkstale.tpu
-ifeq ($(filter $(TESTSET),2 3 5 $(OVLSET) $(ASSIGNSET) $(FONTSET)),)
+ifeq ($(filter $(TESTSET),2 3 5 $(OVLSET) $(ASSIGNSET) $(FONTSET) \
+	$(MEMSET)),)
 SET1WRITE = $(foreach t,$(SET1PAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
 	-write $(MKSTALE) mkstale.tpu$(comma)seq
@@ -144,7 +150,8 @@ SET3PAS = libtest2 soundtest soundfx soundseq irqcb soundcalls dynarraya \
 	dynarrayb dynarrayc \
 	rtpkgnone rtpkga rtpkgb rtpkgc rtdyn rtdyna rtdynb rterrexit \
 	strovf
-ifeq ($(filter $(TESTSET),1 2 4 5 $(OVLSET) $(ASSIGNSET) $(FONTSET)),)
+ifeq ($(filter $(TESTSET),1 2 4 5 $(OVLSET) $(ASSIGNSET) $(FONTSET) \
+	$(MEMSET)),)
 SET3WRITE = -write fivedice.petscii fivedice.pas$(comma)seq \
 	-write bubbles.petscii bubbles.pas$(comma)seq \
 	-write sfxdemo.petscii sfxdemo.pas$(comma)seq \
@@ -173,18 +180,18 @@ endif
 # assignment tests), set 6's only the overlay tests and set 7's only the
 # assignment tests and set 8's only the Fonts tests, each ending with
 # done
-ifneq ($(filter $(TESTSET),5 $(OVLSET) $(ASSIGNSET) $(FONTSET)),)
+ifneq ($(filter $(TESTSET),5 $(OVLSET) $(ASSIGNSET) $(FONTSET) $(MEMSET)),)
 COMMONPAS := done
 endif
-ifeq ($(filter $(TESTSET),2 3 4 5 $(ASSIGNSET) $(FONTSET)),)
+ifeq ($(filter $(TESTSET),2 3 4 5 $(ASSIGNSET) $(FONTSET) $(MEMSET)),)
 OVLWRITE = $(foreach t,$(OVLPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
-ifeq ($(filter $(TESTSET),1 2 3 4 5 $(ASSIGNSET) $(FONTSET)),)
+ifeq ($(filter $(TESTSET),1 2 3 4 5 $(ASSIGNSET) $(FONTSET) $(MEMSET)),)
 OVLWRITE += $(foreach t,$(OVLBIGPAS) $(OVLGEN), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
-ifeq ($(filter $(TESTSET),1 2 3 4 $(OVLSET) $(FONTSET)),)
+ifeq ($(filter $(TESTSET),1 2 3 4 $(OVLSET) $(FONTSET) $(MEMSET)),)
 ASSIGNWRITE = $(foreach t,$(ASSIGNPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
@@ -200,10 +207,32 @@ ifeq ($(TESTSET),$(ASSIGNSET))
 CONSTWRITE = $(foreach t,$(CONSTPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)
 endif
+# Set 9's programs (MEMSET): memnone, which uses no library, one for each
+# library, which uses it alone, and the largest programs. hangone is the
+# single-file Hangman of commit f10118aa (plans/compilermem.md).
+MEMPAS = memnone memscreen memblocks memfonts memtmode memsound memsprite \
+	memspmove memnet memtime hangone
+TIMELIB = ../../lib/time/bin/$(TARGET)/time
+ifeq ($(TESTSET),$(MEMSET))
+MEMWRITE = $(foreach t,$(MEMPAS), \
+	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
+	-write fivedice.petscii fivedice.pas$(comma)seq \
+	-write bubbles.petscii bubbles.pas$(comma)seq \
+	-write telnet.petscii telnet.pas$(comma)seq \
+	-write screendemo.petscii screendemo.pas$(comma)seq \
+	$(foreach t,$(HANGMANSRC),-write $(t).petscii $(t).pas$(comma)seq) \
+	-write $(NETLIB) net.lib$(comma)prg \
+	-write $(SCREENBLOCKSLIB) screenblocks.lib$(comma)prg \
+	-write $(FONTSLIB) fonts.lib$(comma)prg \
+	-write $(TEXTMODELIB) textmode.lib$(comma)prg \
+	-write $(TIMELIB) time.lib$(comma)prg
+MEMFILES = $(NETLIB) telnet.petscii screendemo.petscii $(SCREENBLOCKSLIB) \
+	$(FONTSLIB) $(TEXTMODELIB) $(TIMELIB)
+endif
 SRCWRITE =$(foreach t,$(COMMONPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
 	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE) \
-	$(HANGMANWRITE) $(CONSTWRITE)
+	$(HANGMANWRITE) $(CONSTWRITE) $(MEMWRITE)
 # A work set's sources are on the work disk, with wdsearch's unit, and
 # the system disk has the other wdunit.pas, which must not be found
 ifdef WORKSET
@@ -316,6 +345,9 @@ endif
 ifdef WORKSET
 ASFLAGS += -D WORKUNIT=$(WORKUNIT)
 endif
+ifeq ($(TESTSET),$(MEMSET))
+ASFLAGS += -D MEMSTATS
+endif
 endif
 
 HDRSHAREDDIR := ../../shared/hdr
@@ -329,8 +361,9 @@ HDRFILES := $(wildcard ../../lib/hdr/*.hdr)
 NETHDRS = %/net.hdr
 FONTHDRS = %/screenblocks.hdr %/fonts.hdr %/textmode.hdr
 HDRWRITE = $(filter-out \
-	$(if $(filter $(TESTSET),$(NETSET)),,$(NETHDRS)) \
-	$(if $(filter $(TESTSET),$(NETSET) $(FONTSET)),,$(FONTHDRS)),$(HDRFILES))
+	$(if $(filter $(TESTSET),$(NETSET) $(MEMSET)),,$(NETHDRS)) \
+	$(if $(filter $(TESTSET),$(NETSET) $(FONTSET) $(MEMSET)),,$(FONTHDRS)), \
+	$(HDRFILES))
 
 SOURCES := $(wildcard $(SRCDIR)/*.s)
 OBJECTS := $(addsuffix .o,$(basename $(addprefix $(OBJTARGETDIR)/,$(notdir $(SOURCES)))))
@@ -461,6 +494,9 @@ $(FONTSLIB): FORCE
 $(TEXTMODELIB): FORCE
 	cd ../../lib/textmode && $(MAKE) TARGET=$(TARGET)
 
+$(TIMELIB): FORCE
+	cd ../../lib/time && $(MAKE) TARGET=$(TARGET)
+
 $(SPRITESLIB): FORCE
 	cd $(SPRITESLIBDIR) && $(MAKE) TARGET=$(TARGET)
 
@@ -517,7 +553,7 @@ $(MKSTALE): | $(BINTARGETDIR)
 	printf 'TP\001\000' > $@
 
 $(D81FILE): $(BINFILES) $(TXTFILES) $(SET1FILES) $(NETFILES) \
-	$(FONTFILES)
+	$(FONTFILES) $(MEMFILES)
 	c1541 -format $(PROGRAM),8a d81 $(D81FILE) \
 	-write $(PRGFILE) compiler,prg \
 	-write $(TOKENIZER) tokenizer,prg \
@@ -575,7 +611,7 @@ clean:
 	$(RM) $(OBJECTS)
 	$(RM) $(DEPENDS) $(DEPENDS:.d=.dep)
 ifndef TESTSET
-	@for s in $(TESTSETS); do \
+	@for s in $(TESTSETS) $(MEMSET); do \
 		$(MAKE) TARGET=$(TARGET) TESTSET=$$s clean || exit 1; \
 	done
 endif
@@ -693,6 +729,22 @@ savesumsset:
 	sh prgsums.sh save $(OUTD81) $(PRGSBEFORE) $(PRGSUMS)
 	$(if $(filter $(TESTSET),$(OBJDUMPSET)),$(call OBJDUMPCMD,save))
 
-.PHONY: test testset load hwimages hwimage savesums savesumsset
+# Compiles set 9's programs (MEMSET) with MEMSTATS and prints the heap
+# each stage of each compile needed (memstats.py, plans/compilermem.md),
+# also saved in bin/mega65/memstats.txt. Like test, it needs asmlib built
+# with MEMCHECK=1. A compile that runs out of memory ends the run with
+# FAIL, its last stage '!', so the result isn't checked.
+memstats:
+	$(MAKE) TARGET=$(TARGET) TESTSET=$(MEMSET) memstatsset
+
+memstatsset:
+	$(RM) $(D81FILE)
+	$(MAKE) TARGET=$(TARGET) TESTSET=$(TESTSET) DEBUG=1 all
+	-../testcommon/runtest.sh $(PROGRAM)-compile $(PRGFILE) $(D81FILE)
+	python3 memstats.py $(D81FILE) > $(BINTARGETDIR)/memstats.txt
+	cat $(BINTARGETDIR)/memstats.txt
+
+.PHONY: test testset load hwimages hwimage savesums savesumsset memstats \
+	memstatsset
 
 -include $(DEPENDS)

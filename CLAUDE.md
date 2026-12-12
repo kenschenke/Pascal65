@@ -634,6 +634,15 @@ reading a whole record never reads memory (`MEM`).
 
 `memtest` checks block addresses and exact MAT entries. When you change `memheap.s`, run `make TARGET=mega65 coverage` in `src/apps/memtest`. It runs the tests against a copy of `memheap.s` with a probe at every basic block (`cov/mkcov.py`) and lists the lines that never ran.
 
+The heap keeps statistics in every build (`plans/compilermem.md`): the
+bytes and blocks allocated, the span (each bank's blocks up to its last,
+free or not, and its MAT) and the peak of each since `clearMemHeap` or
+`resetHeapPeak`. `getHeapStats` gives their address (`HEAPSTATS` in
+`heapstats.inc`). `heapAlloc`, `heapFree` and `trimFreeBlocks` keep them.
+A compile runs out of memory when the span reaches the capacity (163822
+bytes) and no free block is the size asked for. memtest 23 checks them.
+asmlib's debug build is within 50 bytes of its 12K.
+
 ### Membuf Tests
 
 `membuftest` tests the membuf routines (`src/lib/asmlib/src/membuf`). A
@@ -718,6 +727,18 @@ A program the compiler must refuse goes in `errorTests` in `compiletests.s` inst
 The Pascal units the tests use aren't listed. `runCompiler` makes them as `compilerasm` does (see "Make"): the first program that uses a unit compiles it on its own to its TPU (unit mode, `compileUnit` in `runcompiler.s`), so every program that uses it is built with it loaded from its TPU. Each disk holds the `tpu` overlay and the TPUs. The PRGs are the same as when the units were parsed from source, so the checksums didn't change. Linking each module from its own object (`plans/objcode.md` Phase 3) changed only the unit-using programs' checksums: a unit's literals and data follow its own code.
 
 The make tests (`makeTests` in `compiletests.s`, sets 1 and 4, run after `compileOnlyTests`) are steps: a DOS command (`MKDOS`, to scratch a file or copy one over another with `C:`) or a compile that must compile exactly the units named, in order (`MKCOMPILE`). `runCompiler` lists the units it compiled in `madeUnits`, and a mismatch prints both lists and fails the compile step. `mkprog` uses MkB and MkC, MkB uses MkA in its interface and MkC uses MkB in its implementation. The harness copies `mka1.pas`, `mka2.pas` (a new implementation) and `mka3.pas` (a new interface) to `mka.pas`, and `mkstale.tpu`, which the Makefile writes (`TP`, TPU version 1, icode version 0), over `mkc.tpu`. A compile step also names the units whose code must be generated (`genUnits`, from `getCodeGenUnits` right after `objCodeGen`): a TPU compiled again from the same source and units has the key its object has, so the stale and missing TPU steps generate nothing, and a step that scratches `mkb.obj` generates MkB alone. The last step rebuilds (`MKREBUILD`: `makeRebuild` makes `runCompiler` call `tpuClean` first) and must compile all three. `mkcycle` is an error test: CycA and CycB use each other. A TPU unit's routine symbols name the interface's declarations, which have no code and no level (no body sets them); `@` of one was read as a constant and given level 0 until `unitrefs` differed (tputest 10).
+
+Set 9 (`MEMSET`) isn't in `TESTSETS`: `make TARGET=mega65 memstats`
+compiles its `compileOnlyTests` with `MEMSTATS` and prints the heap's
+statistics after each stage of each compile (`plans/compilermem.md`).
+`memstats.s` writes each compile's record to a file of its own (`ms00`
+on; a file appended to with `,a` was left unclosed) and `memstats.py`
+reads them from the D81 and writes `bin/mega65/memstats.txt`. Its
+programs are `memnone` (no library), one using each library alone
+(`memscreen` and on, measured against `memnone`), the largest examples
+and `hangone`, the single-file Hangman, which still runs out of memory
+and ends the run with an entry `!` (`memFail`, from `onExit`). It needs
+asmlib built with `MEMCHECK=1`.
 
 A program that only has to compile and link, without an error or warning, goes in `compileOnlyTests`. It isn't run. `examples/fivedice.pas` is there, with the Screen library on the D81, to check the runtime leaves it room.
 

@@ -30,6 +30,7 @@
 .import rtSetCompilerFilename, rtSetCompilerUnitFilename
 .import rtGetCompilerFilename
 .import cloneEvalType, freeEvalType, linkTagSet, locateFile
+.import getHeapStats, resetHeapPeak
 
 .segment "JMPTBL"
 
@@ -129,6 +130,8 @@ jmp cloneEvalType
 jmp freeEvalType
 jmp linkTagSet
 jmp locateFile
+jmp getHeapStats
+jmp resetHeapPeak
 
 ; The disk devices, at fixed addresses after the jump table (asmlib.inc).
 ; asmlib stays loaded while overlays come and go, so they last the whole

@@ -129,6 +129,17 @@ strWdSearch: .asciiz "wdsearch"
 strNetSpike: .asciiz "netspike"
 strTelnet: .asciiz "telnet"
 strScreenDemo: .asciiz "screendemo"
+strMemNone: .asciiz "memnone"
+strMemScreen: .asciiz "memscreen"
+strMemBlocks: .asciiz "memblocks"
+strMemFonts: .asciiz "memfonts"
+strMemTMode: .asciiz "memtmode"
+strMemSound: .asciiz "memsound"
+strMemSprite: .asciiz "memsprite"
+strMemSpMove: .asciiz "memspmove"
+strMemNet: .asciiz "memnet"
+strMemTime: .asciiz "memtime"
+strHangOne: .asciiz "hangone"
 strRun1: .asciiz "Run "
 strRun2: .asciiz " to begin tests"
 
@@ -494,6 +505,29 @@ compileOnlyTests:
     .byte .lobyte(strTelnet), .hibyte(strTelnet)
     ; The Screen library's demo
     .byte .lobyte(strScreenDemo), .hibyte(strScreenDemo)
+.endif
+.if TESTSET = 9
+    ; The heap measurements (MEMSET in the Makefile, its memstats target,
+    ; plans/compilermem.md): System alone, then each library alone, then
+    ; the largest programs
+    .byte .lobyte(strMemNone), .hibyte(strMemNone)
+    .byte .lobyte(strMemScreen), .hibyte(strMemScreen)
+    .byte .lobyte(strMemBlocks), .hibyte(strMemBlocks)
+    .byte .lobyte(strMemFonts), .hibyte(strMemFonts)
+    .byte .lobyte(strMemTMode), .hibyte(strMemTMode)
+    .byte .lobyte(strMemSound), .hibyte(strMemSound)
+    .byte .lobyte(strMemSprite), .hibyte(strMemSprite)
+    .byte .lobyte(strMemSpMove), .hibyte(strMemSpMove)
+    .byte .lobyte(strMemNet), .hibyte(strMemNet)
+    .byte .lobyte(strMemTime), .hibyte(strMemTime)
+    .byte .lobyte(strFiveDice), .hibyte(strFiveDice)
+    .byte .lobyte(strBubbles), .hibyte(strBubbles)
+    .byte .lobyte(strTelnet), .hibyte(strTelnet)
+    .byte .lobyte(strScreenDemo), .hibyte(strScreenDemo)
+    .byte .lobyte(strHangman), .hibyte(strHangman)
+    ; The single-file Hangman (plans/compilermem.md), last: it may run
+    ; out of memory, which ends the run
+    .byte .lobyte(strHangOne), .hibyte(strHangOne)
 .endif
 .if TESTSET = 0 || TESTSET = 1 || TESTSET = 6
     ; Ends with an error from the overlay manager. ovltest.sh runs it.

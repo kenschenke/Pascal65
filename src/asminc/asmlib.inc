@@ -113,7 +113,11 @@ cloneEvalType = ASMBASE + 276
 freeEvalType = ASMBASE + 279
 linkTagSet = ASMBASE + 282
 locateFile = ASMBASE + 285
+getHeapStats = ASMBASE + 288    ; A/X: the address of the HEAPSTATS
+resetHeapPeak = ASMBASE + 291   ; the peaks start again from now
 
 ; The disk devices (jmptbl.s): bytes, not entry points
-sysDevice = ASMBASE + 288
-workDevice = ASMBASE + 289
+sysDevice = ASMBASE + 294
+workDevice = ASMBASE + 295
+
+.include "heapstats.inc"

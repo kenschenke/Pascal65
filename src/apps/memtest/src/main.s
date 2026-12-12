@@ -204,6 +204,25 @@ HEADER = 4                  ; chain pointer at the start of each block
     jsr freeFillers
 .endmacro
 
+; Checks the heap's statistics (getHeapStats): the bytes and blocks
+; allocated, the span, and their peaks
+.macro STATS used, blocks, span, peakUsed, peakBlocks, peakSpan
+    .local exp
+    .pushseg
+    .rodata
+exp:
+    .faraddr used
+    .word blocks
+    .faraddr span
+    .faraddr peakUsed
+    .word peakBlocks
+    .faraddr peakSpan
+    .popseg
+    lda #<exp
+    ldx #>exp
+    jsr checkStats
+.endmacro
+
 ; Checks getMemHeapForBank for a bank: the MAT address it returns and the
 ; heapBottom and heapTop it sets
 .macro BANK_INFO bank, bottom, top
@@ -306,6 +325,7 @@ tests:
     .addr testClearEmpty    ; 20
     .addr testManyBig       ; 21
     .addr testSplitCheckpoint ; 22
+    .addr testStats         ; 23
     .addr 0
 
 .code
@@ -939,6 +959,72 @@ L2: ldq runAddr
     MAT 0, $800a
     FREE 0
     MAT 0
+    rts
+.endproc
+
+;-----------------------------------------------------------------------------
+; Test 23: the heap's statistics (getHeapStats, resetHeapPeak). The span is
+; each bank's blocks up to its last and its MAT entries (2 bytes each).
+.proc testStats
+    STATS 0, 0, 0, 0, 0, 0
+    ALLOC_AT 0, 10, B0
+    STATS 10, 1, 12, 10, 1, 12
+    ALLOC_AT 1, 20, B0+10
+    ALLOC_AT 2, 30, B0+30
+    STATS 60, 3, 66, 60, 3, 66
+
+    ; A free block in the middle stays in the span
+    FREE 1
+    STATS 40, 2, 66, 60, 3, 66
+    ; and is reused for its size. The peak isn't passed.
+    ALLOC_AT 3, 20, B0+10
+    STATS 60, 3, 66, 60, 3, 66
+
+    ; Trimming takes the blocks and their entries out of the span. The peaks
+    ; stay.
+    FREE 2
+    STATS 30, 2, 34, 60, 3, 66
+    FREE 3
+    STATS 10, 1, 12, 60, 3, 66
+
+    ; The peaks start again from here
+    jsr resetHeapPeak
+    STATS 10, 1, 12, 10, 1, 12
+    ALLOC_AT 4, 5, B0+10
+    STATS 15, 2, 19, 15, 2, 19
+    FREE 4
+    FREE 0
+    STATS 0, 0, 0, 15, 2, 19
+    jsr resetHeapPeak
+    STATS 0, 0, 0, 0, 0, 0
+
+    ; Past 64K: a block in each bank, then one more in bank 0
+    ALLOC_AT 0, $7fff, B0
+    ALLOC_AT 1, $7fff, B1
+    ALLOC_AT 2, $7fff, B2
+    STATS $17ffd, 3, $18003, $17ffd, 3, $18003
+    ALLOC_AT 3, 10, B0+$7fff
+    STATS $18007, 4, $1800f, $18007, 4, $1800f
+
+    ; Running out of memory changes nothing
+    EXPECT_OOM $7000
+    STATS $18007, 4, $1800f, $18007, 4, $1800f
+
+    ; Back below 64K, and below 32K
+    FREE 1
+    STATS $10008, 3, $1000e, $18007, 4, $1800f
+    FREE 2
+    STATS $8009, 2, $800d, $18007, 4, $1800f
+
+    ; clearMemHeap keeps bank 0's first entry, and its statistics alone
+    jsr clearMemHeap
+    STATS $7fff, 1, $8001, $7fff, 1, $8001
+    ALLOC_AT 1, 10, B0+$7fff
+    FREE 0
+    STATS 10, 1, $800d, $8009, 2, $800d
+    ; A free first entry is kept, in the span alone
+    jsr clearMemHeap
+    STATS 0, 0, $8001, 0, 0, $8001
     rts
 .endproc
 
@@ -1593,6 +1679,53 @@ bad:
 :   rts
 .endproc
 
+; Compares the heap's statistics with the HEAPSTATS at A/X, field by field
+.proc checkStats
+    sta ptr2
+    stx ptr2+1
+    jsr getHeapStats
+    sta ptr3
+    stx ptr3+1
+    ldx #0                      ; the field
+F1: lda #0
+    ldy #3
+:   sta expVal,y
+    sta gotVal,y
+    dey
+    bpl :-
+    ldy statsOff,x              ; copy the field, low byte first
+    lda statsLen,x
+    sta cnt
+    lda #0
+    sta cnt+1
+:   lda (ptr2),y
+    phy
+    ldy cnt+1
+    sta expVal,y
+    ply
+    lda (ptr3),y
+    phy
+    ldy cnt+1
+    sta gotVal,y
+    ply
+    iny
+    inc cnt+1
+    dec cnt
+    bne :-
+    phx
+    lda statsMsg,x
+    pha
+    lda statsMsgHi,x
+    tax
+    pla
+    jsr compare
+    plx
+    inx
+    cpx #6
+    bne F1
+    rts
+.endproc
+
 .proc cmpAddr
     lda #<msgAddr
     ldx #>msgAddr
@@ -2083,3 +2216,21 @@ msgNoOOM: .asciiz "expected out of memory"
 msgNoBrk: .asciiz "no brk for bad free. build asmlib with memcheck=1"
 msgBrkCode: .asciiz "brk was not heapfree's check"
 msgExit: .asciiz "unexpected runtime error"
+msgUsed: .asciiz "wrong stats used"
+msgBlocks: .asciiz "wrong stats blocks"
+msgSpan: .asciiz "wrong stats span"
+msgPeakUsed: .asciiz "wrong stats peak used"
+msgPeakBlocks: .asciiz "wrong stats peak blocks"
+msgPeakSpan: .asciiz "wrong stats peak span"
+
+; checkStats' fields: their offsets, lengths and messages
+statsOff:
+    .byte HEAPSTATS::used, HEAPSTATS::blocks, HEAPSTATS::span
+    .byte HEAPSTATS::peakUsed, HEAPSTATS::peakBlocks, HEAPSTATS::peakSpan
+statsLen: .byte 3, 2, 3, 3, 2, 3
+statsMsg:
+    .byte <msgUsed, <msgBlocks, <msgSpan
+    .byte <msgPeakUsed, <msgPeakBlocks, <msgPeakSpan
+statsMsgHi:
+    .byte >msgUsed, >msgBlocks, >msgSpan
+    .byte >msgPeakUsed, >msgPeakBlocks, >msgPeakSpan

@@ -12,8 +12,10 @@
 .include "zeropage.inc"
 .include "error.inc"
 .include "4510macros.inc"
+.include "heapstats.inc"
 
 .export initMemHeap, heapAlloc, heapFree, getMemHeapForBank, clearMemHeap
+.export getHeapStats, resetHeapPeak
 .ifdef __DEBUG__
 .export isHeapAllocated
 .endif
@@ -73,8 +75,31 @@ bankOff: .res 1
 .assert NUM_BANKS <= 4, error, "setBankOff handles bank indexes 0 to 3"
 .assert CKPT_SPACING = 128, error, "checkpoint math assumes 256-byte spacing"
 
+; The heap's statistics (HEAPSTATS in heapstats.inc), for measuring what a
+; compile needs (plans/compilermem.md). heapAlloc, heapFree and
+; trimFreeBlocks keep them, clearMemHeap resets them and resetHeapPeak
+; starts the peaks again from the current values. The span is the bytes the
+; banks can no longer give a new entry: each bank's blocks up to its last,
+; free or not, and its MAT, terminator not counted. It only grows when a
+; new entry is added (heapAllocBank) and only shrinks when entries are
+; trimmed.
+heapStats:
+hsUsed: .res 3              ; bytes in allocated blocks
+hsBlocks: .res 2            ; allocated blocks
+hsSpan: .res 3              ; the banks' span
+hsPeakUsed: .res 3          ; the most hsUsed has been
+hsPeakBlocks: .res 2        ; hsBlocks then
+hsPeakSpan: .res 3          ; the most hsSpan has been
+HS_SIZE = * - heapStats
+HS_PEAK = hsPeakUsed - heapStats    ; a value's peak is this far after it
+.assert HS_SIZE = .sizeof(HEAPSTATS), error, "HEAPSTATS in heapstats.inc"
+.assert HS_PEAK = hsPeakSpan - hsSpan, error, "peaks follow their values"
+.assert HS_PEAK = hsPeakBlocks - hsBlocks, error, "peaks follow values"
+.assert hsBlocks = hsUsed + 3, error, "addStat copies hsBlocks with hsUsed"
+statVal: .res 2             ; addStat's and subStat's operand
+qSave: .res 4               ; heapAlloc's result
+
 .ifdef __DEBUG__
-vSave: .res 4
 vEntries: .res 2
 vTally: .res BUCKETS
 .endif
@@ -139,6 +164,10 @@ memBanks:
     lda #0
     sta splitMode
     sta bankIndex
+    ldx #HS_SIZE - 1
+:   sta heapStats,x
+    dex
+    bpl :-
 
 L1: jsr loadBank
     bcs DN                  ; No more banks
@@ -162,7 +191,105 @@ L2: jsr endMatHere
 L3: inc bankIndex
     bra L1
 
+DN: jmp resetHeapPeak       ; The peaks start from the first entry
+.endproc
+
+; Returns the address of the heap's statistics (HEAPSTATS) in A/X
+.proc getHeapStats
+    lda #<heapStats
+    ldx #>heapStats
+    rts
+.endproc
+
+; Starts the peaks in the heap's statistics again from the current values.
+; Each peak is 8 bytes after its value.
+.proc resetHeapPeak
+    ldx #HS_PEAK - 1
+:   lda heapStats,x
+    sta heapStats+HS_PEAK,x
+    dex
+    bpl :-
+    rts
+.endproc
+
+; Adds allocSize plus 2 (its MAT entry) to hsSpan and raises hsPeakSpan to
+; it. Changes A, X and statVal.
+.proc addSpan
+    lda allocSize
+    sta statVal
+    lda allocSize+1
+    sta statVal+1
+    ; Fall through
+.endproc
+
+; Adds statVal plus 2 (its MAT entry) to hsSpan, as addSpan does
+.proc addSpanVal
+    ldx #hsSpan - heapStats
+    sec                     ; The carry and the inc add the 2
+    inc statVal
+    bne addStat
+    inc statVal+1
+    ; Fall through
+.endproc
+
+; Adds statVal plus the carry to the 3-byte statistic at heapStats+X (hsUsed
+; or hsSpan) and raises its peak to it. A peak of hsUsed takes hsBlocks
+; with it. Changes A, X and Y.
+.proc addStat
+    lda heapStats,x
+    adc statVal
+    sta heapStats,x
+    lda heapStats+1,x
+    adc statVal+1
+    sta heapStats+1,x
+    bcc :+
+    inc heapStats+2,x
+:   sec                     ; Is the peak below it?
+    lda heapStats+HS_PEAK,x
+    sbc heapStats,x
+    lda heapStats+HS_PEAK+1,x
+    sbc heapStats+1,x
+    lda heapStats+HS_PEAK+2,x
+    sbc heapStats+2,x
+    bcs DN
+    ldy #3                  ; hsSpan's 3 bytes, or hsUsed's and hsBlocks' 5
+    cpx #0
+    bne :+
+    ldy #5
+:   lda heapStats,x
+    sta heapStats+HS_PEAK,x
+    inx
+    dey
+    bne :-
 DN: rts
+.endproc
+
+; Subtracts the 16-bit value at intOp1 plus 2 (its MAT entry) from hsSpan.
+; Changes A, X and statVal.
+.proc subSpan
+    clc
+    lda intOp1
+    adc #2
+    sta statVal
+    lda intOp1+1
+    adc #0
+    sta statVal+1
+    ldx #hsSpan - heapStats
+    ; Fall through
+.endproc
+
+; Subtracts statVal from the 3-byte statistic at heapStats+X. Changes A.
+.proc subStat
+    sec
+    lda heapStats,x
+    sbc statVal
+    sta heapStats,x
+    lda heapStats+1,x
+    sbc statVal+1
+    sta heapStats+1,x
+    bcs :+
+    dec heapStats+2,x
+:   rts
 .endproc
 
 ; Sets heapBottom and heapTop for the bank in bankIndex. The carry is set if
@@ -392,8 +519,26 @@ Kept:
     lda #1
     sta ckptCount
 
-    ; Count the entry if it is free
+    ; The statistics are the entry's alone (clearMemHeap zeroed them)
     lda intOp1+1
+    and #$7f
+    tax
+    lda intOp1
+    clc
+    adc #2
+    sta hsSpan
+    txa
+    adc #0
+    sta hsSpan+1
+    lda intOp1+1
+    bpl :+
+    stx hsUsed+1
+    lda intOp1
+    sta hsUsed
+    inc hsBlocks
+
+    ; Count the entry if it is free
+:   lda intOp1+1
     bmi :+
     lda intOp1
     jmp incFreeCount
@@ -453,13 +598,28 @@ L2: jsr heapAllocBank
     inc bankIndex
     bra L1
 
-L3:
+L3: stq qSave
+    jsr countAlloc
 .ifdef __DEBUG__
-    stq vSave
     jsr verifyHeap
-    ldq vSave
 .endif
+    ldq qSave
     rts
+.endproc
+
+; Adds the block heapAlloc allocated (allocSize) to the statistics and
+; raises the peaks to them
+.proc countAlloc
+    inc hsBlocks
+    bne :+
+    inc hsBlocks+1
+:   lda allocSize
+    sta statVal
+    lda allocSize+1
+    sta statVal+1
+    ldx #hsUsed - heapStats
+    clc
+    jmp addStat
 .endproc
 
 .proc heapAllocBank
@@ -667,6 +827,7 @@ Fits:
     ora #$80                ; Set the "allocated" bit
     nop
     sta (ptr1),z
+    jsr addSpan
 
     ; The bank now ends after the new block
     lda bankIndex
@@ -926,6 +1087,7 @@ NF: sec
     ldz #1
     nop
     sta (ptr1),z
+    jsr countFree
 .ifdef __DEBUG__
     pha                 ; the block's size
     phy
@@ -947,6 +1109,21 @@ L4: jsr trimFreeBlocks
 .ifdef __DEBUG__
     jsr verifyHeap
 .endif
+    rts
+.endproc
+
+; Takes a freed block out of the statistics. Its size is in Y (low) and A
+; (high). Keeps A and Y.
+.proc countFree
+    sty statVal
+    sta statVal+1
+    ldx #hsUsed - heapStats
+    jsr subStat
+    lda hsBlocks
+    bne :+
+    dec hsBlocks+1
+:   dec hsBlocks
+    lda statVal+1
     rts
 .endproc
 
@@ -980,7 +1157,8 @@ T3: inw ptr1
     eor #$80                ; Allocated, unless it is a spare entry ($00 $80)
     ora intOp1
     bne T9
-    bra TZ                  ; A spare entry has no size
+    sta intOp1+1            ; A spare entry has no size
+    bra TS
 
     ; A free entry. It no longer counts, and the bank ends before its block.
 TF: lda intOp1
@@ -996,8 +1174,10 @@ TF: lda intOp1
     sbc intOp1+1
     sta endAddr+1,x
 
-    ; Zero it so it becomes the new terminating entry.
-TZ: jsr endMatHere
+    ; Zero it so it becomes the new terminating entry. Neither it nor its
+    ; block is in the span any longer.
+TS: jsr subSpan
+    jsr endMatHere
     bra T2
 
     ; ptr1 is the last allocated entry. The terminating entry follows it.

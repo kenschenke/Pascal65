@@ -32,6 +32,24 @@
 .import initTpu
 .import nextTestPrg, failTests, expectedError, lastError
 
+; Built with MEMSTATS (the Makefile's memstats target), each compile records
+; the heap's statistics after each stage (memstats.s)
+.ifdef MEMSTATS
+.import memStart, memStage, memWrite
+.macro MEMSTAGE letter
+    lda #letter
+    jsr memStage
+.endmacro
+.macro MEMWRITE
+    jsr memWrite
+.endmacro
+.else
+.macro MEMSTAGE letter
+.endmacro
+.macro MEMWRITE
+.endmacro
+.endif
+
 .data
 
 objFilename: .asciiz "zztmp"
@@ -171,6 +189,12 @@ ER: lda expectedError
     jsr CHROUT
     jsr CHROUT
 
+.ifdef MEMSTATS
+    lda sourceFn
+    ldx sourceFn+1
+    jsr memStart
+.endif
+
     ; Tokenize the source file
     lda #'T'
     jsr CHROUT
@@ -179,6 +203,7 @@ ER: lda expectedError
     ldx sourceFn+1
     jsr tokenize
     stq tokens
+    MEMSTAGE 'T'
 
     ; Clear the unit list
     lda #0
@@ -210,6 +235,7 @@ ER: lda expectedError
     jsr getParserRuntimeMode
 .endif
     sta runtimeMode
+    MEMSTAGE 'P'
 
     ; Check the error count
     lda errorCount
@@ -227,6 +253,7 @@ ER: lda expectedError
     sta errorCount
 
     jsr tokenizeAndParseUnits
+    MEMSTAGE 'N'
 
     ; A unit (unitTests in compiletests.s) is compiled to its TPU
     jsr checkUnitMode
@@ -268,6 +295,7 @@ ER: lda expectedError
     jsr verifyFwdDeclarations
     jsr getResolverUnitsList
     stq unitList
+    MEMSTAGE 'R'
 
     ; Check the error count
     lda errorCount
@@ -299,6 +327,7 @@ RE: jsr scopeExit
     jsr declTypeCheck
     ldq unitList
     jsr typeCheckUnits
+    MEMSTAGE 'K'
 
     ; A program the compiler must refuse may be refused by the type
     ; checker (typeerr). The compiler stops there too.
@@ -323,6 +352,7 @@ RE: jsr scopeExit
     jsr setIcodeRuntimeMode
     ldq astRoot
     jsr icodeWrite
+    MEMSTAGE 'I'
 
     ; Free the PROGRAM scope symbol table
     jsr scopeExit
@@ -339,6 +369,7 @@ RE: jsr scopeExit
     ldq astRoot
     jsr astFreeBodies
     jsr freeUnitBodies
+    MEMSTAGE 'F'
 
     lda #'G'
     jsr CHROUT
@@ -356,6 +387,7 @@ L1: lda #0
     tay
 L2: jsr setCodeGenProgramChain
     jsr objCodeGen
+    MEMSTAGE 'G'
 
     ; The units whose code it generated, before another overlay is
     ; loaded over its list (getCodeGenUnits)
@@ -377,6 +409,7 @@ L2: jsr setCodeGenProgramChain
     jsr astFree
 
     jsr freeUnits
+    MEMSTAGE 'A'
 
     ; An object test (objTests in compiletests.s) stops before the
     ; linker, leaving the object files on the disk
@@ -385,7 +418,8 @@ L2: jsr setCodeGenProgramChain
     lda errorCount
     beq L0
     jmp failTests
-L0: lda #13
+L0: MEMWRITE
+    lda #13
     jmp CHROUT
 :
 
@@ -411,7 +445,8 @@ L3: lda #'L'
     lda errorCount
     beq :+
     jmp failTests
-:
+:   MEMSTAGE 'L'
+    MEMWRITE
 
     lda #13
     jsr CHROUT
@@ -473,7 +508,7 @@ L3: lda #'L'
     jsr tpuBegin
     bcc :+
     jmp failTests
-:
+:   MEMSTAGE 'U'
 
     ; It is resolved with the units it uses, and numbered from slot 0
     lda #'R'
@@ -492,6 +527,7 @@ L3: lda #'L'
     jsr setUnitOffsets
     jsr getResolverUnitsList
     stq unitList
+    MEMSTAGE 'R'
     lda errorCount
     beq :+
     jsr scopeExit
@@ -504,6 +540,7 @@ L3: lda #'L'
     jsr initTypeCheck
     ldq unitList
     jsr typeCheckUnits
+    MEMSTAGE 'K'
 
     lda #'I'
     jsr CHROUT
@@ -520,6 +557,7 @@ L3: lda #'L'
     jsr setIcodeRuntimeMode
     ldq astRoot
     jsr icodeWrite
+    MEMSTAGE 'I'
     jsr scopeExit
     jsr freeSymtab
     lda errorCount
@@ -534,6 +572,8 @@ L3: lda #'L'
     jsr freeUnits
     plp
     bcs FL
+    MEMSTAGE 'W'
+    MEMWRITE
     lda #13
     jmp CHROUT
 
