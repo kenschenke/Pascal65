@@ -18,12 +18,20 @@ Const
     RomC = $2D000;
     Reserved = $1F700;
 
+Type
+    Glyph = Record
+        code : Word;
+        bm : CharBitmap;
+    End;
+
 Var
     anyErrors : Boolean;
     errList : String;
     start : Cardinal;
     smiley : CharBitmap = ($3C, $42, $A5, $81, $A5, $99, $42, $3C);
     blank : CharBitmap = ($0F, $1E, $2D, $3C, $4B, $5A, $69, $78);
+    glyphs : Array[1..3] Of CharBitmap;
+    gl : Glyph;
 
 // Records an error. Nothing is printed until the end.
 Procedure Error(num : Integer);
@@ -233,6 +241,16 @@ Begin
     ExpectChar(FontArea, 65, smiley, 64);
     If (Peek(FontArea + 64 * 8 + 7) <> 0) Or
         (Peek(FontArea + 66 * 8) <> 0) Then Error(65);
+    // An element of an array of CharBitmap and a record's field
+    glyphs[1] := smiley;
+    glyphs[2] := blank;
+    glyphs[3] := smiley;
+    DefineChar(65, glyphs[2]);
+    ExpectChar(FontArea, 65, blank, 73);
+    gl.code := 66;
+    gl.bm := blank;
+    DefineChar(gl.code, gl.bm);
+    ExpectChar(FontArea, 66, blank, 74);
     // Over 511: nothing
     b0 := Peek(Reserved);
     DefineChar(512, smiley);

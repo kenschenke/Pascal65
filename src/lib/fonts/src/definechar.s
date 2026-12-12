@@ -36,15 +36,8 @@ code: .res 2                    ; The character, then its offset
     stx code+1
     lda #1
     jsr rtLibLoadParam
-    ; A library's Var parameter is the address of the variable's slot,
-    ; which holds the array's address. Its data follows its header.
-    sta ptr3
-    stx ptr3+1
-    ldy #1
-    lda (ptr3),y
-    tax
-    dey
-    lda (ptr3),y
+    ; A Var array is the caller's array's address (a variable's, an
+    ; element's or a field's). Its data follows its header.
     sta ptr3
     stx ptr3+1
 

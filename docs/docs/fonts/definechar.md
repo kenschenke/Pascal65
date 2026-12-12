@@ -23,8 +23,8 @@ through 511 for the lower case set.
 It does nothing for a code over 511, while the KERNAL's font or a ROM font is in use, or if the
 character would be past the free memory for fonts ($1F6FF): at *FontArea2*, codes 0 through 255.
 
-*bitmap* must be a variable of type *CharBitmap*. To define characters from a table, an array of
-*CharBitmap*, copy each element to a variable first.
+*bitmap* can be a variable of type *CharBitmap*, an element of an array of them (a table of
+characters) or a field of a record.
 
 ## Example ##
 

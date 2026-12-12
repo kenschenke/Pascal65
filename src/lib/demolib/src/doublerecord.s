@@ -14,14 +14,7 @@
 .export doubleRecord
 
 .proc doubleRecord
-    lda #0              ; Load the pointer to the first parameter on the runtime stack
-    jsr rtLibLoadParam
-    sta ptr1
-    stx ptr1 + 1
-    ldy #1              ; Dereference to get the pointer to the record's heap
-    lda (ptr1),y
-    tax
-    dey
-    lda (ptr1),y
+    lda #0              ; The first parameter: a Var record is the
+    jsr rtLibLoadParam  ; caller's record's address, as by value
     jmp doubleRecordHelper
 .endproc

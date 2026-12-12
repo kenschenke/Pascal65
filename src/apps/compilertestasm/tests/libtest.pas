@@ -2,6 +2,13 @@ Program LibTest;
 
 Uses DemoLib;
 
+Type
+    Holder = Record
+        n : Integer;
+        arr : DemoArray;
+        r : DemoRecord;
+    End;
+
 Var
 	anyErrors : Boolean;
     errList : String;
@@ -10,6 +17,9 @@ Var
     str : String;
     rec : DemoRecord;
     sh : ShortInt;
+    h : Holder;
+    ars : Array[1..3] Of DemoArray;
+    recs : Array[1..3] Of DemoRecord;
 
 Procedure Error(num : Integer);
 Begin
@@ -27,6 +37,61 @@ End;
 Function MyCallbackFunc : Integer;
 Begin
     MyCallbackFunc := 12121;
+End;
+
+// A Var parameter passed on to a library's Var parameter
+Procedure PassOn(Var r : DemoRecord; Var a : DemoArray);
+Begin
+    DoubleRecord(r);
+    DoubleArray(a);
+End;
+
+// A library's record or array Var parameter of a field, an element, the
+// library's own variable and a Var parameter
+Procedure VarTests;
+Begin
+    h.n := 7;
+    For i := 1 To 10 Do h.arr[i] := i;
+    h.r.a := 3;
+    h.r.b := -4;
+    DoubleArray(h.arr);
+    If (h.arr[1] <> 2) Or (h.arr[10] <> 20) Or (h.n <> 7) Then Error(37);
+    DoubleRecord(h.r);
+    If (h.r.a <> 6) Or (h.r.b <> -8) Or (h.n <> 7) Then Error(38);
+
+    For i := 1 To 10 Do ar[i] := i * 3;
+    ars[1] := ar;
+    ars[2] := ar;
+    ars[3] := ar;
+    DoubleArray(ars[2]);
+    If (ars[2][1] <> 6) Or (ars[2][10] <> 60) Then Error(39);
+    If (ars[1][1] <> 3) Or (ars[3][10] <> 30) Then Error(40);
+
+    For i := 1 To 3 Do Begin
+        recs[i].a := i;
+        recs[i].b := -i;
+    End;
+    DoubleRecord(recs[2]);
+    If (recs[2].a <> 4) Or (recs[2].b <> -4) Then Error(41);
+    If (recs[1].a <> 1) Or (recs[3].b <> -3) Then Error(42);
+
+    PublicRecord.a := 11;
+    PublicRecord.b := 12;
+    DoubleRecord(PublicRecord);
+    For i := 1 To 10 Do PublicArray[i] := i;
+    DoubleArray(PublicArray);
+    If (PublicRecord.a <> 22) Or (PublicRecord.b <> 24) Or
+        (PublicArray[1] <> 2) Or (PublicArray[10] <> 20) Then Error(43);
+
+    rec.a := 5;
+    rec.b := 6;
+    For i := 1 To 10 Do ar[i] := i;
+    PassOn(rec, ar);
+    PassOn(h.r, ars[3]);
+    If (rec.a <> 10) Or (rec.b <> 12) Or (ar[1] <> 2) Or
+        (ar[10] <> 20) Then Error(44);
+    If (h.r.a <> 12) Or (h.r.b <> -16) Or (ars[3][1] <> 6) Or
+        (ars[3][10] <> 60) Then Error(45);
 End;
 
 Procedure ReportFailure;
@@ -158,6 +223,8 @@ Begin
 
     RegisterDemoFunc(@MyCallbackFunc);
     If TestDemoFunc <> 12121 Then Error(34);
+
+    VarTests;
 
     If anyErrors Then ReportFailure;
 End.

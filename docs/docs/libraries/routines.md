@@ -42,7 +42,7 @@ stx tmp2  ; store the next most significant byte
 
 Parameters by reference are declared in Pascal using the **Var** keyword. For these
 parameters, the runtime stack contains a pointer to the value rather than the value
-itself.
+itself. A record or static array is the exception (see Records and Arrays below).
 
 [LibLoadParam](../../runtime/libloadparam) will return the pointer in A (lower byte) and X (upper byte).
 
@@ -59,10 +59,16 @@ parameter number is passed in Y.
 
 ### Records and Arrays
 
-When a record or array is passed into a library routine, the runtime stack contains
-a pointer to the array or record in the memory heap. If the parameter was passed by
-value, the library routine is provided with a copy. For parameters passed by reference
-the pointer points to the caller's copy of the variable.
+When a record or static array is passed into a library routine, the runtime stack
+contains the address of its data, by value and by reference alike: there is no
+pointer to dereference. If the parameter was passed by value, the address is that
+of a copy. For a parameter passed by reference (**Var**) it is the caller's own
+record or array, whether the caller named a variable, an element of an array or a
+field of a record, so the routine changes it in place.
+
+A dynamic array is the exception: passed by reference, the runtime stack contains a
+pointer to the caller's variable, which holds the array's address, so the routine
+can replace the array.
 
 ## Returning Values
 

@@ -593,11 +593,12 @@ L1: pha
 DN: rts
 .endproc
 
-; A record or static array is passed to a Pascal routine by its data's
-; address (isRead 1), which an element or a field has and a slot doesn't:
-; the callee reads such a parameter as a value parameter (exprName). A
-; library routine and a dynamic array, whose block SetLength and an
-; assignment replace, get the variable's slot (isRead 0).
+; A record or static array is passed to a Pascal or library routine by its
+; data's address (isRead 1), which an element or a field has and a slot
+; doesn't: the callee reads such a parameter as a value parameter
+; (exprName, or the library with no dereference). A dynamic array, whose
+; block SetLength and an assignment replace, gets the variable's slot
+; (isRead 0), as does every other Var argument.
 .proc passByReference
     ldz #argPtrOffset
     jsr loadStackValue
@@ -608,12 +609,6 @@ DN: rts
     nop
     lda (ptr1),z
     stq argExpr
-    ldx #0
-    ldz #isLibraryOffset
-    nop
-    lda (stackPointer),z
-    bne :+
-    ldq argExpr
     jsr isStructByAddr
     ldx #0
     bcc :+

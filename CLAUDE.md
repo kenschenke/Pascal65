@@ -601,10 +601,15 @@ by its data's address (`isRead` 1, `passByReference` and
 parameter as a value parameter (`VDR`, no `MEM`). An element or field
 has no slot, so the slot convention (`isRead` 0, then `VVR` and `MEM`)
 dereferenced its first two bytes: `t.id := 5` with `t` bound to
-`list[3]` wrote through garbage. A dynamic array, whose block
-`SetLength` and an assignment replace, and any argument to a library
-(demolib's `DoubleRecord` reads the slot) still get the slot. icodetest
-13 and 49 check this.
+`list[3]` wrote through garbage. A library's Var parameter of a record
+or static array gets the data's address too (`plans/libvarstruct.md`):
+it once got the slot, so an element or field gave the library its own
+address and the library took its first two bytes for the data's
+(`DefineChar(65, glyphs[2])`). The libraries read it as a value
+parameter, with no dereference. A dynamic array, whose block
+`SetLength` and an assignment replace, still gets the slot. icodetest
+13, 49 and 52, compilertestasm's `libtest`, `libtest2` and `fontstest`
+check this.
 
 `icodeRecordInit` leaves `heapOffset` past the record. Its
 `embeddedRecord` (a record field) puts it back, as `embeddedArray` does,
@@ -1291,9 +1296,9 @@ character or loads a file into the charset in use. It writes only to RAM
 at most 4096 bytes and never past `$1F6FF` in bank 1, so `FontArea2`
 ($1EF00) takes 2048. `LoadCharset` reads with `CHRIN` on logical file
 12. Cleanup puts back the pointer init saved if the library changed it.
-A library's `Var` record or array parameter gets the variable's slot, so
-an array element passed to `DefineChar` is read wrongly (a compiler bug,
-`plans/libvarstruct.md`). compilertestasm's `fontstest` and `fontsclean` (set 8)
+`DefineChar`'s bitmap is the data's address, so an element of an array
+of `CharBitmap` or a record's field works (`plans/libvarstruct.md`).
+compilertestasm's `fontstest` and `fontsclean` (set 8)
 check it, and `screendemo` uses it.
 
 ## TextMode library

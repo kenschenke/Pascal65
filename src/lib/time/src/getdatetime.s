@@ -26,17 +26,11 @@
 .endstruct
 
 .proc getDateTime
-    ; Get a pointer to the caller's DATETIME record
+    ; The caller's DATETIME record: a Var record is its address
     lda #0
     jsr rtLibLoadParam
-    sta ptr4
-    stx ptr4+1
-    ldy #0
-    lda (ptr4),y
     sta ptr3
-    iny
-    lda (ptr4),y
-    sta ptr3+1
+    stx ptr3+1
 
     ; Set up ptr1 and ptr2 as a 32-bit pointer to $0ffd7110
     lda #$10

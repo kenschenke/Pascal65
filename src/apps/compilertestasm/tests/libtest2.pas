@@ -6,6 +6,13 @@ Program LibTest2;
 
 Uses DemoLib2;
 
+Type
+    Holder = Record
+        n : Integer;
+        arr : DemoArray;
+        r : DemoRecord;
+    End;
+
 Var
     anyErrors : Boolean;
     errList : String;
@@ -13,6 +20,9 @@ Var
     i : Integer;
     str : String;
     rec : DemoRecord;
+    h : Holder;
+    ars : Array[1..3] Of DemoArray;
+    recs : Array[1..3] Of DemoRecord;
 
 Procedure Error(num : Integer);
 Begin
@@ -128,6 +138,30 @@ Begin
     i := 1234;
     If i + DemoConstNeg <> 734 Then Error(25);
     If DemoConstInt + DemoConstNeg <> 734 Then Error(26);
+
+    // A library's record or array Var parameter of a field and an element
+    h.n := 7;
+    For i := 1 To 10 Do h.arr[i] := i;
+    h.r.a := 3;
+    h.r.b := -4;
+    DoubleArray(h.arr);
+    If (h.arr[1] <> 2) Or (h.arr[10] <> 20) Or (h.n <> 7) Then Error(27);
+    DoubleRecord(h.r);
+    If (h.r.a <> 6) Or (h.r.b <> -8) Or (h.n <> 7) Then Error(28);
+    For i := 1 To 10 Do ar[i] := i * 3;
+    ars[1] := ar;
+    ars[2] := ar;
+    ars[3] := ar;
+    DoubleArray(ars[2]);
+    If (ars[2][1] <> 6) Or (ars[2][10] <> 60) Or (ars[1][1] <> 3) Or
+        (ars[3][10] <> 30) Then Error(29);
+    For i := 1 To 3 Do Begin
+        recs[i].a := i;
+        recs[i].b := -i;
+    End;
+    DoubleRecord(recs[2]);
+    If (recs[2].a <> 4) Or (recs[2].b <> -4) Or (recs[1].a <> 1) Or
+        (recs[3].b <> -3) Then Error(30);
 
     If anyErrors Then ReportFailure;
 End.
