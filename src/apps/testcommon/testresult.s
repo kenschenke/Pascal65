@@ -51,7 +51,8 @@
 .export testLeakCheck, brkCatch, brkCode
 
 ; The size of the block initCompilerErrors allocates for the error messages
-ERROR_BUFFER_SIZE = numParserErrors * (MAX_ERROR_LENGTH + 1)
+; and the constants' shared types (error.inc)
+ERROR_BUFFER_SIZE = (numParserErrors + CONST_TYPE_SLOTS) * (MAX_ERROR_LENGTH + 1)
 
 CH_HOME = $13
 CH_DOWN = $11

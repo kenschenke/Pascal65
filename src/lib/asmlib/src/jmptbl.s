@@ -139,6 +139,10 @@ jmp resetHeapPeak
 ; System files (overlays, messages, runtime pieces) are read from
 ; sysDevice and the user's files from workDevice. Single-disk mode is the
 ; two equal.
-.export sysDevice, workDevice
+.export sysDevice, workDevice, parserErrors
 sysDevice: .byte 0
 workDevice: .byte 0
+; The block initCompilerErrors allocates (error.s): the compile-time
+; messages, then the constants' shared types (getConstType in
+; src/shared/hdr/consttype.s, which reads it here).
+parserErrors: .dword 0

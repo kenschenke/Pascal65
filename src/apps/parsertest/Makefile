@@ -191,6 +191,8 @@ COVFILES3 := parseActualParm.s parseActualParmList.s parseAssignment.s \
 
 PARSERSRCDIR := $(PARSERDIR)/src
 PARSERSOURCES := $(wildcard $(PARSERSRCDIR)/*.s)
+# The overlay links a shared file too (getConstType). It isn't instrumented.
+PARSERSOURCES += ../../shared/hdr/consttype.s
 COVASFLAGS = -I ../../asminc -t c64 --cpu 4510 -D __MEGA65__ \
 	-D COVMAP=$(COVMAP)
 COVDIR := $(OBJTARGETDIR)/cov$(COVSET)

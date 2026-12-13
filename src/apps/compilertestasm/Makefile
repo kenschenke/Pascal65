@@ -372,6 +372,7 @@ HDRWRITE = $(filter-out \
 SOURCES := $(wildcard $(SRCDIR)/*.s)
 OBJECTS := $(addsuffix .o,$(basename $(addprefix $(OBJTARGETDIR)/,$(notdir $(SOURCES)))))
 OBJECTS += $(OBJTARGETDIR)/hdrload.o $(OBJTARGETDIR)/hdrtables.o $(OBJTARGETDIR)/testresult.o
+OBJECTS += $(OBJTARGETDIR)/consttype.o
 DEPENDS := $(OBJECTS:.o=.d)
 DEPFLAGS = --create-dep $(@:.o=.dep)
 # ca65 is the Windows build, which names cc65's own headers by Windows

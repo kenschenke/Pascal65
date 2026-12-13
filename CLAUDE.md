@@ -102,7 +102,7 @@ as the compiler does.
 
 Each suite calls `testMemCheck` right after `initMemHeap`. It frees a block twice. If asmlib was built without the checks, that doesn't execute BRK, and the suite fails with "asmlib has no memory checks". New suites must do the same.
 
-Each suite except memtest calls `testLeakCheck` after its tests. It walks the heap's MAT, and if any block is still allocated it prints the count and size and returns with the carry set. The suite then fails. Blocks the size of the compile-time error message buffer (`initCompilerErrors`) are skipped, because that buffer is never freed. New suites must do the same.
+Each suite except memtest calls `testLeakCheck` after its tests. It walks the heap's MAT, and if any block is still allocated it prints the count and size and returns with the carry set. The suite then fails. Blocks the size of the compile-time error message buffer (`initCompilerErrors`, which holds the constants' shared types too) are skipped, because that buffer is never freed. New suites must do the same.
 
 A test that expects a BRK (memtest's bad-free tests do) sets `brkCatch` to its own handler. The trap jumps there, with the code in `brkCode`, instead of failing.
 
@@ -587,6 +587,13 @@ since the first paste moves the lines. `TESTSEL` works as in icodetest.
 Once every test passes, `main` clears the screen before the result:
 twelve tests' lines filled it, and `-prgexit` then missed the return.
 
+Each test, once its source and units are parsed or loaded, checks that
+every constant has its kind's shared type (`checkconst.s`, see "Constants'
+types"). Test 16 has constants of every kind (its `INT` count has one type
+record a kind), and test 17 uses them from its TPU and Sound from
+`files/oldsound.hdr`, a header written before the types were shared,
+whose constants each have a type record.
+
 In icode, `isRead` 0 asks an expression for the address of what it
 names, to write to or pass by reference, and 1 for its value. A
 function's result in its own body is `PSH RET`, the result's address, so
@@ -659,7 +666,7 @@ free or not, and its MAT) and the peak of each since `clearMemHeap` or
 `heapstats.inc`). `heapAlloc`, `heapFree` and `trimFreeBlocks` keep them.
 A compile runs out of memory when the span reaches the capacity (163822
 bytes) and no free block is as large as the request. memtest 23 checks
-them. asmlib's debug build is within 20 bytes of its 12K.
+them. asmlib's debug build is within 9 bytes of its 12K.
 
 ### Membuf Tests
 
@@ -866,6 +873,26 @@ variable's type, widened if the constant is wider
 type's: `setLiteralSize` once knew only literal nodes, so with `Big =
 $FF80000`, `Big + w` (w a Word) was a Word and lost its upper bytes
 (icodetest 50, typechecktest 22).
+
+### Constants' types
+
+Every constant of one kind shares one type (`getConstType`,
+`src/shared/hdr/consttype.s`; `plans/compilermem.md` phase 4). The parser
+gives it to each constant (`parseConstant`), and the header loader
+(`shareConstType` in `hdrload.s`) puts it in place of a constant's type
+record, so a `.hdr` or TPU written before still loads. The types, one for
+each kind a constant can have (`CONST_TYPE_COUNT` in `error.inc`), are in
+the block `initCompilerErrors` allocates, after the messages
+(`CONST_TYPE_SLOTS`), which is never freed and which `clearMemHeap` keeps.
+asmlib's `parserErrors` points to it, in its jump table segment
+(`ASMBASE + 296`) so the overlays and apps can read it. `freeDecl` never
+frees a `DECL_CONST`'s type. A shared type never changes: it has the size
+`getTypeSize` gives its kind, which `resolveDeclaration` writes again, so
+the `.hdr` and TPU records, which hold the size, don't depend on what was
+compiled before. A type with `TYPE_FLAG_ISCONST` of another kind (a
+subrange limit's, an enumeration value's) belongs to its owner. The parser
+overlay links `consttype.s` too, which parsertest's coverage doesn't
+instrument. tputest checks this (see "TPU Tests").
 
 ### Subranges
 

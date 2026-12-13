@@ -119,5 +119,7 @@ resetHeapPeak = ASMBASE + 291   ; the peaks start again from now
 ; The disk devices (jmptbl.s): bytes, not entry points
 sysDevice = ASMBASE + 294
 workDevice = ASMBASE + 295
+; The address of the block initCompilerErrors allocated (jmptbl.s)
+parserErrors = ASMBASE + 296
 
 .include "heapstats.inc"
