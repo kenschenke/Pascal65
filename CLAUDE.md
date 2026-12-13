@@ -634,14 +634,32 @@ reading a whole record never reads memory (`MEM`).
 
 `memtest` checks block addresses and exact MAT entries. When you change `memheap.s`, run `make TARGET=mega65 coverage` in `src/apps/memtest`. It runs the tests against a copy of `memheap.s` with a probe at every basic block (`cov/mkcov.py`) and lists the lines that never ran.
 
+asmlib's heap (`plans/compilermem.md` phase 3) takes the first free
+block large enough, from a hint at or before the first free entry
+(`hintPtr`), and walks only if the request is no larger than `maxFree`,
+an upper bound on the largest free block that a walk finding none makes
+exact. A larger block is split: the rest goes into the spare entry
+($00 $80) after it, or a new entry the rest of the MAT moves down for
+(`insertEntry`, which moves the checkpoints after it back an entry), or,
+if the MAT has no room or the rest is under `MIN_SPLIT`, stays with the
+caller's block. `heapFree` merges a block with the free blocks on either
+side (`mergeFree`): the first takes the run and the rest become spares,
+so two free blocks are never next to each other unless they add up to
+$8000 or more. Splitting such a block leaves its rest next to the other,
+so the rest is merged too (`mergeRest`): without that, `verifyHeap` found
+the pair in set 5's compile of screentest2 (memtest 12 checks it). A walk
+of the MAT must skip spare entries (`testLeakCheck` does). With `__DEBUG__`, `verifyHeap` checks the hint, `maxFree` and the
+merging too. The heap once reused only a free block of exactly the size
+asked for, and merged and split only after a defrag when it was full.
+
 The heap keeps statistics in every build (`plans/compilermem.md`): the
 bytes and blocks allocated, the span (each bank's blocks up to its last,
 free or not, and its MAT) and the peak of each since `clearMemHeap` or
 `resetHeapPeak`. `getHeapStats` gives their address (`HEAPSTATS` in
 `heapstats.inc`). `heapAlloc`, `heapFree` and `trimFreeBlocks` keep them.
 A compile runs out of memory when the span reaches the capacity (163822
-bytes) and no free block is the size asked for. memtest 23 checks them.
-asmlib's debug build is within 50 bytes of its 12K.
+bytes) and no free block is as large as the request. memtest 23 checks
+them. asmlib's debug build is within 20 bytes of its 12K.
 
 ### Membuf Tests
 
@@ -736,8 +754,9 @@ on; a file appended to with `,a` was left unclosed) and `memstats.py`
 reads them from the D81 and writes `bin/mega65/memstats.txt`. Its
 programs are `memnone` (no library), one using each library alone
 (`memscreen` and on, measured against `memnone`), the largest examples
-and `hangone`, the single-file Hangman, which still runs out of memory
-and ends the run with an entry `!` (`memFail`, from `onExit`). It needs
+and `hangone`, the single-file Hangman, which compiles since phase 3
+with about 4K left. A compile that runs out of memory ends the run with
+an entry `!` (`memFail`, from `onExit`). It needs
 asmlib built with `MEMCHECK=1`.
 
 Every other set checks each compile's memory (`memmargin.s`):
@@ -746,7 +765,7 @@ and, after each stage, fails the compile step if the peak span leaves
 less than `MEMMARGIN` (8192) bytes of the heap's capacity, printing the
 stage and the bytes left. A change that costs the compiler memory is
 caught there, not when a large program stops compiling. telnet leaves
-the least (about 10K). `make TARGET=mega65 test MEMMARGIN=n` checks
+the least (about 25K). `make TARGET=mega65 test MEMMARGIN=n` checks
 another margin.
 
 A program that only has to compile and link, without an error or warning, goes in `compileOnlyTests`. It isn't run. `examples/fivedice.pas` is there, with the Screen library on the D81, to check the runtime leaves it room.

@@ -307,8 +307,11 @@ L1: ldz #0
     bpl NX                  ; Branch if the block is free
     and #$7f
     sta leakEntry+1
+    ora leakEntry
+    beq NX                  ; A spare entry ($00 $80) has no block
 
     ; The error message buffers are never freed
+    lda leakEntry+1
     cmp #>ERROR_BUFFER_SIZE
     bne LK
     lda leakEntry

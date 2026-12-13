@@ -29,60 +29,76 @@
 
 bankIndex: .res 1
 allocSize: .res 2
-splitMode: .res 1
-triedDefrag: .res 1
-runActive: .res 1
-runSize: .res 2
+
+; heapFree's merge (mergeFree)
+runSize: .res 2             ; the merged run's size
+runStart: .res 2            ; its first entry
+runAddr: .res 2             ; its block's address
+runLast: .res 2             ; its last entry
+
+; heapAllocBank's walk
+seenFree: .res 1            ; the walk has passed a free entry
+maxSeen: .res 2             ; the largest free entry it has passed
+matSave: .res 2             ; the entry being split, while the MAT moves
 
 NUM_BANKS = 3
 
 ; Each bank has caches that save walking the MAT. They describe the MAT
 ; exactly, so blocks land where a full walk would put them. initMemHeap and
 ; clearMemHeap reset them and heapAllocBank, heapFree and trimFreeBlocks keep
-; them up to date. After defragHeap (splitMode) the free counts are no longer
-; kept, so heapAllocBank walks the MAT until the heap is reset. The other
-; caches are kept (rebuildCheckpoints and splitCheckpoint). A debug build
-; checks them after every allocation and free (verifyHeap).
+; them up to date. A debug build checks them after every allocation and free
+; (verifyHeap). All but ckptCount hold the low 16 bits of an address or a
+; size; the upper bytes are the bank's (see memBanks).
 
-; The low 16 bits of the address of each bank's terminating MAT entry. The
-; upper bytes are the bank's (see memBanks).
+; The address of each bank's terminating MAT entry
 matEnd: .res NUM_BANKS * 2
 
-; The low 16 bits of the address just past each bank's last block
+; The address just past each bank's last block
 endAddr: .res NUM_BANKS * 2
 
-; The number of free entries in each bank by size. An entry counts in bucket
-; (size AND BUCKETS-1). heapAllocBank skips the MAT walk when the bucket for
-; the request is empty, because no free entry can then be an exact fit.
-BUCKETS = 64
-freeCntLo: .res NUM_BANKS * BUCKETS
-freeCntHi: .res NUM_BANKS * BUCKETS
+; Where heapAllocBank starts its walk in each bank: an entry at or before the
+; bank's first free entry, or the terminating entry, and its block's address
+hintPtr: .res NUM_BANKS * 2
+hintAddr: .res NUM_BANKS * 2
+
+; At least the size of each bank's largest free block. A larger request skips
+; the walk. A walk that finds no block large enough sets it to the largest it
+; passed, which is then exact.
+maxFree: .res NUM_BANKS * 2
 
 ; Checkpoints so heapFree can start its walk near the block. Checkpoint i is
 ; the low 16 bits of the address of MAT entry i * CKPT_SPACING. ckptCount is
 ; the number of valid checkpoints in each bank: one for each existing entry
 ; at a multiple of CKPT_SPACING, up to CKPT_MAX.
 CKPT_SPACING = 128
-CKPT_MAX = 64
+CKPT_MAX = 32
 ckptCount: .res NUM_BANKS
 ckptLo: .res NUM_BANKS * CKPT_MAX
 ckptHi: .res NUM_BANKS * CKPT_MAX
 
-; bankIndex * 64, the offset of the current bank in freeCntLo/Hi and
-; ckptLo/Hi (see setBankOff)
+; bankIndex * 64, the offset of the current bank in ckptLo/Hi (see
+; setBankOff)
 bankOff: .res 1
-.assert BUCKETS = 64 && CKPT_MAX = 64, error, "setBankOff multiplies by 64"
-.assert NUM_BANKS <= 4, error, "setBankOff handles bank indexes 0 to 3"
+.assert CKPT_MAX = 32, error, "setBankOff multiplies by 32"
+.assert NUM_BANKS * CKPT_MAX <= 256, error, "ckptLo is indexed by X"
 .assert CKPT_SPACING = 128, error, "checkpoint math assumes 256-byte spacing"
+
+; A split that would need a new MAT entry (see insertEntry) for a remainder
+; smaller than this gives the caller the whole block instead
+MIN_SPLIT = 4
+
+; The kinds of MAT entry entryKind gives
+KIND_FREE = 0
+KIND_SPARE = 1
+KIND_STOP = 2               ; allocated, or the terminating entry
 
 ; The heap's statistics (HEAPSTATS in heapstats.inc), for measuring what a
 ; compile needs (plans/compilermem.md). heapAlloc, heapFree and
 ; trimFreeBlocks keep them, clearMemHeap resets them and resetHeapPeak
 ; starts the peaks again from the current values. The span is the bytes the
 ; banks can no longer give a new entry: each bank's blocks up to its last,
-; free or not, and its MAT, terminator not counted. It only grows when a
-; new entry is added (heapAllocBank) and only shrinks when entries are
-; trimmed.
+; free or not, and its MAT, terminator not counted. It only grows when an
+; entry is added (heapAllocBank) and only shrinks when entries are trimmed.
 heapStats:
 hsUsed: .res 3              ; bytes in allocated blocks
 hsBlocks: .res 2            ; allocated blocks
@@ -100,8 +116,10 @@ statVal: .res 2             ; addStat's and subStat's operand
 qSave: .res 4               ; heapAlloc's result
 
 .ifdef __DEBUG__
-vEntries: .res 2
-vTally: .res BUCKETS
+vEntries: .res 2            ; verifyHeap: entries walked
+vHint: .res 1               ; it has passed the hint
+vPrev: .res 1               ; the last entry not a spare was free
+vPrevSz: .res 2             ; and its size
 .endif
 
 .data
@@ -137,15 +155,22 @@ memBanks:
 ; Blocks are contiguous, so an entry has no pointer. The address of a block is
 ; the bottom of the heap plus the lengths of all the entries before it.
 ; The MAT is at the end of the heap and grows downward until the heap is full.
-; The end of the MAT is signaled by two $00 bytes.
-
-; The MAT is scanned for a free block of exactly the requested size.
-; If there is none then a new block of the requested size is allocated
-; and added to the end of the MAT. Free blocks at the end of the MAT
-; are released when a block is freed (see trimFreeBlocks).
+; The end of the MAT is signaled by two $00 bytes. A spare entry ($00 $80) has
+; no block: it is left where heapFree merged blocks, and heapAllocBank splits
+; a block into the spare after it.
 ;
-; A free block larger than the request is not used. That would be a
-; best fit, but doing so crashes the compiler (icodetest test 16).
+; heapAllocBank takes the first free block large enough (first fit) and
+; splits it, so the rest stays free. If there is none, a new block goes after
+; the last block, with a new entry at the end of the MAT. heapFree merges the
+; freed block with the free blocks on either side, so two free blocks are
+; never next to each other (unless together they are $8000 bytes or more),
+; and trims free blocks from the end of the MAT (trimFreeBlocks).
+;
+; The heap once took only a free block of exactly the requested size, with a
+; note that best fit crashed the compiler in icodetest test 16. Its cause was
+; never found. Since then three reads of freed blocks have been fixed (see
+; heapFree's fill of freed blocks in a debug build), and icodetest passes
+; with this allocator.
 
 ; This routine initializes the memory banks. It empties bank 0's first entry,
 ; so clearMemHeap, which it falls into, has no entry to keep.
@@ -162,7 +187,6 @@ memBanks:
 ; The first entry is the error messages.
 .proc clearMemHeap
     lda #0
-    sta splitMode
     sta bankIndex
     ldx #HS_SIZE - 1
 :   sta heapStats,x
@@ -336,11 +360,10 @@ DN: rts
     ; Fall through to saveMatEnd
 .endproc
 
-; Stores ptr1 as the current bank's terminating MAT entry.
+; Stores ptr1 as the current bank's terminating MAT entry. Sets X to
+; bankIndex * 2.
 .proc saveMatEnd
-    lda bankIndex
-    asl a
-    tax
+    jsr bankX
     lda ptr1
     sta matEnd,x
     lda ptr1+1
@@ -348,13 +371,20 @@ DN: rts
     rts
 .endproc
 
+; Sets X (and A) to bankIndex * 2, the offset of the current bank in the
+; two-byte caches
+.proc bankX
+    lda bankIndex
+    asl a
+    tax
+    rts
+.endproc
+
 ; Loads the current bank's end. ptr1 is its terminating MAT entry and tmp1 the
 ; address just past its last block. heapBottom and heapTop must be set.
 .proc loadMatEnd
     jsr startWalk           ; For the upper bytes, which are the bank's
-    lda bankIndex
-    asl a
-    tax
+    jsr bankX
     lda matEnd,x
     sta ptr1
     lda matEnd+1,x
@@ -366,65 +396,54 @@ DN: rts
     rts
 .endproc
 
-; Sets bankOff (and A) to bankIndex * 64. bankIndex must be 3 or less.
+; Makes the MAT entry at ptr1, whose block is at tmp1, the current bank's
+; hint (where heapAllocBank starts its walk). Changes A and X.
+.proc setHint
+    jsr bankX
+    lda ptr1
+    sta hintPtr,x
+    lda ptr1+1
+    sta hintPtr+1,x
+    lda tmp1
+    sta hintAddr,x
+    lda tmp2
+    sta hintAddr+1,x
+    rts
+.endproc
+
+; Sets bankOff (and A) to bankIndex * CKPT_MAX
 .proc setBankOff
     lda bankIndex
-    lsr a                   ; Rotate bits 1 and 0 into bits 7 and 6
-    ror a
-    ror a
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
     sta bankOff
     rts
 .endproc
 
-; Resets the current bank's caches for an empty MAT, except matEnd. Sets
-; bankOff. heapBottom must be set.
+; Resets the current bank's caches for an empty MAT, except matEnd. heapTop
+; and heapBottom must be set.
 .proc resetBankCaches
-    jsr setBankOff
-    tax
-    ldy #BUCKETS
-    lda #0
-:   sta freeCntLo,x
-    sta freeCntHi,x
-    inx
-    dey
-    bne :-
     ldx bankIndex
+    lda #0
     sta ckptCount,x
-    ; endAddr is the heap bottom
-    txa
-    asl a
-    tax
+    jsr bankX
+    lda #0
+    sta maxFree,x
+    sta maxFree+1,x
+    ; The bank ends at the heap bottom, and the walk starts at the first entry
     lda heapBottom
     sta endAddr,x
+    sta hintAddr,x
     lda heapBottom+1
     sta endAddr+1,x
-    rts
-.endproc
-
-; Adds one to the count of free entries for the size whose low byte is in A.
-; bankOff must be set.
-.proc incFreeCount
-    and #BUCKETS-1
-    clc
-    adc bankOff
-    tax
-    inc freeCntLo,x
-    bne :+
-    inc freeCntHi,x
-:   rts
-.endproc
-
-; Subtracts one from the count of free entries for the size whose low byte is
-; in A. bankOff must be set.
-.proc decFreeCount
-    and #BUCKETS-1
-    clc
-    adc bankOff
-    tax
-    lda freeCntLo,x
-    bne :+
-    dec freeCntHi,x
-:   dec freeCntLo,x
+    sta hintAddr+1,x
+    lda heapTop
+    sta hintPtr,x
+    lda heapTop+1
+    sta hintPtr+1,x
     rts
 .endproc
 
@@ -536,13 +555,14 @@ Kept:
     lda intOp1
     sta hsUsed
     inc hsBlocks
+    rts
 
-    ; Count the entry if it is free
-:   lda intOp1+1
-    bmi :+
-    lda intOp1
-    jmp incFreeCount
-:   rts
+    ; A free entry is the largest free block
+:   lda intOp1
+    sta maxFree
+    lda intOp1+1
+    sta maxFree+1
+    rts
 .endproc
 
 ; Size to allocate in A/X
@@ -565,26 +585,12 @@ Kept:
     bne :+
     inc allocSize
 
-:   lda #0
-    sta triedDefrag
-
     ; Start at the first bank
+:   lda #0
     sta bankIndex
 
 L1: jsr loadBank
     bcc L2
-
-    ; Out of memory. Try once to merge free blocks so they can be split.
-    lda triedDefrag
-    bne OOM
-    inc triedDefrag
-    jsr defragHeap
-    jsr rebuildCheckpoints
-    lda #1
-    sta splitMode
-    lda #0
-    sta bankIndex
-    bra L1
 OOM:
     lda #rteOutOfMemory
     jmp runtimeError
@@ -622,33 +628,32 @@ L3: stq qSave
     jmp addStat
 .endproc
 
+; Allocates allocSize bytes in the current bank. Returns the block in Q, or
+; null if the bank has no room for it. A block larger than the request can be
+; given whole, and allocSize is then its size.
 .proc heapAllocBank
     ; Algorithm:
-    ;   Walk the MAT from the first entry. tmp1 holds the address of the
+    ;   Walk the MAT from the bank's hint. tmp1 holds the address of the
     ;   block the current entry describes, which is the heap bottom plus the
     ;   sizes of all the entries before it.
-    ;   If a free entry has exactly the requested size, reuse it.
+    ;   Take the first free entry at least the requested size, and split it.
     ;   At the end of the MAT, add a new entry and a new block after the
     ;   last block.
-
-    ;   If there is no free entry of the requested size, the walk would end
-    ;   at the end of the MAT, so go straight there (see freeCntLo).
+    ;
+    ;   If the request is larger than every free block (maxFree), the walk
+    ;   would end at the end of the MAT, so go straight there.
     ;
     ;   This walk was most of the compiler's run time, so it is inlined and
     ;   does 16-bit math on ptr1 and tmp1. The upper two bytes never change
     ;   because a bank's heap and MAT lie inside one 64k bank (see memBanks).
 
     jsr setBankOff
-    lda splitMode
-    bne Walk                ; The caches are not kept after a defrag
-    lda allocSize
-    and #BUCKETS-1
-    clc
-    adc bankOff
-    tax
-    lda freeCntLo,x
-    ora freeCntHi,x
-    bne Walk                ; A free entry might fit exactly
+    jsr bankX
+    lda maxFree,x
+    cmp allocSize
+    lda maxFree+1,x
+    sbc allocSize+1
+    bcs Walk                ; A free block might be large enough
 
     ; Add a new entry. ptr1 is the terminating entry and tmp1 the address
     ; just past the last block.
@@ -656,7 +661,20 @@ L3: stq qSave
     lbra NewEntry
 
 Walk:
-    jsr startWalk
+    jsr startWalk           ; For the upper bytes, which are the bank's
+    jsr bankX
+    lda hintPtr,x
+    sta ptr1
+    lda hintPtr+1,x
+    sta ptr1+1
+    lda hintAddr,x
+    sta tmp1
+    lda hintAddr+1,x
+    sta tmp2
+    lda #0
+    sta seenFree
+    sta maxSeen
+    sta maxSeen+1
 
 L1: ldz #1
     nop
@@ -668,17 +686,32 @@ L1: ldz #1
     lda (ptr1),z            ; Low byte of the entry
     sta intOp1
     ora intOp1+1
-    lbeq NewEntry           ; Reached the end of the MAT
-    lda intOp1
+    beq NoFit               ; Reached the end of the MAT
+
+    ; A free entry. The first one the walk passes is the bank's new hint.
+    lda seenFree
+    bne :+
+    inc seenFree
+    jsr setHint
+:   lda intOp1
     cmp allocSize
-    bne NotExact
     lda intOp1+1
-    cmp allocSize+1
-    bne NotExact
-    jmp Reuse
+    sbc allocSize+1
+    lbcs Fit                ; At least the requested size
+
+    ; Too small. Remember the largest.
+    lda maxSeen
+    cmp intOp1
+    lda maxSeen+1
+    sbc intOp1+1
+    bcs :+
+    lda intOp1
+    sta maxSeen
+    lda intOp1+1
+    sta maxSeen+1
 
     ; Add the size of the free entry in intOp1 to the block address
-L2: clc
+:   clc
     lda tmp1
     adc intOp1
     sta tmp1
@@ -712,81 +745,18 @@ Next:
     dec ptr1+1
     bra L1
 
-; The free block is not the exact size. After the heap has been defragmented a
-; larger free block can be split if it is followed by a spare entry (see
-; defragHeap) to hold the remainder.
-NotExact:
-    lda splitMode
-    beq L2
-    sec
-    lda intOp1
-    sbc allocSize
-    sta intOp2
-    lda intOp1+1
-    sbc allocSize+1
-    sta intOp2+1
-    bcc L2                  ; Smaller than the request
-    ; ptr2 = the next MAT entry
-    ldq ptr1
-    stq ptr2
-    dew ptr2
-    dew ptr2
-    ldz #0
-    nop
-    lda (ptr2),z
-    bne L2
-    inz
-    nop
-    lda (ptr2),z
-    cmp #$80
-    bne L2
-    ; The next entry is a spare. It becomes the free remainder.
-    ldz #0
-    lda intOp2
-    nop
-    sta (ptr2),z
-    inz
-    lda intOp2+1
-    nop
-    sta (ptr2),z
-    ; This entry becomes the allocated block.
-    ldz #0
-    lda allocSize
-    nop
-    sta (ptr1),z
-    inz
-    lda allocSize+1
-    ora #$80
-    nop
-    sta (ptr1),z
-    jsr splitCheckpoint
-    bra ZeroStart
-
-
-Reuse:
-
-    ; Reuse this free block. Only an exact size is reused. Reusing a larger
-    ; block (best fit) makes the compiler crash in icodetest test 16 for
-    ; reasons not yet understood. Something depends on where blocks land.
-    ora #$80
-    ldz #1
-    nop
-    sta (ptr1),z
-    lda allocSize
-    jsr decFreeCount
-
-    ; Callers expect new memory to be zeroed, which is true of fresh heap
-    ; but not of a block that has been used before. Clear it. The block lies
-    ; inside the bank, so memFill's 16-bit pointer is enough.
-ZeroStart:
-    ldq tmp1
-    stq ptr1
-    lda #0
-    ldx allocSize
-    ldy allocSize+1
-    jsr memFill
-    ldq tmp1
-    rts
+    ; No free block is large enough. The walk passed every free block, so
+    ; the largest it saw is the bank's largest. If it saw none, the
+    ; terminating entry is the hint.
+NoFit:
+    jsr bankX
+    lda maxSeen
+    sta maxFree,x
+    lda maxSeen+1
+    sta maxFree+1,x
+    lda seenFree
+    bne NewEntry
+    jsr setHint
 
 NewEntry:
     ; ptr1 is the terminating entry and tmp1 is the end of the last block.
@@ -818,21 +788,11 @@ Full:
     jmp retNull
 
 Fits:
-    ldz #0
-    lda allocSize
-    nop
-    sta (ptr1),z            ; Store the size in the new entry
-    inz
-    lda allocSize+1
-    ora #$80                ; Set the "allocated" bit
-    nop
-    sta (ptr1),z
+    jsr putEntry            ; The new entry, allocated
     jsr addSpan
 
     ; The bank now ends after the new block
-    lda bankIndex
-    asl a
-    tax
+    jsr bankX
     lda intOp1
     sta endAddr,x
     lda intOp1+1
@@ -845,7 +805,324 @@ Fits:
 
     ; Fresh heap is not necessarily zero. The block may be where freed blocks
     ; were trimmed from the end of the MAT earlier, so clear it.
+    lbra ZeroStart
+
+    ; The free entry at ptr1, of intOp1 bytes at tmp1, is large enough. What
+    ; the request doesn't need (intOp2) stays free in the entry after it.
+Fit:
+    sec
+    lda intOp1
+    sbc allocSize
+    sta intOp2
+    lda intOp1+1
+    sbc allocSize+1
+    sta intOp2+1
+    ora intOp2
+    beq Take                ; Exactly the requested size
+
+    ; Is the next entry a spare?
+    ldq ptr1
+    stq ptr2
+    dew ptr2
+    dew ptr2
+    ldz #0
+    nop
+    lda (ptr2),z
+    bne NoSpare
+    inz
+    nop
+    lda (ptr2),z
+    cmp #$80
+    bne NoSpare
+
+    ; The spare entry holds the rest. Its block moves to the end of the
+    ; requested size.
+    clc
+    lda tmp1
+    adc allocSize
+    sta intOp1
+    lda tmp2
+    adc allocSize+1
+    sta intOp1+1
+    jsr setCheckpoint
+    jsr putRemainder
+    bra Split
+
+    ; A new entry for the rest needs room for one more entry in the MAT, and
+    ; a remainder worth an entry
+NoSpare:
+    lda intOp2+1
+    bne :+
+    lda intOp2
+    cmp #MIN_SPLIT
+    bcc Whole
+:   jsr bankX
+    sec
+    lda matEnd,x
+    sbc endAddr,x
+    tay
+    lda matEnd+1,x
+    sbc endAddr+1,x
+    bne Insert
+    cpy #2
+    bcs Insert
+
+    ; The caller gets the whole block
+Whole:
+    lda intOp1
+    sta allocSize
+    lda intOp1+1
+    sta allocSize+1
+    bra Take
+
+Insert:
+    jsr insertEntry
+    jsr putRemainder
+    jsr insertCheckpoints
+Split:
+    jsr putEntry
+    jsr mergeRest
     bra ZeroStart
+
+    ; The entry at ptr1 is the block, allocated
+Take:
+    jsr putEntry
+
+    ; Callers expect new memory to be zeroed, which is true of fresh heap
+    ; but not of a block that has been used before. Clear it. The block lies
+    ; inside the bank, so memFill's 16-bit pointer is enough.
+ZeroStart:
+    ldq tmp1
+    stq ptr1
+    lda #0
+    ldx allocSize
+    ldy allocSize+1
+    jsr memFill
+    ldq tmp1
+    rts
+.endproc
+
+; Writes allocSize, allocated, to the MAT entry at ptr1
+.proc putEntry
+    ldz #0
+    lda allocSize
+    nop
+    sta (ptr1),z
+    inz
+    lda allocSize+1
+    ora #$80
+    nop
+    sta (ptr1),z
+    rts
+.endproc
+
+; The rest of a split block, intOp2 bytes in the entry after the block's at
+; ptr1, can be next to a free block that was too large to merge with the
+; whole one. Merges it with that block (mergeFree). tmp1 is the split
+; block's address.
+.proc mergeRest
+    dew ptr1
+    dew ptr1
+    clc                     ; The rest is after the requested size
+    lda tmp1
+    adc allocSize
+    sta runAddr
+    lda tmp2
+    adc allocSize+1
+    sta runAddr+1
+    lda intOp2
+    sta runSize
+    lda intOp2+1
+    sta runSize+1
+    jmp mergeFree
+.endproc
+
+; Writes intOp2, free, to the MAT entry at ptr2
+.proc putRemainder
+    ldz #0
+    lda intOp2
+    nop
+    sta (ptr2),z
+    inz
+    lda intOp2+1
+    nop
+    sta (ptr2),z
+    rts
+.endproc
+
+; Makes room for a MAT entry after the entry at ptr1 by moving the entries
+; after it, and the terminating entry, down two bytes. ptr2 is then the new
+; entry. The MAT and the span grow by an entry. heapAllocBank has checked
+; that the MAT has room. Uses intOp1.
+.proc insertEntry
+    lda ptr1
+    sta matSave
+    lda ptr1+1
+    sta matSave+1
+
+    ; The bytes to move: from the terminating entry up to ptr1
+    jsr bankX
+    sec
+    lda ptr1
+    sbc matEnd,x
+    sta intOp1
+    lda ptr1+1
+    sbc matEnd+1,x
+    sta intOp1+1
+
+    ; ptr1 is the first byte to move and ptr2 where it goes. The terminating
+    ; entry moves to ptr2.
+    ldq ptr1                ; For the upper bytes
+    stq ptr2
+    jsr bankX
+    lda matEnd,x
+    sta ptr1
+    sec
+    sbc #2
+    sta ptr2
+    sta matEnd,x
+    lda matEnd+1,x
+    sta ptr1+1
+    sbc #0
+    sta ptr2+1
+    sta matEnd+1,x
+
+    ; Move them, lowest first, as memFill fills: whole pages, then the rest
+    ldz #0
+    ldy intOp1+1
+    beq R
+P:  nop
+    lda (ptr1),z
+    nop
+    sta (ptr2),z
+    inz
+    bne P
+    inc ptr1+1
+    inc ptr2+1
+    dey
+    bne P
+R:  ldx intOp1
+    beq D
+:   nop
+    lda (ptr1),z
+    nop
+    sta (ptr2),z
+    inz
+    dex
+    bne :-
+
+    ; ptr1 is the split entry again, and ptr2 the entry after it
+D:  lda matSave
+    sta ptr1
+    sec
+    sbc #2
+    sta ptr2
+    lda matSave+1
+    sta ptr1+1
+    sbc #0
+    sta ptr2+1
+
+    lda #0
+    sta statVal
+    sta statVal+1
+    jmp addSpanVal          ; The new entry has no block yet
+.endproc
+
+; After insertEntry every entry after ptr1 is one further from the heap top,
+; so each checkpoint after it names the entry that was before its own. That
+; entry's block ends where the checkpoint's began, so the checkpoint moves
+; back by the size of the entry it now names. If the MAT now reaches the next
+; checkpoint, it is the last entry. Uses ptr2 and intOp1. bankOff must be
+; set.
+.proc insertCheckpoints
+    ldq ptr1                ; For the upper bytes
+    stq ptr2
+    lda heapTop
+    sta ptr2
+    ldx bankIndex
+    ldy ckptCount,x
+
+    ; Checkpoint Y-1 down to the first after ptr1
+L1: dey
+    bmi New
+    sec                     ; Checkpoint Y's entry is Y * 256 below the top
+    tya
+    sta intOp1
+    lda heapTop+1
+    sbc intOp1
+    sta ptr2+1
+    lda ptr2                ; Is it after ptr1 (lower)?
+    cmp ptr1
+    lda ptr2+1
+    sbc ptr1+1
+    bcs New                 ; No, and nor are the ones before it
+    jsr entrySize
+    tya
+    clc
+    adc bankOff
+    tax
+    sec
+    lda ckptLo,x
+    sbc intOp1
+    sta ckptLo,x
+    lda ckptHi,x
+    sbc intOp1+1
+    sta ckptHi,x
+    bra L1
+
+    ; Entry ckptCount * 128 is due a checkpoint if it is there now
+New:
+    ldx bankIndex
+    lda ckptCount,x
+    cmp #CKPT_MAX
+    bcs DN
+    sta intOp1
+    sec
+    lda heapTop+1
+    sbc intOp1
+    sta ptr2+1
+    jsr bankX               ; Is it above the terminating entry?
+    lda matEnd,x
+    cmp ptr2
+    lda matEnd+1,x
+    sbc ptr2+1
+    bcs DN                  ; No
+    ; It is the last entry. Its block ends at the bank's end.
+    jsr entrySize
+    jsr bankX
+    sec
+    lda endAddr,x
+    sbc intOp1
+    sta intOp1
+    lda endAddr+1,x
+    sbc intOp1+1
+    sta intOp1+1
+    ldx bankIndex
+    lda ckptCount,x
+    inc ckptCount,x
+    clc
+    adc bankOff
+    tax
+    lda intOp1
+    sta ckptLo,x
+    lda intOp1+1
+    sta ckptHi,x
+DN: rts
+.endproc
+
+; Sets intOp1 to the size of the MAT entry at ptr2: 0 for a spare entry.
+; Keeps X and Y.
+.proc entrySize
+    ldz #0
+    nop
+    lda (ptr2),z
+    sta intOp1
+    inz
+    nop
+    lda (ptr2),z
+    and #$7f
+    sta intOp1+1
+    rts
 .endproc
 
 ; Records a checkpoint for a MAT entry if it is the next one due. ptr1 is the
@@ -875,10 +1152,9 @@ Fits:
 DN: rts
 .endproc
 
-; After a split, the spare entry at ptr2 holds the free remainder and its block
-; starts at tmp1 + allocSize. Updates the entry's checkpoint if it has one.
-; bankOff must be set.
-.proc splitCheckpoint
+; The block of the MAT entry at ptr2 is moving to intOp1 (a split or a
+; merge). Moves the entry's checkpoint if it has one. bankOff must be set.
+.proc setCheckpoint
     sec
     lda heapTop
     sbc ptr2
@@ -891,56 +1167,19 @@ DN: rts
     clc
     adc bankOff
     tax
-    clc
-    lda tmp1
-    adc allocSize
+    lda intOp1
     sta ckptLo,x
-    lda tmp2
-    adc allocSize+1
+    lda intOp1+1
     sta ckptHi,x
 DN: rts
-.endproc
-
-; Rebuilds every bank's checkpoints from its MAT. defragHeap changes the
-; addresses of the spare entries it makes.
-.proc rebuildCheckpoints
-    lda #0
-    sta bankIndex
-B1: jsr loadBank
-    bcc :+
-    rts
-:   jsr setBankOff
-    ldx bankIndex
-    lda #0
-    sta ckptCount,x
-    jsr startWalk
-
-    ; The entries are visited in order, so each checkpoint that is due is the
-    ; next one in line (see addCheckpoint).
-W:  jsr readEntry
-    beq DN                  ; The terminating entry
-    jsr addCheckpoint
-
-    clc                     ; Add the entry's size to the block address
-    lda intOp1
-    adc tmp1
-    sta tmp1
-    lda intOp1+1
-    and #$7f
-    adc tmp2
-    sta tmp2
-    jsr incMATPtr
-    bra W
-
-DN: inc bankIndex
-    bra B1
 .endproc
 
 ; Finds the MAT entry for the block whose address is in ptr2. bankIndex,
 ; bankOff, heapTop and heapBottom must be set for its bank.
 ;
 ; On exit the carry is clear if it was found. ptr1 is then the entry, A its
-; low byte and X its high byte. The carry is set if it was not found.
+; low byte and X its high byte, and tmp1 the block's address. The carry is
+; set if it was not found.
 .proc findEntry
     jsr startWalk
     ; The walk does 16-bit math on ptr1 and tmp1, like heapAllocBank's. Every
@@ -1053,7 +1292,8 @@ NF: sec
 .proc heapFree
     ; Algorithm:
     ;   Find the block's MAT entry (findEntry) and clear the high bit of its
-    ;   second byte. Then trim free entries from the end of the MAT.
+    ;   second byte. Merge it with the free blocks beside it (mergeFree).
+    ;   Then trim free entries from the end of the MAT.
     ;
     ;   ptr1 - the block's MAT entry
     ;   ptr2 - the memory block to free
@@ -1087,24 +1327,33 @@ NF: sec
     ldz #1
     nop
     sta (ptr1),z
+    sta runSize+1
+    sty runSize
+    ldx tmp1                ; The block's address, from findEntry
+    stx runAddr
+    ldx tmp2
+    stx runAddr+1
     jsr countFree
-.ifdef __DEBUG__
-    pha                 ; the block's size
-    phy
-.endif
-    tya
-    jsr incFreeCount
 .ifdef __DEBUG__
     ; Fill the block, so code that reads it after freeing it gets $DD at
     ; once, whatever the heap's layout, rather than the old bytes. A block
     ; is inside one 64k bank, as memFill needs.
+    lda ptr1
+    pha
+    lda ptr1+1
+    pha
     ldq ptr2
     stq ptr1
-    plx
-    ply
+    ldx runSize
+    ldy runSize+1
     lda #$DD
     jsr memFill
+    pla
+    sta ptr1+1
+    pla
+    sta ptr1
 .endif
+    jsr mergeFree
 L4: jsr trimFreeBlocks
 .ifdef __DEBUG__
     jsr verifyHeap
@@ -1124,6 +1373,179 @@ L4: jsr trimFreeBlocks
     dec hsBlocks+1
 :   dec hsBlocks
     lda statVal+1
+    rts
+.endproc
+
+; Merges the free entry at ptr1, of runSize bytes at runAddr, with a free entry
+; after it and one before it, skipping spare entries. The first entry of the
+; run takes the whole size, and every entry after it in the run becomes a
+; spare entry, whose block is at the run's end. A run must stay below $8000
+; bytes, so a neighbour that would take it past is left alone. Raises the
+; bank's maxFree to the run and moves its hint back to the run.
+;
+; heapFree merges each free block, so a free block has no free neighbour to
+; merge with but these two. bankOff must be set.
+.proc mergeFree
+    lda ptr1
+    sta runStart
+    sta runLast
+    lda ptr1+1
+    sta runStart+1
+    sta runLast+1
+
+    ; The entry after it
+    ldq ptr1
+    stq ptr2
+F1: dew ptr2
+    dew ptr2
+    jsr entryKind
+    beq F1                  ; A spare entry
+    bcs Back                ; Allocated, or the terminating entry
+    jsr addRun
+    bcs Back
+    lda ptr2
+    sta runLast
+    lda ptr2+1
+    sta runLast+1
+
+    ; The entry before it
+Back:
+    ldq ptr1
+    stq ptr2
+B1: lda ptr2
+    cmp heapTop
+    bne :+
+    lda ptr2+1
+    cmp heapTop+1
+    beq W                   ; The first entry
+:   inw ptr2
+    inw ptr2
+    jsr entryKind
+    beq B1                  ; A spare entry
+    bcs W                   ; Allocated
+    jsr addRun
+    bcs W
+    lda ptr2
+    sta runStart
+    lda ptr2+1
+    sta runStart+1
+    sec                     ; Its block is just before the freed one
+    lda runAddr
+    sbc intOp1
+    sta runAddr
+    lda runAddr+1
+    sbc intOp1+1
+    sta runAddr+1
+
+    ; The first entry takes the run's size
+W:  lda runStart
+    sta ptr2
+    lda runStart+1
+    sta ptr2+1
+    ldz #0
+    lda runSize
+    nop
+    sta (ptr2),z
+    inz
+    lda runSize+1
+    nop
+    sta (ptr2),z
+
+    ; The rest become spare entries at the run's end
+    clc
+    lda runAddr
+    adc runSize
+    sta intOp1
+    lda runAddr+1
+    adc runSize+1
+    sta intOp1+1
+W1: lda ptr2
+    cmp runLast
+    bne :+
+    lda ptr2+1
+    cmp runLast+1
+    beq DN
+:   dew ptr2
+    dew ptr2
+    ldz #0
+    lda #0
+    nop
+    sta (ptr2),z
+    inz
+    lda #$80
+    nop
+    sta (ptr2),z
+    jsr setCheckpoint
+    bra W1
+
+    ; maxFree is at least the run
+DN: jsr bankX
+    lda maxFree,x
+    cmp runSize
+    lda maxFree+1,x
+    sbc runSize+1
+    bcs :+
+    lda runSize
+    sta maxFree,x
+    lda runSize+1
+    sta maxFree+1,x
+
+    ; The hint is at or before the run
+:   lda hintPtr,x
+    cmp runStart
+    lda hintPtr+1,x
+    sbc runStart+1
+    bcs :+
+    lda runStart
+    sta hintPtr,x
+    lda runStart+1
+    sta hintPtr+1,x
+    lda runAddr
+    sta hintAddr,x
+    lda runAddr+1
+    sta hintAddr+1,x
+:   rts
+.endproc
+
+; Reads the MAT entry at ptr2 for mergeFree: intOp1 is its size. Returns
+; KIND_FREE, KIND_SPARE or KIND_STOP (allocated, or the terminating entry)
+; in A, and the flags of a compare with KIND_SPARE.
+.proc entryKind
+    jsr entrySize
+    nop
+    lda (ptr2),z            ; Z is 1: the high byte
+    bmi A1
+    ora intOp1
+    beq Stop                ; The terminating entry
+    lda #KIND_FREE
+    bra DN
+A1: cmp #$80
+    bne Stop
+    lda intOp1
+    bne Stop
+    lda #KIND_SPARE
+    bra DN
+Stop:
+    lda #KIND_STOP
+DN: cmp #KIND_SPARE
+    rts
+.endproc
+
+; Adds intOp1 to runSize if the sum is below $8000. The carry is set if it
+; is not, and runSize is unchanged.
+.proc addRun
+    clc
+    lda runSize
+    adc intOp1
+    tax
+    lda runSize+1
+    adc intOp1+1
+    bmi NO
+    sta runSize+1
+    stx runSize
+    clc
+    rts
+NO: sec
     rts
 .endproc
 
@@ -1160,12 +1582,8 @@ T3: inw ptr1
     sta intOp1+1            ; A spare entry has no size
     bra TS
 
-    ; A free entry. It no longer counts, and the bank ends before its block.
-TF: lda intOp1
-    jsr decFreeCount
-    lda bankIndex
-    asl a
-    tax
+    ; A free entry. The bank ends before its block.
+TF: jsr bankX
     sec
     lda endAddr,x
     sbc intOp1
@@ -1184,12 +1602,27 @@ TS: jsr subSpan
 T9: jsr incMATPtr
 
     ; ptr1 is the terminating entry
-TD: jsr saveMatEnd
+TD: jsr saveMatEnd          ; X is bankIndex * 2
+
+    ; A hint past the terminating entry moves to it
+    lda hintPtr,x
+    cmp ptr1
+    lda hintPtr+1,x
+    sbc ptr1+1
+    bcs :+
+    lda ptr1
+    sta hintPtr,x
+    lda ptr1+1
+    sta hintPtr+1,x
+    lda endAddr,x
+    sta hintAddr,x
+    lda endAddr+1,x
+    sta hintAddr+1,x
 
     ; Drop the checkpoints of entries that were trimmed. The MAT now has
     ; (heapTop - ptr1) / 2 entries, so ceil(that / CKPT_SPACING) checkpoints
     ; can be valid: (heapTop - ptr1 + 255) / 256.
-    sec
+:   sec
     lda heapTop
     sbc ptr1
     tay
@@ -1204,101 +1637,6 @@ TD: jsr saveMatEnd
     bcs DN
     sta ckptCount,x
 DN: rts
-.endproc
-
-; This routine merges runs of adjacent free blocks. It is called when the heap
-; is full. The first free entry in a run takes the total size and every other
-; free entry in the run becomes a spare entry (size zero, allocated bit set).
-; A spare entry never changes the address of the blocks after it. heapAllocBank
-; uses the spare entries to hold the remainder when it splits a larger free
-; block, and heapFree and trimFreeBlocks ignore them.
-.proc defragHeap
-    lda #0
-    sta bankIndex
-
-D1: jsr loadBank
-    bcc :+
-    rts                     ; No more banks
-
-:   ldq heapTop
-    stq ptr1
-    lda #0
-    sta runActive
-
-D3: jsr readEntry
-    beq DEnd                ; End of the MAT
-    lda intOp1+1
-    bmi D5                  ; Allocated or spare
-    lda runActive
-    bne D4
-
-    ; Start a new run at this entry
-StartRun:
-    lda #1
-    sta runActive
-    ldq ptr1
-    stq ptr2
-    lda intOp1
-    sta runSize
-    lda intOp1+1
-    sta runSize+1
-    bra Next
-
-    ; Add this free entry to the run if the total still fits in 15 bits
-D4: clc
-    lda runSize
-    adc intOp1
-    tax
-    lda runSize+1
-    adc intOp1+1
-    bmi Over
-    sta runSize+1
-    stx runSize
-    ldz #0
-    lda #0
-    nop
-    sta (ptr1),z
-    inz
-    lda #$80
-    nop
-    sta (ptr1),z
-    bra Next
-Over:
-    jsr closeRun
-    bra StartRun
-
-    ; Allocated entries end a run. Spare entries ($00 $80) do not. A is the
-    ; entry's high byte.
-D5: eor #$80
-    ora intOp1
-    beq Next
-    jsr closeRun
-
-Next:
-    jsr incMATPtr
-    bra D3
-
-DEnd:
-    jsr closeRun
-    inc bankIndex
-    bra D1
-.endproc
-
-; Writes the size of the run being merged into its first entry (at ptr2).
-.proc closeRun
-    lda runActive
-    beq :+
-    ldz #0
-    lda runSize
-    nop
-    sta (ptr2),z
-    inz
-    lda runSize+1
-    nop
-    sta (ptr2),z
-    lda #0
-    sta runActive
-:   rts
 .endproc
 
 
@@ -1332,15 +1670,15 @@ NA: lda #0
 
 ; Checks the current bank's caches against a walk of its MAT, and executes BRK
 ; with $23 in Z if they differ. bankIndex, bankOff, heapTop and heapBottom
-; must be set for the bank.
+; must be set for the bank. Also checks that no free entry is before the hint
+; or larger than maxFree, and that no two free entries are next to each other
+; (spare entries between them aside) unless they add up to $8000 or more.
 .proc verifyHeap
-    ldx #BUCKETS-1
     lda #0
-:   sta vTally,x
-    dex
-    bpl :-
     sta vEntries
     sta vEntries+1
+    sta vHint
+    sta vPrev
     jsr startWalk
 
     ; Is entry vEntries due a checkpoint? If its checkpoint is valid, it must
@@ -1368,44 +1706,83 @@ L1: lda vEntries
     beq L2
 :   jmp Fail
 
-L2: ldz #1
-    nop
-    lda (ptr1),z            ; High byte of the entry
-    tax
-    dez
-    nop
-    lda (ptr1),z            ; Low byte of the entry
-    sta intOp1
-    bne :+
-    cpx #0
+    ; Is this the hint? Its address must be the block's.
+L2: jsr bankX
+    lda hintPtr,x
+    cmp ptr1
+    bne L3
+    lda hintPtr+1,x
+    cmp ptr1+1
+    bne L3
+    lda hintAddr,x
+    cmp tmp1
+    bne Fail
+    lda hintAddr+1,x
+    cmp tmp2
+    bne Fail
+    inc vHint
+
+L3: jsr readEntry
     beq End                 ; The terminating entry
-:   txa
-    bmi :+                  ; Allocated or spare
-    lda intOp1              ; A free entry. Tally its bucket.
-    and #BUCKETS-1
-    tay
-    lda vTally,y
-    inc a
-    sta vTally,y
-:   clc                     ; Add the entry's size to the block address
+    lda intOp1+1
+    bmi Alloc               ; Allocated or spare
+
+    ; A free entry must be at or after the hint and no larger than maxFree
+    lda vHint
+    beq Fail
+    lda maxFree,x
+    cmp intOp1
+    lda maxFree+1,x
+    sbc intOp1+1
+    bcc Fail
+    ; and mergeFree would have merged it with a free entry before it
+    lda vPrev
+    beq :+
+    clc
+    lda vPrevSz
+    adc intOp1
+    lda vPrevSz+1
+    adc intOp1+1
+    bpl Fail
+:   lda #1
+    sta vPrev
+    lda intOp1
+    sta vPrevSz
+    lda intOp1+1
+    sta vPrevSz+1
+    bra Add
+
+Fail:
+    ldz #$23
+    brk
+
+Alloc:
+    and #$7f
+    sta intOp1+1
+    ora intOp1
+    beq Add                 ; A spare entry has no size and ends nothing
+    lda #0
+    sta vPrev
+
+Add:
+    clc                     ; Add the entry's size to the block address
     lda intOp1
     adc tmp1
     sta tmp1
-    txa
-    and #$7f
+    lda intOp1+1
     adc tmp2
     sta tmp2
     jsr incMATPtr
     inc vEntries
-    bne L1
+    lbne L1
     inc vEntries+1
-    bra L1
+    lbra L1
 
-    ; ptr1 must be matEnd and tmp1 must be endAddr
+    ; ptr1 must be matEnd and tmp1 must be endAddr, and the walk must have
+    ; passed the hint (which may be the terminating entry)
 End:
-    lda bankIndex
-    asl a
-    tax
+    lda vHint
+    beq Fail
     lda matEnd,x
     cmp ptr1
     bne Fail
@@ -1418,22 +1795,6 @@ End:
     lda endAddr+1,x
     cmp tmp2
     bne Fail
-
-    ; The free counts must match the tally (the low bytes). They are not kept
-    ; after a defrag.
-    lda splitMode
-    bne CK
-    ldy #BUCKETS-1
-:   tya
-    clc
-    adc bankOff
-    tax
-    lda freeCntLo,x
-    cmp vTally,y
-    bne Fail
-    dey
-    bpl :-
-CK:
 
     ; There must be a checkpoint for each entry at a multiple of CKPT_SPACING,
     ; up to CKPT_MAX: min(CKPT_MAX, (vEntries + 127) / 128)
@@ -1455,9 +1816,5 @@ CK:
     cmp ckptCount,x
     bne Fail
     rts
-
-Fail:
-    ldz #$23
-    brk
 .endproc
 .endif ; end of ifdef __DEBUG__

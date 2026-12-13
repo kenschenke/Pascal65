@@ -9,15 +9,16 @@
 ;
 ; Tests the memory heap in asmlib (memheap.s): initMemHeap, heapAlloc,
 ; heapFree, clearMemHeap, getMemHeapForBank, and the internal routines they
-; use (the defragmenter, block splitting, trimming the MAT, and the debug
-; check for freeing memory that is not allocated).
+; use (merging free blocks, splitting them, trimming the MAT, the
+; checkpoints, and the debug check for freeing memory that is not
+; allocated).
 ;
 ; Each test starts with an empty heap. Most tests check the address of every
 ; block they allocate and the exact contents of the Memory Allocation Table
 ; (MAT) afterwards, so they know where the allocator put things and why.
 ;
-; A test that needs the heap to be full, such as a test of the defragmenter,
-; fills the space left in each bank with "filler" blocks (see closeBank).
+; A test that needs a bank to be full fills the space left in it with
+; "filler" blocks (see closeBank).
 ;
 ; An allocation that fails ends with runtimeError, which goes through asmlib's
 ; exit routine. The test points exitHandler at itself to catch that. Freeing
@@ -271,6 +272,7 @@ main:
 
     lda #0
     sta testIdx
+    sta cbReserve
 L1: lda testIdx
     asl a
     tax
@@ -326,6 +328,9 @@ tests:
     .addr testManyBig       ; 21
     .addr testSplitCheckpoint ; 22
     .addr testStats         ; 23
+    .addr testInsertCheckpoint ; 24
+    .addr testSplitRoom     ; 25
+    .addr testHintTrim      ; 26
     .addr 0
 
 .code
@@ -424,11 +429,12 @@ tests:
     VERIFY 5, 20, 0
     MAT 0, $800a, $8014, $801e, $8028
 
-    ; Two free blocks in the middle, then freeing the last block trims all
-    ; three
+    ; Two free blocks next to each other merge: the first takes both and
+    ; the second becomes a spare entry. Freeing the last block merges it
+    ; too, and the run is trimmed.
     FREE 5
     FREE 2
-    MAT 0, $800a, $0014, $001e, $8028
+    MAT 0, $800a, $0032, $8000, $8028
     FREE 4
     MAT 0, $800a
 
@@ -439,24 +445,30 @@ tests:
 .endproc
 
 ;-----------------------------------------------------------------------------
-; Test 4: a free block is only reused for exactly its size. Both bytes of the
-; size are compared, and a larger free block is not used for a smaller
-; request (block splitting only happens after the heap is defragmented).
+; Test 4: a free block is used for a request no larger than it. Both bytes
+; of the size are compared. A smaller request splits it, and the rest stays
+; free in a new MAT entry after it, which adds an entry to the span.
 .proc testExact
     ALLOC_AT 0, $0105, B0
     ALLOC_AT 1, 1, B0+$105
     FREE 0
     MAT 0, $0105, $8001
 
-    ; Same low byte, different high byte
-    ALLOC_AT 2, $0005, B0+$106
-    ; Different low byte, same high byte
-    ALLOC_AT 3, $0106, B0+$10b
-    ; Smaller
-    ALLOC_AT 4, $0104, B0+$211
+    ; Larger: a greater low byte, then a greater high byte
+    ALLOC_AT 2, $0106, B0+$106
+    ALLOC_AT 3, $0204, B0+$20c
+    MAT 0, $0105, $8001, $8106, $8204
+    STATS $30b, 3, $418, $30b, 3, $418
+
+    ; Smaller, with the same low byte. The rest is a new entry.
+    ALLOC_AT 4, $0005, B0
+    MAT 0, $8005, $0100, $8001, $8106, $8204
+    STATS $310, 4, $41a, $310, 4, $41a
+
     ; Exact
-    ALLOC_AT 5, $0105, B0
-    MAT 0, $8105, $8001, $8005, $8106, $8104
+    ALLOC_AT 5, $0100, B0+5
+    MAT 0, $8005, $8100, $8001, $8106, $8204
+    STATS $410, 5, $41a, $410, 5, $41a
     rts
 .endproc
 
@@ -622,12 +634,15 @@ L2: ldq runAddr
 .endproc
 
 ; Builds the heap used by the split tests: K0, three spacers, and K1 in
-; bank 0, then fills the rest of the heap and frees the spacers. That leaves
-; one run of three free blocks.
+; bank 0, then frees the spacers, the middle one last, so it merges with
+; the free block after it and the one before it. That leaves one free
+; 300-byte block followed by two spare entries. Then a 250-byte block is
+; split from it, and the rest goes into the first spare entry.
 ;
 ;   slot 0: K0, 100 bytes of $11 at B0
 ;   slots 1-3: spacers, 100 bytes each at B0+100, B0+200, B0+300
 ;   slot 4: K1, 256 bytes of $22 at B0+400 (its MAT entry's low byte is 0)
+;   slot 5: 250 bytes at B0+100
 .proc splitSetup
     ALLOC_AT 0, 100, B0
     ALLOC_AT 1, 100, B0+100
@@ -639,82 +654,63 @@ L2: ldq runAddr
     FILL 2, 100, $77
     FILL 3, 100, $77
     FILL 4, 256, $22
-    CLOSE 0
-    CLOSE 1
-    CLOSE 2
-    FREE 1
-    FREE 2
-    FREE 3
-    ENTRY 0, 0, $8064
-    ENTRY 0, 1, $0064
-    ENTRY 0, 2, $0064
-    ENTRY 0, 3, $0064
-    ENTRY 0, 4, $8100
 
-    ; The heap is full: no free block is 250 bytes and there is no room for
-    ; a new one. heapAlloc defragments the heap, which merges the run into
-    ; one free 300-byte entry followed by two spare entries, then splits it.
+    ; Allocated blocks on both sides: nothing to merge with
+    FREE 1
+    FREE 3
+    MAT 0, $8064, $0064, $8064, $0064, $8100
+
+    ; Merged with the block after it and the one before it
+    FREE 2
+    MAT 0, $8064, $012c, $8000, $8000, $8100
+
+    ; The first free block large enough is split. The rest goes into the
+    ; spare entry after it.
     ALLOC_AT 5, 250, B0+100
     VERIFY 5, 250, 0
-    ENTRY 0, 1, $80fa
-    ENTRY 0, 2, $0032                   ; the remainder
-    ENTRY 0, 3, $8000                   ; a spare entry
-    ENTRY 0, 4, $8100
+    MAT 0, $8064, $80fa, $0032, $8000, $8100
     VERIFY 0, 100, $11
     VERIFY 4, 256, $22
     rts
 .endproc
 
 ;-----------------------------------------------------------------------------
-; Test 10: the defragmenter and block splitting.
+; Test 10: merging and splitting free blocks.
 .proc testSplit
     jsr splitSetup
 
-    ; Bigger than the remainder. The defragmenter runs again: the spare
-    ; entry after the remainder does not end its run, K1 does.
-    EXPECT_OOM 60
-    ENTRY 0, 2, $0032
-    ENTRY 0, 3, $8000
+    ; Larger than every free block: a new block after the last
+    ALLOC_AT 6, 60, B0+656
+    ENTRY 0, 5, $803c
 
-    ; The remainder is reused for its exact size
-    ALLOC_AT 6, 50, B0+350
-    ENTRY 0, 2, $8032
+    ; The rest of a split goes into a spare entry however little it is
+    ALLOC_AT 7, 48, B0+350
+    ENTRY 0, 2, $8030
+    ENTRY 0, 3, $0002
 
-    ; Nothing is free. The defragmenter passes over the spare entry.
-    EXPECT_OOM 1
-
-    ; Split the remainder into the spare entry
-    FREE 6
-    ENTRY 0, 2, $0032
-    ALLOC_AT 7, 30, B0+350
-    ENTRY 0, 2, $801e
-    ENTRY 0, 3, $0014
+    ; With no spare entry after it, a remainder too small to be worth a
+    ; new entry stays with the block: the caller gets both bytes
+    ALLOC_AT 8, 1, B0+398
+    ENTRY 0, 3, $8002
     ENTRY 0, 4, $8100
-
-    ; The 20-byte remainder cannot be split again: the entry after it is K1,
-    ; which is allocated (with a low byte of 0)
-    EXPECT_OOM 10
-    ENTRY 0, 3, $0014
-
-    ALLOC_AT 8, 20, B0+380
-    ENTRY 0, 3, $8014
-
-    ; A free block followed by an allocated entry with a nonzero low byte
-    FREE 7
-    ENTRY 0, 2, $001e
-    EXPECT_OOM 10
-    ENTRY 0, 2, $001e
+    STATS 716, 6, 728, 716, 6, 728
 
     ; None of the blocks overlap
     FILL 5, 250, $33
-    FILL 8, 20, $44
+    FILL 7, 48, $44
+    FILL 8, 2, $55
+    FILL 6, 60, $66
     VERIFY 0, 100, $11
     VERIFY 5, 250, $33
-    VERIFY 8, 20, $44
+    VERIFY 7, 48, $44
+    VERIFY 8, 2, $55
     VERIFY 4, 256, $22
-    ENTRY 0, 0, $8064
-    ENTRY 0, 1, $80fa
-    ENTRY 0, 4, $8100
+    VERIFY 6, 60, $66
+
+    ; The whole block is freed
+    FREE 8
+    ENTRY 0, 3, $0002
+    STATS 714, 5, 728, 716, 6, 728
     rts
 .endproc
 
@@ -725,16 +721,12 @@ L2: ldq runAddr
     jsr splitSetup
 
     ; heapFree and the debug check have to skip the spare entry to work out
-    ; K1's address
+    ; K1's address. K1 merges with the free block before the spare, and
+    ; that run, the spare and the terminator are trimmed.
     FREE 4
-    ENTRY 0, 3, $8000
-    ENTRY 0, 4, $0100
-    VERIFY 0, 100, $11
-
-    ; Freeing the fillers after K1 trims them, K1, the spare entry, and the
-    ; free remainder
-    FREE_FILLERS 0
     MAT 0, $8064, $80fa
+    VERIFY 0, 100, $11
+    VERIFY 5, 250, 0
 
     ; A new block goes after the last allocated one
     FILLMEM B0+350, 100, $55
@@ -746,66 +738,56 @@ L2: ldq runAddr
 
 ;-----------------------------------------------------------------------------
 ; Test 12: a merged run must fit in 15 bits. A run that reaches $7fff is
-; merged. A free block that would take it past $7fff starts a new run.
+; merged. Free blocks that would take it to $8000 or more stay apart, both
+; when the block before is free and when the block after is.
 .proc testRunLimit
     ALLOC_AT 0, 10, B0                  ; K0
     ALLOC_AT 1, $4000, B0+10
     ALLOC_AT 2, $3fff, B0+$400a
     ALLOC_AT 3, $1000, B0+$8009
-    ALLOC_AT 4, $10, B0+$9009
-    ALLOC_AT 5, 10, B0+$9019            ; K1
+    ALLOC_AT 4, 10, B0+$9009            ; K1
     FILL 0, 10, $a0
-    FILL 5, 10, $a5
-    CLOSE 0
-    ALLOC_AT 6, 10, B1                  ; K2
-    ALLOC_AT 7, $4000, B1+10
-    ALLOC_AT 8, $4000, B1+$400a
-    ALLOC_AT 9, 10, B1+$800a            ; K3
-    FILL 6, 10, $a6
-    FILL 9, 10, $a9
-    CLOSE 1
-    CLOSE 2
+    FILL 4, 10, $a4
+
+    ; Exactly $7fff
     FREE 1
     FREE 2
+    MAT 0, $800a, $7fff, $8000, $9000, $800a
+
+    ; The block before is free, but the two add up to $8fff
     FREE 3
-    FREE 4
-    FREE 7
-    FREE 8
+    MAT 0, $800a, $7fff, $8000, $1000, $800a
 
-    ; No free block is $7fff bytes. After defragmenting, the first run in
-    ; bank 0 is exactly that.
-    ALLOC_AT 10, $7fff, B0+10
-    ENTRY 0, 0, $800a
+    ; The run is used for its exact size. Freeing it again, the block after
+    ; is free, but the two add up to $8fff.
+    ALLOC_AT 5, $7fff, B0+10
     ENTRY 0, 1, $ffff
-    ENTRY 0, 2, $8000
-    ENTRY 0, 3, $1010
-    ENTRY 0, 4, $8000
-    ENTRY 0, 5, $800a
-    ; In bank 1 the two blocks add up to $8000, so they stay apart
-    ENTRY 1, 0, $800a
-    ENTRY 1, 1, $4000
-    ENTRY 1, 2, $4000
-    ENTRY 1, 3, $800a
-
-    ; The second run in bank 0 is reused for its exact size
-    ALLOC_AT 11, $1010, B0+$8009
-    ENTRY 0, 3, $9010
-
-    ; The free blocks in bank 1 are followed by a free entry, not a spare
-    ; one, so they cannot be split
-    EXPECT_OOM $3000
-    ENTRY 1, 1, $4000
-    ENTRY 1, 2, $4000
+    FREE 5
+    MAT 0, $800a, $7fff, $8000, $1000, $800a
 
     VERIFY 0, 10, $a0
-    VERIFY 5, 10, $a5
-    VERIFY 6, 10, $a6
-    VERIFY 9, 10, $a9
+    VERIFY 4, 10, $a4
+
+    ; Two blocks that add up to $8000 exactly stay apart
+    jsr initMemHeap
+    ALLOC_AT 6, $4000, B0
+    ALLOC_AT 7, $4000, B0+$4000
+    ALLOC_AT 8, 10, B0+$8000            ; K2
+    FILL 8, 10, $a8
+    FREE 6
+    FREE 7
+    MAT 0, $4000, $4000, $800a
+
+    ; Splitting the first leaves the rest next to the second, and they now
+    ; fit: they merge
+    ALLOC_AT 9, $100, B0
+    MAT 0, $8100, $7f00, $8000, $800a
+    VERIFY 8, 10, $a8
     rts
 .endproc
 
 ;-----------------------------------------------------------------------------
-; Test 13: a free run at the very end of a MAT. That cannot happen after
+; Test 13: a free entry at the very end of a MAT. That cannot happen after
 ; heapFree, which trims free entries from the end, but clearMemHeap keeps the
 ; first entry even if it is free.
 .proc testEndRun
@@ -816,16 +798,18 @@ L2: ldq runAddr
     jsr clearMemHeap
     MAT 0, $7ff0
 
-    ; Bank 0 has $3006 bytes left after the free block
-    CLOSE 1
-    CLOSE 2
-    EXPECT_OOM $7ff8
-    MAT 0, $7ff0
+    ; The kept block is split. The rest is a new last entry, still free.
+    ALLOC_AT 2, $10, B0
+    MAT 0, $8010, $7fe0
 
-    ; The heap has been defragmented, so blocks can be split. The free block
-    ; is followed by the terminator, which is not a spare entry.
-    ALLOC_AT 2, $10, B0+$7ff0
-    MAT 0, $7ff0, $8010
+    ; Larger than the rest: the next bank, since bank 0 has no room after
+    ; it
+    ALLOC_AT 3, $7fe1, B1
+
+    ; Freeing the first merges it with the rest, and the run, now the last
+    ; entry, is trimmed
+    FREE 2
+    MAT 0
     rts
 .endproc
 
@@ -871,6 +855,7 @@ L2: ldq runAddr
     EXPECT_BRK B0+30                    ; past the last block
     EXPECT_BRK B2                       ; a bank with an empty MAT
     EXPECT_BRK $30000                   ; between banks
+    EXPECT_BRK B0-$1000                 ; below the first bank's heap
     MAT 0, $000a, $800a, $800a
     MAT 1
     MAT 2
@@ -1029,31 +1014,20 @@ L2: ldq runAddr
 .endproc
 
 ;-----------------------------------------------------------------------------
-; Test 21: a MAT with more entries than heapFree's checkpoints cover (64
+; Test 21: a MAT with more entries than heapFree's checkpoints cover (32
 ; checkpoints, 128 entries apart, in memheap.s). Blocks past the last
 ; checkpoint, between checkpoints and at the first entry are freed and
 ; reused. Then they are all freed from the last, which trims each one.
-MANY_BIG = 8262
+MANY_BIG = 4166
 .proc testManyBig
     SET32 runAddr, B0
     lda #<MANY_BIG
-    sta loopCnt16
-    lda #>MANY_BIG
-    sta loopCnt16+1
-L1: lda #1
-    ldx #0
-    jsr heapAlloc
-    stq gotVal
-    ldq runAddr
-    stq expVal
-    jsr cmpAddr
-    jsr incRunAddr
-    jsr decLoopCnt16
-    bne L1
+    ldx #>MANY_BIG
+    jsr allocOnes
 
     ; Past the last checkpoint
-    FREE_AT B0+8250
-    ALLOC_AT 0, 1, B0+8250
+    FREE_AT B0+4150
+    ALLOC_AT 0, 1, B0+4150
     ; Between checkpoints
     FREE_AT B0+1000
     ALLOC_AT 1, 1, B0+1000
@@ -1082,14 +1056,178 @@ L2: ldq runAddr
 .endproc
 
 ;-----------------------------------------------------------------------------
-; Test 22: a split whose remainder goes into a spare entry that has a
-; checkpoint (entry 128). The split moves the entry's block, so heapFree's
-; checkpoint for it must move too (verifyHeap checks it).
+; Test 22: a merge and a split that move the block of an entry with a
+; checkpoint (entry 128). heapFree's checkpoint for it must move too
+; (verifyHeap checks it, and heapFree finds the blocks after it from it).
 .proc testSplitCheckpoint
     ; Entries 0 to 126 are one-byte blocks
     SET32 runAddr, B0
+    lda #127
+    ldx #0
+    jsr allocOnes
+
+    ALLOC_AT 1, 100, B0+127             ; entry 127
+    ALLOC_AT 2, 100, B0+227             ; entry 128, a checkpoint
+    ALLOC_AT 3, 256, B0+327             ; entry 129
+    FREE 1
+    ENTRY 0, 127, $0064
+
+    ; Entry 128 merges with 127 and becomes a spare entry. Its block moves
+    ; from B0+227 to B0+327.
+    FREE 2
+    ENTRY 0, 127, $00c8
+    ENTRY 0, 128, $8000
+
+    ; The split puts the 50-byte remainder in it, which moves its block to
+    ; B0+277
+    ALLOC_AT 4, 150, B0+127
+    ENTRY 0, 127, $8096
+    ENTRY 0, 128, $0032
+    ENTRY 0, 129, $8100
+
+    ; The remainder is reused, and freed from its checkpoint
+    ALLOC_AT 5, 50, B0+277
+    ENTRY 0, 128, $8032
+    FREE 5
+    ENTRY 0, 128, $0032
+
+    ; So is the block after it, which merges with the remainder. The run is
+    ; last, so it is trimmed, with entry 128's checkpoint.
+    FREE 3
+    ENTRY 0, 127, $8096
+    ENTRY 0, 128, 0
+    rts
+.endproc
+
+;-----------------------------------------------------------------------------
+; Test 24: a split that adds a MAT entry moves every entry after it one
+; further from the top, so the checkpoints after it must name the entries
+; that were before theirs. heapFree finds blocks from them, and verifyHeap
+; checks them.
+.proc testInsertCheckpoint
+    ; The new entry for the remainder is entry 128, a checkpoint
+    SET32 runAddr, B0
+    lda #127
+    ldx #0
+    jsr allocOnes
+    ALLOC_AT 0, 10, B0+127              ; entry 127
+    ALLOC_AT 1, 1, B0+137               ; entry 128
+    ALLOC_AT 2, 1, B0+138               ; entry 129
+    FREE 0
+    ALLOC_AT 3, 4, B0+127
+    ENTRY 0, 127, $8004
+    ENTRY 0, 128, $0006
+    ENTRY 0, 129, $8001
+    ENTRY 0, 130, $8001
+    ENTRY 0, 131, 0
+    ; Checkpoint 1 is now the remainder's, at B0+131, so the block after it
+    ; is found. It merges with the remainder.
+    FREE 1
+    ENTRY 0, 128, $0007
+    ENTRY 0, 129, $8000
+    ENTRY 0, 130, $8001
+
+    ; A split at the first entry, with 256 entries. Checkpoint 1 moves to
+    ; the entry before its own, and the MAT reaches checkpoint 2.
+    jsr initMemHeap
+    ALLOC_AT 0, 10, B0
+    SET32 runAddr, B0+10
+    lda #255
+    ldx #0
+    jsr allocOnes
+    FREE 0
+    ALLOC_AT 1, 4, B0
+    ENTRY 0, 0, $8004
+    ENTRY 0, 1, $0006
+    ENTRY 0, 2, $8001
+    ; Entry 128 is the block that was entry 127, at B0+136, and entry 256
+    ; the last, at B0+264
+    FREE_AT B0+136
+    FREE_AT B0+264
+    FREE_AT B0+137
+    ENTRY 0, 128, $0002
+    ENTRY 0, 129, $8000
+    rts
+.endproc
+
+;-----------------------------------------------------------------------------
+; Test 25: a split needs a new MAT entry when no spare entry follows the
+; block. With room for exactly one more entry it is added; with none, the
+; caller gets the whole block.
+.proc testSplitRoom
+    ALLOC_AT 0, 100, B0
+    ALLOC_AT 1, 10, B0+100
+    FILL 1, 10, $a1
+    lda #2                              ; Leave room for one entry
+    sta cbReserve
+    CLOSE 0
     lda #0
-    sta loopCnt
+    sta cbReserve
+    FREE 0
+
+    ; The new entry takes the last of the room
+    ALLOC_AT 2, 40, B0
+    ENTRY 0, 0, $8028
+    ENTRY 0, 1, $003c
+    ENTRY 0, 2, $800a
+
+    ; Freeing it merges it with the rest, leaving a spare entry
+    FREE 2
+    ENTRY 0, 0, $0064
+    ENTRY 0, 1, $8000
+    ALLOC_AT 3, 100, B0
+    ENTRY 0, 0, $8064
+
+    ; The 10-byte block has an allocated block on both sides and the MAT
+    ; has no room
+    FREE 1
+    ENTRY 0, 2, $000a
+    ALLOC_AT 4, 5, B0+100
+    ENTRY 0, 2, $800a
+    FILL 4, 10, $a4
+    VERIFY 4, 10, $a4
+    VERIFY 3, 100, 0
+    rts
+.endproc
+
+;-----------------------------------------------------------------------------
+; Test 26: heapAlloc's walk starts at a hint, an entry at or before the first
+; free one. A freed block is the hint if it is before it. Trimming it and a
+; spare entry before it leaves the hint past the end, so it must move back.
+.proc testHintTrim
+    ALLOC_AT 0, 10, B0
+    ALLOC_AT 1, 10, B0+10
+    ALLOC_AT 2, 10, B0+20
+    ALLOC_AT 3, 10, B0+30
+    FREE 2
+    FREE 1
+    MAT 0, $800a, $0014, $8000, $800a
+
+    ; The free block, exactly. The spare entry stays after it.
+    ALLOC_AT 4, 20, B0+10
+    ; No free block is left, though heapAlloc still allows for one of 20
+    ; bytes. This walks the MAT and finds none, so the end of the MAT, where
+    ; this block's entry goes, is the hint.
+    ALLOC_AT 5, 5, B0+40
+    MAT 0, $800a, $8014, $8000, $800a, $8005
+
+    ; Block 3 is then the hint, and it and the spare entry are trimmed
+    ; (verifyHeap checks the hint)
+    FREE 5
+    FREE 3
+    MAT 0, $800a, $8014
+
+    ; The walk starts at the end
+    ALLOC_AT 6, 5, B0+30
+    MAT 0, $800a, $8014, $8005
+    rts
+.endproc
+
+; Allocates A/X one-byte blocks and checks they are at runAddr onwards.
+; runAddr is left past the last one.
+.proc allocOnes
+    sta loopCnt16
+    stx loopCnt16+1
 L1: lda #1
     ldx #0
     jsr heapAlloc
@@ -1098,38 +1236,8 @@ L1: lda #1
     stq expVal
     jsr cmpAddr
     jsr incRunAddr
-    inc loopCnt
-    lda loopCnt
-    cmp #127
+    jsr decLoopCnt16
     bne L1
-
-    ALLOC_AT 1, 100, B0+127             ; entry 127
-    ALLOC_AT 2, 100, B0+227             ; entry 128, a checkpoint
-    ALLOC_AT 3, 256, B0+327             ; entry 129
-    CLOSE 0
-    CLOSE 1
-    CLOSE 2
-    FREE 1
-    FREE 2
-    ENTRY 0, 127, $0064
-    ENTRY 0, 128, $0064
-
-    ; The heap is full. The defragmenter merges entries 127 and 128, so
-    ; entry 128 becomes a spare entry. The split puts the 50-byte remainder
-    ; in it, which moves its block from B0+327 to B0+277.
-    ALLOC_AT 4, 150, B0+127
-    ENTRY 0, 127, $8096
-    ENTRY 0, 128, $0032
-    ENTRY 0, 129, $8100
-
-    ; The remainder is found and reused from its checkpoint
-    ALLOC_AT 5, 50, B0+277
-    ENTRY 0, 128, $8032
-    FREE 5
-    ENTRY 0, 128, $0032
-    ; and so is the block after it
-    FREE 3
-    ENTRY 0, 129, $0100
     rts
 .endproc
 
@@ -1145,14 +1253,14 @@ L1: lda #1
 .endproc
 
 ;-----------------------------------------------------------------------------
-; Test 16: a stress test of the defragmenter.
+; Test 16: a stress test of merging and splitting.
 ;
 ; Phase 1 allocates groups of one "keeper" block and three "spacer" blocks,
 ; all the same size, until most of the heap is used. Then the spacers are
-; freed, which leaves a run of three adjacent free blocks beside every keeper.
+; freed, and each group's three merge into one free block beside its keeper.
 ; Phase 2 allocates more blocks than there is fresh heap left. Each is smaller
-; than a free run but larger than any single free block, so most of them come
-; from splitting merged runs.
+; than a merged block but larger than a spacer, so they come from splitting
+; the merged blocks.
 ;
 ; Every block starts with a pointer to the previous block on its chain. The
 ; rest of the block is filled with a value that identifies the block.
@@ -1958,8 +2066,9 @@ L2: jsr sub2Remain
 .endproc
 
 ; Allocates filler blocks until no block of any size fits at the end of bank
-; A. The bank before it must already be full and the heap must have no free
-; blocks of the filler sizes. Each filler is checked to land where expected.
+; A, less cbReserve bytes. The bank before it must already be full and the
+; heap must have no free blocks as large as a filler. Each filler is checked
+; to land where expected.
 .proc closeBank
     sta cbBank
     tax
@@ -1968,7 +2077,19 @@ L2: jsr sub2Remain
 
 L1: lda cbBank
     jsr bankInfo
+    sec                     ; remain -= cbReserve
+    lda remain
+    sbc cbReserve
+    sta remain
+    lda remain+1
+    sbc #0
+    sta remain+1
+    lda remain+2
+    sbc #0
+    sta remain+2
     lda remain+3
+    sbc #0
+    sta remain+3
     bmi L4                  ; Nothing fits
     ora remain+2
     ora remain+1
@@ -2009,7 +2130,7 @@ L3: jsr heapAlloc
     iny
     cpy #4
     bne :-
-    bra L1
+    lbra L1
 
 L4: rts
 .endproc
@@ -2181,6 +2302,7 @@ used: .res 4
 remain: .res 4
 nextAddr: .res 4
 cbBank: .res 1
+cbReserve: .res 1
 fillerCount: .res NUM_BANKS
 fillers: .res NUM_BANKS * MAX_FILLERS * 4
 
