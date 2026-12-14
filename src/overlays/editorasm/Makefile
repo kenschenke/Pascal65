@@ -12,6 +12,16 @@ LIBFILE := $(BINTARGETDIR)/editor
 ASFLAGS = -I ../../asminc -t c64 --cpu 4510 -D __MEGA65__
 LDFLAGS =
 
+# The overlay loads at EDITOR_BASE, which the apps call its jump table
+# through. Reading it here keeps the link and the apps the same.
+BASEINC := ../../asminc/editoroverlay.inc
+EDITOR_BASE := $(shell sed -n \
+	's/^EDITOR_BASE *= *\$$\([0-9A-Fa-f]*\).*/0x\1/p' $(BASEINC))
+ifeq ($(EDITOR_BASE),)
+$(error EDITOR_BASE not found in $(BASEINC))
+endif
+LDFLAGS += --start-addr $(EDITOR_BASE)
+
 # make EDITORTEST=1 builds the overlay for the editor tests
 # (src/apps/editortest) as editor-test. It has the hooks in editortest.s and
 # two more jump table entries. Its objects are kept apart so the normal
@@ -53,7 +63,7 @@ $(OBJTARGETDIR)/%.o: %.s | $(OBJTARGETDIR)
 	ca65 $(ASFLAGS) $(DEPFLAGS) -o $@ $<
 	$(FIXDEP)
 
-$(LIBFILE): $(OBJECTS) $(CONFIG)
+$(LIBFILE): $(OBJECTS) $(CONFIG) $(BASEINC)
 	ld65 $(LDFLAGS) -o $(LIBFILE) -C $(CONFIG) $(OBJECTS)
 
 clean:

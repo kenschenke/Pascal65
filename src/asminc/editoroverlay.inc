@@ -1,5 +1,9 @@
 
-EDITOR_BASE = $4000
+; The editor overlay loads below the other overlays ($4000), into program
+; space the editor app and the editortest programs leave free. Their
+; configs (editor.cfg, editortest.cfg) end their programs here. The
+; overlay's Makefile reads this line for ld65's start address.
+EDITOR_BASE = $3B00
 
 editorRun = EDITOR_BASE
 

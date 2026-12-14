@@ -97,15 +97,21 @@ FIXDEP = sed -e 's/ [A-Za-z]:[^ :]*//g' $(@:.o=.dep) > $(@:.o=.d)
 #
 # The probes make the overlay much bigger, and they don't all fit at once.
 # Each set instruments some of the files and every test program runs once
-# for each set. A set's map is COVSIZE bytes at COVMAP, above the test
-# program.
-COVMAP := 15360
-COVSIZE := 1024
+# for each set. A set's map is COVSIZE bytes at COVMAP ($8F00), at the top
+# of the overlay space, where cov/editorcov.cfg ends the overlay. A probe
+# takes 5 bytes of the overlay and a byte of the map, so a set has at most
+# COVSIZE probes (mkcov.py checks), and about 300 fit in the overlay.
+COVMAP := 36608
+COVSIZE := 256
+# The overlay's load address, as its own Makefile reads it
+BASEINC := ../../asminc/editoroverlay.inc
+EDITOR_BASE := $(shell sed -n \
+	's/^EDITOR_BASE *= *\$$\([0-9A-Fa-f]*\).*/0x\1/p' $(BASEINC))
 COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12
 COVSET ?= 1
 # editor.s and dirscreen.s are too big for one set, so they are split at a
 # proc (see mkcov.py)
-COVFILES1 := editor.s:-editorHandleCtrlN
+COVFILES1 := editor.s:-editorNoFileKey
 COVFILES2 := editbuf.s
 COVFILES3 := screen.s
 COVFILES4 := dirscreen.s:-processKeypress
@@ -115,7 +121,7 @@ COVFILES6 := keybuf.s editorInsertLine.s editorEnterKey.s \
 	editorCombineLines.s filefree.s fileclose.s
 COVFILES7 := fileread.s filesaveas.s filewrite.s \
 	filesavetoexisting.s
-COVFILES8 := editor.s:editorHandleCtrlN-
+COVFILES8 := editor.s:editorNoFileKey-
 COVFILES9 := filescreen.s
 COVFILES10 := clipboard.s diskdir.s
 COVFILES11 := buildline.s buildnav.s editorstate.s
@@ -218,13 +224,14 @@ $(COVDIR)/%.o: $(COVDIR)/stamp
 	ca65 $(EDASFLAGS) -o $@ $(@:.o=.s)
 
 $(COVEDITOR): $(COVEDOBJS)
-	ld65 -D __JMPTBLSIZE__=12 -o $@ -C cov/editorcov.cfg $(COVEDOBJS)
+	ld65 -D __JMPTBLSIZE__=12 -D COVMAP=$(COVMAP) \
+	--start-addr $(EDITOR_BASE) -o $@ -C cov/editorcov.cfg $(COVEDOBJS)
 
 $(COVPRGDIR)/main.o: $(SRCDIR)/main.s $(FLAGSFILE)
 	mkdir -p $(COVPRGDIR)
 	ca65 $(ASFLAGS) -D COVERAGE -o $@ $<
 
-$(COVPRGDIR)/covsave.o: cov/covsave.s
+$(COVPRGDIR)/covsave.o: cov/covsave.s $(BASEINC)
 	mkdir -p $(COVPRGDIR)
 	ca65 $(ASFLAGS) -D COVMAP=$(COVMAP) -D COVSIZE=$(COVSIZE) -o $@ $<
 

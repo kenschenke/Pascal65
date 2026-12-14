@@ -9,7 +9,7 @@ The compiler consists of a collection of overlays and programs (PRGs). Everythin
 
 ## MEGA65 Memory Layout
 
-All programs load at the MEGA65's BASIC program address of $2001. All overlays load at $4000, which means only one overlay can be loaded at a time and overlays cannot call into each other.
+All programs load at the MEGA65's BASIC program address of $2001. All overlays load at $4000, which means only one overlay can be loaded at a time and overlays cannot call into each other. The editor overlay is the exception: it loads at $3B00 (`EDITOR_BASE` in `editoroverlay.inc`, which its Makefile passes to `ld65`), so the editor app and the editortest programs must end below $3B00 (`editor.cfg`, `editortest.cfg`). Nothing else uses $3B00-$3FFF (`plans/editorsplit.md`).
 
 Programs and overlays share a memory heap, managed by `asmlib`. The heap lives in two memory banks, as detailed in the table below.
 
@@ -21,6 +21,7 @@ The ca65 linker configuration files used for the programs and overlays enforce t
 |-------------|---------------|----|
 |Program space|$2000 - $3FFF  |8k  |
 |Overlay space|$4000 - $8FFF  |20k |
+|Editor ovl.  |$3B00 - $8FFF  |21k |
 |Asmlib       |$9000 - $BFFF  |12k |
 |Memory heap  |$12000 - $1cffa|43k |
 |Memory heap  |$42000 - $5EFFF|115k|
@@ -196,6 +197,9 @@ against copies of the overlay with probes in them (`cov/mkcov.py`) and lists
 the lines that never ran in `bin/mega65/coverage.txt`. The probes don't all
 fit in the overlay at once, so the files are instrumented in sets
 (`COVFILESn`). A set that no longer fits fails to link and must be split.
+The probe counters (`COVMAP`, `COVSIZE` 256 bytes) are at $8F00, the top
+of the overlay space: `cov/editorcov.cfg` ends the instrumented overlay
+there. A set has at most 256 probes (`mkcov` checks), and about 300 fit.
 Like `test`, it needs asmlib built with `MEMCHECK=1`.
 
 ### Themes Tests
