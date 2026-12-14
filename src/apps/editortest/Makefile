@@ -22,7 +22,8 @@ ASMLIBDIR := ../../lib/asmlib
 EDITORDIR := ../../overlays/editorasm
 ASMLIB = $(ASMLIBDIR)/bin/$(TARGET)/asmlib
 # The test build of the editor overlay (make EDITORTEST=1). It goes on the
-# disk as "editor".
+# disk as "editor", and the screens file its link writes beside it
+# ($(EDITOR).scr) as "edscreens", next in the directory.
 EDITOR = $(EDITORDIR)/bin/$(TARGET)/editor-test
 
 PRGFILES := $(foreach n,$(TESTPROGS),$(BINTARGETDIR)/$(PROGRAM)$(n).prg)
@@ -52,9 +53,10 @@ DISKWRITES := -write $(ASMLIB) asm.lib,prg \
 	$(foreach f,$(FIXNAMES),-write $(FILEDIR)/$(f) $(f),seq) \
 	$(foreach i,$(MANY),-write $(MANYFILE) m$(i).txt,seq) \
 	$(ZZPRGWRITES)
-# $(call MKDISK,d81,program,editor overlay)
+# $(call MKDISK,d81,program,editor overlay): the overlay's screens file is
+# beside it, with .scr
 MKDISK = c1541 -format $(PROGRAM),8a d81 $(1) -write $(2) $(PROGRAM),prg \
-	-write $(3) editor,prg $(DISKWRITES)
+	-write $(3) editor,prg -write $(3).scr edscreens,prg $(DISKWRITES)
 # The work disk on unit 9 for TWODISKPROG
 WORKD81 := $(BINTARGETDIR)/work.d81
 WORKHELLO := $(FILEDIR)/workhello.txt
@@ -98,9 +100,10 @@ FIXDEP = sed -e 's/ [A-Za-z]:[^ :]*//g' $(@:.o=.dep) > $(@:.o=.d)
 # The probes make the overlay much bigger, and they don't all fit at once.
 # Each set instruments some of the files and every test program runs once
 # for each set. A set's map is COVSIZE bytes at COVMAP ($8F00), at the top
-# of the overlay space, where cov/editorcov.cfg ends the overlay. A probe
-# takes 5 bytes of the overlay and a byte of the map, so a set has at most
-# COVSIZE probes (mkcov.py checks), and about 300 fit in the overlay.
+# of the overlay space. The screens window (edscreens) ends at the map and
+# the overlay at the window, wherever the set's probes put it (see
+# $(COVEDITOR)). A probe takes 5 bytes and a byte of the map, so a set has
+# at most COVSIZE probes (mkcov.py checks), and about 280 fit.
 COVMAP := 36608
 COVSIZE := 256
 # The overlay's load address, as its own Makefile reads it
@@ -113,7 +116,7 @@ COVSET ?= 1
 # proc (see mkcov.py)
 COVFILES1 := editor.s:-editorNoFileKey
 COVFILES2 := editbuf.s
-COVFILES3 := screen.s
+COVFILES3 := screen.s edscreens.s
 COVFILES4 := dirscreen.s:-processKeypress
 COVFILES5 := syntaxhl.s syntaxBinary.s syntaxCharCode.s syntaxComment.s \
 	syntaxHex.s syntaxNumber.s syntaxString.s syntaxWord.s
@@ -223,9 +226,21 @@ $(COVDIR)/stamp: $(EDSOURCES) cov/mkcov.py
 $(COVDIR)/%.o: $(COVDIR)/stamp
 	ca65 $(EDASFLAGS) -o $@ $(@:.o=.s)
 
-$(COVEDITOR): $(COVEDOBJS)
-	ld65 -D __JMPTBLSIZE__=12 -D COVMAP=$(COVMAP) \
-	--start-addr $(EDITOR_BASE) -o $@ -C cov/editorcov.cfg $(COVEDOBJS)
+# Linked twice (see cov/editorcov.cfg): the first link measures the
+# screens with the window at $200, out of the way, and the second puts the
+# window right below the map. It writes $(COVEDITOR).scr too.
+COVLD = ld65 -D __JMPTBLSIZE__=12 --start-addr $(EDITOR_BASE) \
+	-C cov/editorcov.cfg
+# The screens' size in a map: SCRCODE and SCRDATA in its segment list
+SCRSIZE = awk '($$1 == "SCRCODE" || $$1 == "SCRDATA") && $$2 !~ /=/ \
+	{ s = s "+0x" $$4 } END { print "0" s }'
+$(COVEDITOR): $(COVEDOBJS) cov/editorcov.cfg
+	$(COVLD) -D __SCRWIN__=0x200 -D MAINEND=$(COVMAP) -D WINEND=0x3B00 \
+	-m $(COVDIR)/measure.map -o $(COVDIR)/measure $(COVEDOBJS)
+	W=$$(( $(COVMAP) - ($$($(SCRSIZE) $(COVDIR)/measure.map)) )) && \
+	echo "coverage window at $$W" && \
+	$(COVLD) -D __SCRWIN__=$$W -D MAINEND=$$W -D WINEND=$(COVMAP) \
+	-m $(COVDIR)/link.map -o $@ $(COVEDOBJS)
 
 $(COVPRGDIR)/main.o: $(SRCDIR)/main.s $(FLAGSFILE)
 	mkdir -p $(COVPRGDIR)

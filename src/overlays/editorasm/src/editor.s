@@ -26,7 +26,8 @@
 
 .import readTitleFile, editorRefreshScreen, openHelpFile, clearKeyBuf
 .import renderCursor, currentEditorRow, editBufKey, initEditBuf, closeEditBuf
-.import editorEnterKey, editorReadKey, editorWaitKey, clearScreen, showDirScreen, showFileScreen
+.import editorEnterKey, editorReadKey, editorWaitKey, clearScreen
+.import showDirScreenStub, showFileScreenStub, initScreensWindow
 .import saveToExisting, fileSaveAs, editorDrawMessageBar, editorCloseAllFiles
 .import startTextSelection, editorCalcSelection, editorClearSelection, editorCopySelection
 .import editorDeleteSelection, editorPasteClipboard, initScreen, setupScreen
@@ -289,10 +290,10 @@ L2: ldz #EDITFILE::nextFile
     jmp editorHome
 :   cmp #CH_BACKARROW
     bne :+
-    jmp showFileScreen
+    jmp showFileScreenStub
 :   cmp #CH_F1
     bne :+
-    jmp showDirScreen
+    jmp showDirScreenStub
 :   cmp #CH_F3
     bne :+
     jmp editorHandleFileSave
@@ -658,6 +659,7 @@ DN: rts
 .endif
     ; A/X is the EDITORCTX: the theme colors and the build result
     jsr copyThemeColors
+    jsr initScreensWindow   ; The window must be loaded again
     jsr initEditor
 L1: lda loopCode
     cmp #EDITOR_LOOP_CONTINUE
@@ -1010,10 +1012,10 @@ YS: sec
     jmp editorHandleCtrlX
 :   cmp #CH_BACKARROW
     bne :+
-    jmp showFileScreen
+    jmp showFileScreenStub
 :   cmp #CH_F1
     bne :+
-    jmp showDirScreen
+    jmp showDirScreenStub
 :   cmp #CH_F4
     bne :+
     jmp editorHandleTheme

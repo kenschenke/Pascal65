@@ -130,13 +130,14 @@ msgCompileFn: .asciiz "compile filename"
 msgBuildPtr: .asciiz "build result pointer"
 msgBuild: .asciiz "build result byte"
 msgBadCheck: .asciiz "unknown check"
+msgLoads: .asciiz "edscreens loads"
 strRead: .asciiz ",s,r"
 
 ; The checks after a test's lines (see CHK_* in tests.inc)
 checkProcs:
     .addr checkByte, checkWord, checkHL, checkName, checkFiles
     .addr checkScreen, checkDisk, checkNotOnDisk, checkLoop
-    .addr checkCompileFn, checkLine, checkBuild, checkAttr
+    .addr checkCompileFn, checkLine, checkBuild, checkAttr, checkLoads
 
 .segment "ENTRY"
 
@@ -1165,6 +1166,34 @@ L2: stx actualLen
     inc failAct
     lda #<msgOnDisk
     ldx #>msgOnDisk
+    jmp failValue
+OK: clc
+    rts
+.endproc
+
+; CHK_LOADS: the times the overlay loaded edscreens (the fifth address in
+; its state table)
+.proc checkLoads
+    jsr zeroFail
+    jsr editorTestState
+    sta ptr4
+    stx ptr4+1
+    ldy #8
+    lda (ptr4),y
+    tax
+    iny
+    lda (ptr4),y
+    stx ptr4
+    sta ptr4+1
+    ldy #0
+    lda (ptr4),y
+    sta failAct
+    jsr getChk
+    sta failExp
+    jsr cmpFail
+    beq OK
+    lda #<msgLoads
+    ldx #>msgLoads
     jmp failValue
 OK: clc
     rts

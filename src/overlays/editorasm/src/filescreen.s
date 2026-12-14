@@ -32,7 +32,7 @@ fileRangeLow: .res 1
 fileRangeHigh: .res 1
 intBuf: .res 7
 
-.data
+.segment "SCRDATA"
 
 fileScreenPrompt: .byte "O=Open, S=Save, A=Save As, N=New, C=Close, M=Active, $=Dir, "
     .byte "W=Work disk, ", $5f, "=Back", $0
@@ -49,7 +49,7 @@ arrowsPrompt: .asciiz "Left / right arrows to see more files"
 dashPrompt: .asciiz " - "
 modifiedStr: .asciiz " (modified)"
 
-.code
+.segment "SCRCODE"
 
 .proc showFileScreen
     jsr closeEditBuf        ; The current file may change

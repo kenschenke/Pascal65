@@ -77,6 +77,9 @@ PARSER = $(PARSERDIR)/bin/$(TARGET)/parser
 RESOLVER = $(RESOLVERDIR)/bin/$(TARGET)/resolver
 TYPECHECK = $(TYPECHECKDIR)/bin/$(TARGET)/typecheck
 EDITOROVLY = $(EDITOROVLYDIR)/bin/$(TARGET)/editor
+# The file screen and directory screen, which the overlay's link writes
+# beside it. It goes on the disk as edscreens.
+EDITORSCR = $(EDITOROVLY).scr
 ICODE = $(ICODEDIR)/bin/$(TARGET)/icode
 TPU = $(TPUDIR)/bin/$(TARGET)/tpu
 CODEGEN = $(CODEGENDIR)/bin/$(TARGET)/codegen
@@ -114,6 +117,7 @@ BINFILES += $(TPU)
 BINFILES += $(CODEGEN)
 BINFILES += $(LINKER)
 BINFILES += $(EDITOROVLY)
+BINFILES += $(EDITORSCR)
 BINFILES += $(MEMINFO)
 BINFILES += $(THEMES)
 BINFILES += $(WORKDISK)
@@ -275,6 +279,8 @@ $(LINKER): FORCE
 $(EDITOROVLY): FORCE
 	cd $(EDITOROVLYDIR) && $(MAKE) TARGET=$(TARGET)
 
+$(EDITORSCR): $(EDITOROVLY)
+
 $(MEMINFO): FORCE
 	cd $(MEMINFODIR) && $(MAKE) TARGET=$(TARGET)
 
@@ -313,6 +319,7 @@ $(D81FILE): $(BINFILES) $(TXTFILES) $(THEMESDEF) $(HDRFILES)
 	-write $(LINKER) linker,prg \
 	-write $(MEMINFO) meminfo,prg \
 	-write $(EDITOROVLY) editor,prg \
+	-write $(EDITORSCR) edscreens,prg \
 	-write $(THEMES) themes,prg \
 	-write $(WORKDISK) workdisk,prg \
 	-write $(MKHDR) mkhdr,prg \

@@ -10,9 +10,10 @@
 ; Coverage build support for editortest (see cov/mkcov.py).
 ;
 ; The coverage map is COVSIZE bytes at COVMAP, at the top of the overlay
-; space, above the instrumented overlay (cov/editorcov.cfg ends it at
-; COVMAP) and below asmlib. Both are given with -D. Loading the overlay
-; doesn't write the map: the overlay file ends where its MAIN does. covInit
+; space, above the instrumented overlay and its screens window
+; (cov/editorcov.cfg ends the window at COVMAP) and below asmlib. Both are
+; given with -D. Loading the overlay or edscreens doesn't write the map:
+; each file ends where its memory area does. covInit
 ; fills it with $80 (a probe shifts its byte right). covSave writes it to
 ; the disk as "editor.cov".
 

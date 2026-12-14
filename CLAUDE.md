@@ -11,6 +11,8 @@ The compiler consists of a collection of overlays and programs (PRGs). Everythin
 
 All programs load at the MEGA65's BASIC program address of $2001. All overlays load at $4000, which means only one overlay can be loaded at a time and overlays cannot call into each other. The editor overlay is the exception: it loads at $3B00 (`EDITOR_BASE` in `editoroverlay.inc`, which its Makefile passes to `ld65`), so the editor app and the editortest programs must end below $3B00 (`editor.cfg`, `editortest.cfg`). Nothing else uses $3B00-$3FFF (`plans/editorsplit.md`).
 
+The editor's file screen and directory screen (`filescreen.s`, `dirscreen.s`, `diskdir.s`, in segments `SCRCODE` and `SCRDATA`) aren't in the overlay file. The same link writes them to a second file, `editor.scr`, linked at the screens window, `EDITOR_SCRWIN` ($7E00, in `editoroverlay.inc`), up to $8FFF, and the overlay ends below the window. It goes on the disk as `edscreens`. The editor stays loaded and loads `edscreens` into the window the first time it shows either screen in an `editorRun` (`edscreens.s`): the editor calls them only through `showFileScreenStub` and `showDirScreenStub`. The screens' BSS is in the editor's, so it lasts between visits. `screensLoaded` is cleared on entry to `editorRun`, since the other overlays overwrite the window. A failed load shows "Can't load edscreens" and stays in the edit screen. Nothing may load into the window while code in it is running: the screens never call anything that loads, and a later file sharing the window (search and replace) and the screens must never call each other.
+
 Programs and overlays share a memory heap, managed by `asmlib`. The heap lives in two memory banks, as detailed in the table below.
 
 The ca65 linker configuration files used for the programs and overlays enforce the available sizes in the memory map and will fail with the available size is exceeded.
@@ -198,8 +200,12 @@ the lines that never ran in `bin/mega65/coverage.txt`. The probes don't all
 fit in the overlay at once, so the files are instrumented in sets
 (`COVFILESn`). A set that no longer fits fails to link and must be split.
 The probe counters (`COVMAP`, `COVSIZE` 256 bytes) are at $8F00, the top
-of the overlay space: `cov/editorcov.cfg` ends the instrumented overlay
-there. A set has at most 256 probes (`mkcov` checks), and about 300 fit.
+of the overlay space. The instrumented screens don't fit the real window,
+so each set is linked twice: the first link measures the screens, and the
+second puts the window right below the map and ends the overlay at it
+(`cov/editorcov.cfg`). `edscreens` loads at its own address, so the
+window can move. A set has at most 256 probes (`mkcov` checks), and
+about 280 fit, in the overlay and the window together.
 Like `test`, it needs asmlib built with `MEMCHECK=1`.
 
 ### Themes Tests

@@ -139,7 +139,7 @@ class Instrumenter:
                 seg, arg = m.group(1).lower(), m.group(2)
                 in_code = seg == 'code' or (
                     seg == 'segment' and
-                    re.search(r'"CODE"', arg, re.IGNORECASE) is not None)
+                    re.search(r'"(SCR)?CODE"', arg, re.IGNORECASE) is not None)
                 out_lines.append(line)
                 continue
 
