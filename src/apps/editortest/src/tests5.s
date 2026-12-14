@@ -243,12 +243,14 @@ pastePascal:
     CHKHL 3, "444486"
     ENDTEST
 
+; The cursor after the line is off the screen, so it scrolls (tests2.s)
 typeLong:
     TEST "type a long line", keysTypeLong, 0, 80, 0, 0, 1
     .repeat 80
         .byte "a"
     .endrep
     .byte 0
+    CHKBYTE EDITFILE::colOff, 1
     ENDTEST
 
 tabLong:

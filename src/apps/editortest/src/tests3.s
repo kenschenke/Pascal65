@@ -29,7 +29,8 @@ tests:
     .addr overwriteNo, overwriteYes, switchFile1, switchFile2, activeBack
     .addr activeBadKey, activePages, activeScreen, fsSave, fsSaveAs
     .addr closeNoSave, closeSave, closeCancel, runUnsaved, fsBackKeys
-    .addr fsDirKeys, fsNoFiles, saveAsComment, saveAsShort, theme
+    .addr fsDirKeys, fsNoFiles, saveAsComment, saveAsShort, fullPascal
+    .addr theme
     .addr 0
 
 ; The key scripts
@@ -165,6 +166,15 @@ keysSaveAsComment:
 keysSaveAsShort:
     NEWFILE
     .byte "a", F3, "ab", CR, 0
+
+; A full line in a Pascal file is saved from the edit buffer as exactly
+; its characters: the buffer has a zero after them, not the first color
+keysFullPascal:
+    NEWFILE
+    .repeat 80
+        .byte "a"
+    .endrep
+    .byte CR, 0
 
 ; F4 saves the state, closes every file and returns, to change the theme.
 ; Closing a changed file asks to save it.
@@ -348,6 +358,16 @@ saveAsShort:
     CHKBYTE EDITFILE::isPascal, 0
     CHKDISK "ab"
     .byte "a", CR, 0
+    ENDTEST
+
+fullPascal:
+    TEST "full line in pascal", keysFullPascal, F_PASCAL, 0, 1, 1, 2
+    .repeat 80
+        .byte "a"
+    .endrep
+    .byte 0
+    .asciiz ""
+    CHKBYTE EDITFILE::colOff, 0
     ENDTEST
 
 theme:

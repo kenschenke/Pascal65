@@ -73,7 +73,7 @@ success:
     TEST "build success", keysType, 0, 1, 0, 0, 1, buildSuccess
     .asciiz "a"
     CHKSCREEN 22, 0, "[No Name]"
-    CHKSCREEN 22, 69, "C:2"
+    CHKSCREEN 22, STATUSCOL_X_LABEL, "C:2    R:1    "
     CHKSCREEN 23, 0, "Build Success: Error(s): 0, Warning(s): 3     "
     CHKSCREEN 24, 0, "F1:open"
     ENDTEST

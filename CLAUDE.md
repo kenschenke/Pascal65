@@ -204,9 +204,22 @@ of the overlay space. The instrumented screens don't fit the real window,
 so each set is linked twice: the first link measures the screens, and the
 second puts the window right below the map and ends the overlay at it
 (`cov/editorcov.cfg`). `edscreens` loads at its own address, so the
-window can move. A set has at most 256 probes (`mkcov` checks), and
-about 280 fit, in the overlay and the window together.
+window can move. A set has at most 256 probes (`mkcov` checks, and prints
+each set's count), and about 220 fit in the overlay and the window
+together. The sets hold under 200, so the editor can grow; editor.s,
+editbuf.s, screen.s and dirscreen.s are split at procs.
 Like `test`, it needs asmlib built with `MEMCHECK=1`.
+
+A line longer than the screen scrolls sideways: `EDITFILE::colOff` is the
+line's first column on the screen. `editorHScroll` (`screen.s`, from
+`editorScroll`) moves it when the cursor leaves the screen,
+`HSCROLL_STEP` (`editor.inc`) past the edge, but never past
+`MAX_LINE_LENGTH + 1 - screencols`, the most the cursor needs (1 at 80).
+When it moves, the edit buffer is closed and every row drawn again from
+the file. Every drawing routine (`editorDrawRows`, `renderBuffer`,
+`editorHighlightSelection`, `renderCursor`) starts at `colOff`. The
+tests (`tests2.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s full
+line (`OPENFILE 7`). `editBuf` has a byte for a full line's zero.
 
 ### Themes Tests
 
