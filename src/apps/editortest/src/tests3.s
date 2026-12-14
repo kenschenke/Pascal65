@@ -168,13 +168,15 @@ keysSaveAsShort:
     .byte "a", F3, "ab", CR, 0
 
 ; A full line in a Pascal file is saved from the edit buffer as exactly
-; its characters: the buffer has a zero after them, not the first color
+; its characters: the buffer has a zero after them, not the first color.
+; It is written to the disk whole (fileread.s cuts a longer one when it
+; is opened: tests2.s's openLong).
 keysFullPascal:
     NEWFILE
-    .repeat 80
+    .repeat 120
         .byte "a"
     .endrep
-    .byte CR, 0
+    .byte CR, F3, "full.pas", CR, 0
 
 ; F4 saves the state, closes every file and returns, to change the theme.
 ; Closing a changed file asks to save it.
@@ -362,12 +364,17 @@ saveAsShort:
 
 fullPascal:
     TEST "full line in pascal", keysFullPascal, F_PASCAL, 0, 1, 1, 2
-    .repeat 80
+    .repeat 120
         .byte "a"
     .endrep
     .byte 0
     .asciiz ""
     CHKBYTE EDITFILE::colOff, 0
+    CHKDISK "full.pas"
+    .repeat 120
+        .byte "a"
+    .endrep
+    .byte CR, CR, 0
     ENDTEST
 
 theme:

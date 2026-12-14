@@ -28,8 +28,8 @@
 editBufValid: .res 1
 ; The buffer being edited. Its last byte is always 0 (setupEditBuf clears
 ; it and insertChar never shifts into it), so a full line ends with a zero.
-editBuf: .res EDITOR_LINE_LENGTH+1
-syntaxBuf: .res EDITOR_LINE_LENGTH+1   ; Syntax highlighting for the buffer
+editBuf: .res MAX_LINE_LENGTH+1
+syntaxBuf: .res MAX_LINE_LENGTH+1   ; Syntax highlighting for the buffer
 continuedFromComment: .res 1        ; Non-zero if a comment is continued from previous line
 continuedToComment: .res 1          ; Non-zero if a comment is continued to next line
 screenPtr: .res 4                   ; Pointer to screen memory for the edited line
@@ -111,7 +111,7 @@ EL: cmp #CH_DELETE_EOL
 NO: jsr setupEditBuf
     pha
     jsr calcEditLength
-    cmp #EDITOR_LINE_LENGTH
+    cmp #MAX_LINE_LENGTH
     pla
     bcc :+
     sec
@@ -132,7 +132,7 @@ NO: jsr setupEditBuf
 L1: lda editBuf,x
     beq L2
     inx
-    cpx #EDITOR_LINE_LENGTH
+    cpx #MAX_LINE_LENGTH
     bne L1
 L2: txa
     rts
@@ -557,7 +557,7 @@ FG: lda #SYNTAXHL_FOREGROUND
 .proc handleInsertKey
     jsr setupEditBuf
     jsr calcEditLength
-    cmp #EDITOR_LINE_LENGTH
+    cmp #MAX_LINE_LENGTH
     bcs DN                  ; The line is full
     lda #' '
     jsr insertChar
@@ -584,7 +584,7 @@ DN: rts
     cmp intOp2
     beq :+
     jsr calcEditLength
-    cmp #EDITOR_LINE_LENGTH
+    cmp #MAX_LINE_LENGTH
     bcs :+
     lda #' '
     jsr insertChar
@@ -607,7 +607,7 @@ DN: rts
     ; Start at the end of the edit buffer, moving characters to the right
     ; until the cursor's position is free. The line isn't full (see
     ; editBufKey), so the cursor is before the last position.
-    ldx #EDITOR_LINE_LENGTH-1
+    ldx #MAX_LINE_LENGTH-1
 L1: cpx tmp1
     beq L2
     lda editBuf-1,x
@@ -879,7 +879,7 @@ L6: ldz #EDITLINE::next
 
     ; Clear the buffer, and its terminator
 :   lda #0
-    ldx #EDITOR_LINE_LENGTH
+    ldx #MAX_LINE_LENGTH
 :   sta editBuf,x
     sta syntaxBuf,x
     dex

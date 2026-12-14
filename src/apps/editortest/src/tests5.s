@@ -22,7 +22,7 @@
 tests:
     .addr cutLast, cutFirst, cutAll, pasteTop, pasteMiddle, pasteEnd
     .addr selectUp, selectBs, selectCancel, pastePascal, typeLong
-    .addr tabLong, insLong, joinLong, atCaret, escKeys, noFileQuit
+    .addr joinLong, atCaret, escKeys, noFileQuit
     .addr noFileHelp, helpWithFile, ignoredKeys, ignoredClean, escOther
     .addr buildNone, buildKept, titleScreen, noFileTheme
     .addr 0
@@ -80,37 +80,29 @@ keysPastePascal:
     NEWFILE
     .byte "(* a", CR, "b *) c", UP, SELECT, DOWN, "c", CTRL_E, PASTE, 0
 
-; A line holds at most 80 characters
+; A line holds at most 120 characters: typing, Ins and Tab add none to
+; a full line
 keysTypeLong:
     NEWFILE
-    .repeat 85
+    .repeat 125
         .byte "a"
     .endrep
-    .byte 0
+    .byte HOME, INS, CTRL_K, TABKEY, "b", 0
 
-keysTabLong:
-    NEWFILE
-    .repeat 80
-        .byte "a"
-    .endrep
-    .byte TABKEY, "b", 0
-
-keysInsLong:
-    NEWFILE
-    .repeat 80
-        .byte "a"
-    .endrep
-    .byte HOME, INS, 0
-
-; Backspace doesn't join lines that would be too long together
+; Backspace doesn't join lines that would be too long together (60 and
+; 70), and joins them once they make a full line (60 and 60)
 keysJoinLong:
     NEWFILE
-    .repeat 50
+    .repeat 60
         .byte "a"
     .endrep
     .byte CR
-    .repeat 50
+    .repeat 70
         .byte "b"
+    .endrep
+    .byte HOME, BS, CTRL_K
+    .repeat 10
+        .byte BS
     .endrep
     .byte HOME, BS, 0
 
@@ -243,39 +235,24 @@ pastePascal:
     CHKHL 3, "444486"
     ENDTEST
 
-; The cursor after the line is off the screen, so it scrolls (tests2.s)
+; The cursor after the line is off the screen, so it scrolls (tests2.s).
+; The status bar's column has three digits, and R: after it is whole.
 typeLong:
-    TEST "type a long line", keysTypeLong, 0, 80, 0, 0, 1
-    .repeat 80
+    TEST "type a long line", keysTypeLong, 0, 120, 0, 0, 1
+    .repeat 120
         .byte "a"
     .endrep
     .byte 0
-    CHKBYTE EDITFILE::colOff, 1
-    ENDTEST
-
-tabLong:
-    TEST "tab on a full line", keysTabLong, 0, 80, 0, 0, 1
-    .repeat 80
-        .byte "a"
-    .endrep
-    .byte 0
-    ENDTEST
-
-insLong:
-    TEST "insert on a full line", keysInsLong, 0, 0, 0, 0, 1
-    .repeat 80
-        .byte "a"
-    .endrep
-    .byte 0
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 22, STATUSCOL_X_LABEL, "C:121  R:1   "
     ENDTEST
 
 joinLong:
-    TEST "join long lines", keysJoinLong, 0, 0, 1, 1, 2
-    .repeat 50
+    TEST "join long lines", keysJoinLong, 0, 60, 0, 0, 1
+    .repeat 60
         .byte "a"
     .endrep
-    .byte 0
-    .repeat 50
+    .repeat 60
         .byte "b"
     .endrep
     .byte 0

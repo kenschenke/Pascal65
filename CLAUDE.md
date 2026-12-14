@@ -214,12 +214,17 @@ A line longer than the screen scrolls sideways: `EDITFILE::colOff` is the
 line's first column on the screen. `editorHScroll` (`screen.s`, from
 `editorScroll`) moves it when the cursor leaves the screen,
 `HSCROLL_STEP` (`editor.inc`) past the edge, but never past
-`MAX_LINE_LENGTH + 1 - screencols`, the most the cursor needs (1 at 80).
-When it moves, the edit buffer is closed and every row drawn again from
-the file. Every drawing routine (`editorDrawRows`, `renderBuffer`,
-`editorHighlightSelection`, `renderCursor`) starts at `colOff`. The
-tests (`tests2.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s full
-line (`OPENFILE 7`). `editBuf` has a byte for a full line's zero.
+`MAX_LINE_LENGTH + 1 - screencols`, the most the cursor needs (41 at 80
+columns): from 0 it steps to 17, 34, then 41. When it moves, the edit
+buffer is closed and every row drawn again from the file. Every drawing
+routine (`editorDrawRows`, `renderBuffer`, `editorHighlightSelection`,
+`renderCursor`) starts at `colOff`. The tests (`tests2.s`, `tests4.s`,
+`tests6.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s first line
+(`OPENFILE 7`), 130 characters cut to a full 120. `editBuf` has a byte
+for a full line's zero. The test programs are near $3B00: a full line
+in a key script and again in a test's lines is 240 bytes, so `typeLong`
+(`tests5.s`) also checks Ins and Tab on a full line, and `joinLong` both
+joins that fail and that fit.
 
 ### Themes Tests
 
@@ -910,11 +915,14 @@ check this.
 
 ### Source line length
 
-The compiler takes lines of up to 120 characters, comments included
-(`MAX_LINE_LENGTH` in `linelen.inc`, which `tokenizer.inc`, `buffer.inc`
-and `editor.inc` include). The editor still holds 80 (`EDITOR_LINE_LENGTH`
-in `editor.inc`) until `plans/editor120.md` phase 3, so keep test sources
-to 80 unless they test long lines. A longer line is `errSourceLineTooLong`
+The compiler and the editor take lines of up to 120 characters,
+comments included (`MAX_LINE_LENGTH` in `linelen.inc`, which
+`tokenizer.inc`, `buffer.inc` and `editor.inc` include;
+`plans/editor120.md`). The editor scrolls a line longer than the screen
+sideways (see "Editor Tests") and cuts a longer line in a file it opens to
+120 (`addChar` in `fileread.s`), so saving it loses the rest. Keep test
+sources to 80 unless they test long lines. A longer line is
+`errSourceLineTooLong`
 on its own line (`getLine` in the tokenizer's `buffer.s`), and the
 characters past 120 are dropped. An identifier longer than 23 characters
 (`MAX_IDENT_LENGTH`, `decl::name` less its zero) is `errIdentifierTooLong`

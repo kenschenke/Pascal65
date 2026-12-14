@@ -23,7 +23,7 @@
 tests:
     .addr noBuild, success, failed, longEntry, noLine, noFile
     .addr noBuild50, failed50, entry50, back25, fileScreen, dirScreen
-    .addr longMsg
+    .addr longMsg, scroll50
     .addr 0
 
 ; The key scripts
@@ -57,6 +57,12 @@ keysFileScreen:
 keysDirScreen:
     NEWFILE
     .byte "a", F1, BACK, 0
+
+; A line longer than the screen (tests2.s) scrolled with 50 rows: the
+; screen is at $40800, which the edit buffer's row is drawn to
+keysScroll50:
+    OPENFILE 7
+    .byte ESC, "5", CTRL_K, BS, BS, 0
 
 ; The tests
 
@@ -166,6 +172,15 @@ longMsg:
     .asciiz "a"
     CHKSCREEN 23, 0, "Error xxxxxxxxxx"
     CHKSCREEN 23, 70, "xxxxxx, li"
+    ENDTEST
+
+scroll50:
+    TEST "scroll with 50 rows", keysScroll50, F_SKIPLINES, 118, 0, 2, 0
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 0, "1234567890"
+    CHKSCREEN 0, 70, "1234567   "
+    CHKATTR 0, 77, 1, 1, COLOR_CURSOR
+    CHKSCREEN 1, 0, "    "
     ENDTEST
 
 ; The build results

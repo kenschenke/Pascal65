@@ -23,7 +23,6 @@ tests:
     .addr ctrlEEdit, lineAfterLast, ctrlKAfterLast, rightAfterLast
     .addr rows50, commentEmpty, highlight, openLong, scrollType
     .addr scrollCtrlK, scrollCtrlJ, scrollSelect
-    .addr scroll50
     .addr 0
 
 ; The key scripts
@@ -130,14 +129,14 @@ keysOpenLong:
     OPENFILE 7
     .byte 0
 
-; A full line (EDITOR_LINE_LENGTH, 80) puts the cursor after its last
-; character in column 80, off the screen, so the text scrolls sideways
+; A full line (MAX_LINE_LENGTH, 120) puts the cursor after its last
+; character in column 120, off the screen, so the text scrolls sideways
 ; (EDITFILE::colOff). It scrolls HSCROLL_STEP past the cursor, but never
-; further than the cursor can go: colOff is at most 81 - 80 = 1. long.txt
-; (OPENFILE 7) is cut to the digits 0 to 9 eight times.
+; further than the cursor can go: colOff is at most 121 - 80 = 41.
+; long.txt (OPENFILE 7) is cut to the digits 0 to 9 twelve times.
 keysScrollType:
     NEWFILE
-    .repeat 8
+    .repeat 12
         .byte "0123456789"
     .endrep
     .byte 0
@@ -152,16 +151,11 @@ keysScrollCtrlJ:
     .byte CTRL_K, CTRL_J, 0
 
 ; A selection reverses only the characters on the screen: from colOff to
-; the line's end
+; the line's end, and none on a line that ends before colOff. Left in
+; column 0 goes to the end of the line before.
 keysScrollSelect:
     OPENFILE 7
-    .byte CTRL_K, DOWN, LEFT, LEFT, SELECT, UP, 0
-
-; With 50 rows, the screen is at $40800, which the edit buffer's row is
-; drawn to
-keysScroll50:
-    OPENFILE 7
-    .byte ESC, "5", CTRL_K, BS, BS, 0
+    .byte DOWN, SELECT, LEFT, 0
 
 keysHighlight:
     NEWFILE
@@ -316,7 +310,7 @@ highlight:
 
 openLong:
     TEST "open a file with a long line", keysOpenLong, 0, 0, 0, 2, 2
-    .repeat 8
+    .repeat 12
         .byte "0123456789"
     .endrep
     .byte 0
@@ -326,12 +320,12 @@ openLong:
 ; Screen column c shows the line's character c + colOff. The cursor is
 ; in column 79, after the line's end.
 scrollType:
-    TEST "scroll while typing", keysScrollType, 0, 80, 0, 0, 1
-    .repeat 8
+    TEST "scroll while typing", keysScrollType, 0, 120, 0, 0, 1
+    .repeat 12
         .byte "0123456789"
     .endrep
     .byte 0
-    CHKBYTE EDITFILE::colOff, 1
+    CHKBYTE EDITFILE::colOff, 41
     CHKSCREEN 0, 0, "1234567890"
     CHKSCREEN 0, 70, "123456789 "
     CHKATTR 0, 78, 1, 0, COLOR_UI
@@ -339,12 +333,12 @@ scrollType:
     ENDTEST
 
 scrollCtrlK:
-    TEST "scroll with ctrl+k", keysScrollCtrlK, F_SKIPLINES, 80, 0, 2, 0
-    CHKBYTE EDITFILE::colOff, 1
+    TEST "scroll with ctrl+k", keysScrollCtrlK, F_SKIPLINES, 120, 0, 2, 0
+    CHKBYTE EDITFILE::colOff, 41
     CHKSCREEN 0, 0, "1234567890"
     CHKATTR 0, 0, 79, 0, COLOR_UI
     CHKATTR 0, 79, 1, 1, COLOR_CURSOR
-    CHKSCREEN 1, 0, "nd "
+    CHKSCREEN 1, 0, "    "
     ENDTEST
 
 scrollCtrlJ:
@@ -357,24 +351,15 @@ scrollCtrlJ:
     CHKSCREEN 1, 0, "end"
     ENDTEST
 
-; Line 0's characters on the screen are reversed from column 0 (the
-; cursor's, cx 1) to its end in column 78, and line 1's "nd"
+; Line 0's characters on the screen are reversed from column 0 to its
+; end in column 78, and the cursor is after it. Line 1, "end", ends
+; before colOff, so none of its row is.
 scrollSelect:
-    TEST "scrolled selection", keysScrollSelect, F_SKIPLINES, 1, 0, 2, 0
+    TEST "scrolled selection", keysScrollSelect, F_SKIPLINES, 120, 0, 2, 0
     CHKBYTE EDITFILE::inSelection, 1
-    CHKBYTE EDITFILE::colOff, 1
-    CHKATTR 0, 1, 78, 1, COLOR_UI
-    CHKATTR 0, 79, 1, 0, COLOR_UI
-    CHKATTR 1, 0, 2, 1, COLOR_UI
-    CHKATTR 1, 2, 78, 0, COLOR_UI
+    CHKBYTE EDITFILE::colOff, 41
+    CHKATTR 0, 0, 79, 1, COLOR_UI
+    CHKATTR 0, 79, 1, 1, COLOR_CURSOR
+    CHKATTR 1, 0, 80, 0, COLOR_UI
     CHKATTR 2, 0, 80, 0, COLOR_UI
-    ENDTEST
-
-scroll50:
-    TEST "scroll with 50 rows", keysScroll50, F_SKIPLINES, 78, 0, 2, 0
-    CHKBYTE EDITFILE::colOff, 1
-    CHKSCREEN 0, 0, "1234567890"
-    CHKSCREEN 0, 70, "1234567   "
-    CHKATTR 0, 77, 1, 1, COLOR_CURSOR
-    CHKSCREEN 1, 0, "nd "
     ENDTEST

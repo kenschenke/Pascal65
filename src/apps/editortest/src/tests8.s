@@ -161,11 +161,11 @@ keysBlinkNoFile:
 
 ; A keyword in a Pascal line scrolled sideways (tests2.s) is colored
 ; where it is on the screen: drawn from the line (editorDrawRows) once
-; typing the 80th character scrolls, and from the edit buffer
-; (renderBuffer) after a Backspace
+; typing the 114th character scrolls (the third step: cx 80, 97, 114),
+; and from the edit buffer (renderBuffer) after a Backspace
 .macro KWLINE
     NEWFILE
-    .repeat 72
+    .repeat 106
         .byte " "
     .endrep
     .byte "begin xx"
@@ -397,28 +397,28 @@ buildNoFile:
     ENDBUILD
 
 scrollKeyword:
-    TEST "scrolled keyword", keysScrollKeyword, F_PASCAL, 80, 0, 0, 1
-    .repeat 72
+    TEST "scrolled keyword", keysScrollKeyword, F_PASCAL, 114, 0, 0, 1
+    .repeat 106
         .byte " "
     .endrep
     .asciiz "begin xx"
-    CHKBYTE EDITFILE::colOff, 1
-    CHKSCREEN 0, 71, "begin xx"
-    CHKATTR 0, 71, 5, 0, COLOR_KEYWORD
-    CHKATTR 0, 79, 1, 1, COLOR_CURSOR
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 65, "begin xx"
+    CHKATTR 0, 65, 5, 0, COLOR_KEYWORD
+    CHKATTR 0, 73, 1, 1, COLOR_CURSOR
     ENDTEST
 
 scrollKwEdit:
-    TEST "scrolled keyword, editing", keysScrollKwEdit, F_PASCAL, 79, 0, 0, 1
-    .repeat 72
+    TEST "scrolled keyword, editing", keysScrollKwEdit, F_PASCAL, 113, 0, 0, 1
+    .repeat 106
         .byte " "
     .endrep
     .asciiz "begin x"
-    CHKBYTE EDITFILE::colOff, 1
-    CHKSCREEN 0, 71, "begin x  "
-    CHKATTR 0, 71, 5, 0, COLOR_KEYWORD
-    CHKATTR 0, 78, 1, 1, COLOR_CURSOR
-    CHKATTR 0, 79, 1, 0, COLOR_UI
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 65, "begin x  "
+    CHKATTR 0, 65, 5, 0, COLOR_KEYWORD
+    CHKATTR 0, 72, 1, 1, COLOR_CURSOR
+    CHKATTR 0, 73, 1, 0, COLOR_UI
     ENDTEST
 
 msgError: .asciiz "an error"

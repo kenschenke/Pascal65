@@ -113,15 +113,14 @@ COVSIZE := 256
 BASEINC := ../../asminc/editoroverlay.inc
 EDITOR_BASE := $(shell sed -n \
 	's/^EDITOR_BASE *= *\$$\([0-9A-Fa-f]*\).*/0x\1/p' $(BASEINC))
-COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14
+COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 COVSET ?= 1
 # editor.s, editbuf.s, screen.s and dirscreen.s are too big for one set,
 # so they are split at procs (see mkcov.py)
 COVFILES1 := editor.s:-editorCursorDown editorEnterKey.s
 COVFILES2 := editor.s:editorCursorDown-editorNoFileKey \
-	editorInsertLine.s editorCombineLines.s
-COVFILES3 := editor.s:editorNoFileKey-editorHandleWorkDisk buildnav.s \
-	filesavetoexisting.s
+	editorInsertLine.s filesavetoexisting.s
+COVFILES3 := editor.s:editorNoFileKey-editorHandleWorkDisk buildnav.s
 COVFILES4 := editor.s:editorHandleWorkDisk- buildline.s
 COVFILES5 := editbuf.s:-editHandleCursorLeft keybuf.s
 COVFILES6 := editbuf.s:editHandleCursorLeft- fileclose.s edscreens.s \
@@ -134,7 +133,8 @@ COVFILES10 := fileread.s diskdir.s filewrite.s
 COVFILES11 := editorstate.s dirscreen.s:-processKeypress
 COVFILES12 := clipboard.s
 COVFILES13 := filescreen.s
-COVFILES14 := dirscreen.s:processKeypress-
+COVFILES14 := dirscreen.s:processKeypress-processScratchFile
+COVFILES15 := dirscreen.s:processScratchFile- editorCombineLines.s
 
 EDSRCDIR := $(EDITORDIR)/src
 EDSOURCES := $(wildcard $(EDSRCDIR)/*.s)

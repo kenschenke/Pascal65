@@ -101,11 +101,15 @@ keysRestore:
     .byte 0
 
 ; The state keeps colOff. long.txt's first line is full, so Ctrl+K
-; scrolls (tests2.s), and Down keeps colOff on its short second line,
-; where the cursor alone wouldn't scroll.
+; scrolls (tests2.s), and Left back to column 60 keeps colOff, where the
+; cursor alone wouldn't scroll.
 keysRunScrolled:
     OPENFILE 7
-    .byte CTRL_K, DOWN, F5, 0
+    .byte CTRL_K
+    .repeat 60
+        .byte LEFT
+    .endrep
+    .byte F5, 0
 
 ; F7 does the same, to compile. The help file is in the state too.
 keysCompile:
@@ -247,10 +251,11 @@ runScrolled:
     ENDTEST
 
 restoreScrolled:
-    TEST "restore a scrolled file", keysRestore, F_SKIPLINES, 3, 1, 2, 0
+    TEST "restore a scrolled file", keysRestore, F_SKIPLINES, 60, 0, 2, 0
     CHKNAME "long.txt"
-    CHKBYTE EDITFILE::colOff, 1
-    CHKSCREEN 1, 0, "nd "
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 0, "1234567890"
+    CHKSCREEN 1, 0, "    "
     ENDTEST
 
 compile:

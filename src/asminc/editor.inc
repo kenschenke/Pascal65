@@ -9,12 +9,9 @@
 ;
 ; Editor Definitions
 
+; The longest line the editor holds is MAX_LINE_LENGTH, the compiler's.
 .include "linelen.inc"
 
-; The longest line the editor holds. The compiler takes MAX_LINE_LENGTH
-; (linelen.inc); until the editor scrolls that far (plans/editor120.md,
-; phase 3), its own limit is shorter.
-EDITOR_LINE_LENGTH = 80
 ; A line longer than the screen scrolls sideways (EDITFILE::colOff). When
 ; the cursor leaves the screen, colOff moves this far past it, so typing
 ; along a long line doesn't redraw the screen for every character.
