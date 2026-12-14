@@ -26,7 +26,8 @@
 
 tests:
     .addr closeSecond, closeFirst, dirMove, dirScroll, dirAll, dirSeqOnly
-    .addr dirRename, help, helpCopy, run, restoreRun, compile
+    .addr dirRename, help, helpCopy, run, restoreRun, runScrolled
+    .addr restoreScrolled, compile
     .addr restoreCompile, rebuild, restoreRebuild, runSaves, restoreSaved
     .addr screensBuild, screensReload, screensKeep, dirScratch
     .addr screensScratch, screensMissing
@@ -98,6 +99,17 @@ keysRun:
 ; The next editorRun opens the files in the state again
 keysRestore:
     .byte 0
+
+; The state keeps colOff. long.txt's first line is full, so Ctrl+K
+; scrolls (tests2.s), and Left back to column 60 keeps colOff, where the
+; cursor alone wouldn't scroll.
+keysRunScrolled:
+    OPENFILE 7
+    .byte CTRL_K
+    .repeat 60
+        .byte LEFT
+    .endrep
+    .byte F5, 0
 
 ; F7 does the same, to compile. The help file is in the state too.
 keysCompile:
@@ -230,6 +242,20 @@ restoreRun:
     CHKNOTONDISK "zzstate"
     CHKNOTONDISK "zzprg.prg"
     CHKNOTONDISK "zzprg.ovl"
+    ENDTEST
+
+runScrolled:
+    TEST "run a scrolled file", keysRunScrolled, F_NOFILE, 0, 0, 0, 0
+    CHKLOOP EDITOR_LOOP_RUN
+    CHKFN "long.txt"
+    ENDTEST
+
+restoreScrolled:
+    TEST "restore a scrolled file", keysRestore, F_SKIPLINES, 60, 0, 2, 0
+    CHKNAME "long.txt"
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 0, "1234567890"
+    CHKSCREEN 1, 0, "    "
     ENDTEST
 
 compile:

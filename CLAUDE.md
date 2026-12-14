@@ -204,9 +204,27 @@ of the overlay space. The instrumented screens don't fit the real window,
 so each set is linked twice: the first link measures the screens, and the
 second puts the window right below the map and ends the overlay at it
 (`cov/editorcov.cfg`). `edscreens` loads at its own address, so the
-window can move. A set has at most 256 probes (`mkcov` checks), and
-about 280 fit, in the overlay and the window together.
+window can move. A set has at most 256 probes (`mkcov` checks, and prints
+each set's count), and about 220 fit in the overlay and the window
+together. The sets hold under 200, so the editor can grow; editor.s,
+editbuf.s, screen.s and dirscreen.s are split at procs.
 Like `test`, it needs asmlib built with `MEMCHECK=1`.
+
+A line longer than the screen scrolls sideways: `EDITFILE::colOff` is the
+line's first column on the screen. `editorHScroll` (`screen.s`, from
+`editorScroll`) moves it when the cursor leaves the screen,
+`HSCROLL_STEP` (`editor.inc`) past the edge, but never past
+`MAX_LINE_LENGTH + 1 - screencols`, the most the cursor needs (41 at 80
+columns): from 0 it steps to 17, 34, then 41. When it moves, the edit
+buffer is closed and every row drawn again from the file. Every drawing
+routine (`editorDrawRows`, `renderBuffer`, `editorHighlightSelection`,
+`renderCursor`) starts at `colOff`. The tests (`tests2.s`, `tests4.s`,
+`tests6.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s first line
+(`OPENFILE 7`), 130 characters cut to a full 120. `editBuf` has a byte
+for a full line's zero. The test programs are near $3B00: a full line
+in a key script and again in a test's lines is 240 bytes, so `typeLong`
+(`tests5.s`) also checks Ins and Tab on a full line, and `joinLong` both
+joins that fail and that fit.
 
 ### Themes Tests
 
@@ -719,7 +737,7 @@ of `memheap.s` runs.
 
 ### Compiler Tests
 
-`compilertestasm` runs as eight sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The record and array assignment tests (`recassign`, `recassignb`, `arrassign`, `arrassignb`; `ASSIGNPAS`) run dynamic in set 5, after `screentest`, and static in set 7 (`ASSIGNSET`), on a disk of their own, since sets 1 and 2 have no room for them either. They are split in four because a program's heap is what's left below `rtLow` (dynamic) or $C000 (static): as two programs they left a few hundred bytes to 2.5K, and the string copies ran it out. `blockstest` and `blockstest2` (the ScreenBlocks library), then `screentest` and `screentest2` (the Screen library), run first in set 5, their sources on that disk alone (with the Net files and `screenblocks.lib`, `NETWRITE`): on set 3's the Screen tests left soundfx's compile no room. Only set 5's disk has `net.hdr` and `screenblocks.hdr` (`HDRWRITE`): with `net.hdr`, set 3's had no room for fivedice's compile. Set 5's disk has none of the other sets' sources (only `done` of `COMMONPAS`): with them it had no room for netspike's compile. `examples/hangman` (a program and three units, `HANGMANSRC`) is compiled only in set 7, whose disk has its sources (`HANGMANWRITE`): its TPUs and objects filled set 3's. It was split into units because, as one file, its compile ran the compiler out of memory (`plans/compilermem.md`). `manyconsts` (with `McUnit`: 300 constants, more than a scope's slots if they took them) and `unitconsts` (with `UcUnit`) run first in set 7, whose disk alone has their sources (`CONSTPAS`). Set 8 (`FONTSET`) runs `fontstest` and `fontsclean` (the Fonts library), then `tmodetest`, `tmodetest2` and `tmodeclean` (the TextMode library), dynamic, on a disk of its own (`FONTWRITE`), with `fonts.lib`, `textmode.lib`, `screenblocks.lib` and their headers (`FONTHDRS`); set 5's disk has them too, for `screendemo`. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
+`compilertestasm` runs as eight sets. Sets 1 to 3 split the tests because all the compiled programs don't fit on one D81. A set's D81 also needs free space for the files its tests write (set 2's file tests hang on a full disk, which leaves no screen dump). Every D81 holds the compiler and its overlays, so an overlay that grows takes room from every set. The sources only set 3 compiles go on set 3's disk alone (`SET3PAS` and `SET3WRITE` in the Makefile), and set 2's disk leaves off the sources only set 1 compiles (`SET1ONLYPAS`): set 2's programs are static, so the runtime growing by a page filled it. Set 6 (`OVLSET`) is the overlay tests again, static, on a disk of their own (`OVLPAS`), since set 2's has no room for them; set 1 runs them dynamic. The record and array assignment tests (`recassign`, `recassignb`, `arrassign`, `arrassignb`; `ASSIGNPAS`) run dynamic in set 5, after `screentest`, and static in set 7 (`ASSIGNSET`), on a disk of their own, since sets 1 and 2 have no room for them either. They are split in four because a program's heap is what's left below `rtLow` (dynamic) or $C000 (static): as two programs they left a few hundred bytes to 2.5K, and the string copies ran it out. `blockstest` and `blockstest2` (the ScreenBlocks library), then `screentest` and `screentest2` (the Screen library), run first in set 5, their sources on that disk alone (with the Net files and `screenblocks.lib`, `NETWRITE`): on set 3's the Screen tests left soundfx's compile no room. Only set 5's disk has `net.hdr` and `screenblocks.hdr` (`HDRWRITE`): with `net.hdr`, set 3's had no room for fivedice's compile. Set 5's disk has none of the other sets' sources (only `done` of `COMMONPAS`): with them it had no room for netspike's compile. `examples/hangman` (a program and three units, `HANGMANSRC`) is compiled only in set 7, whose disk has its sources (`HANGMANWRITE`): its TPUs and objects filled set 3's. It was split into units because, as one file, its compile ran the compiler out of memory (`plans/compilermem.md`). `longline` (120-character lines), then `manyconsts` (with `McUnit`: 300 constants, more than a scope's slots if they took them) and `unitconsts` (with `UcUnit`) run first in set 7, whose disk alone has their sources (`CONSTPAS`). Set 8 (`FONTSET`) runs `fontstest` and `fontsclean` (the Fonts library), then `tmodetest`, `tmodetest2` and `tmodeclean` (the TextMode library), dynamic, on a disk of its own (`FONTWRITE`), with `fonts.lib`, `textmode.lib`, `screenblocks.lib` and their headers (`FONTHDRS`); set 5's disk has them too, for `screendemo`. The `test` target runs a compile step, then a run step. Any compiler error or warning fails the compile step. Any test failure leaves a `testfailed` file that makes the last program, `done`, print FAIL. When you add a test, add it to `compiletests.s` (in one of the sets, `TESTSETS` and `FIRSTTESTn` in the Makefile) and to `COMMONPAS` or a set's list in the Makefile.
 
 Set 4 (`WORKSETS`) runs some of the others' tests again with a work disk on unit 9 (see "Work disks"): the units, `unitlib`, `libtest`, the file tests, the make tests and `mkcycle` and `mkbad`. `initlib.s` sets `workDevice` to `WORKUNIT`. The system disk (`compilertest4.d81`) has the compiler, overlays, libraries and runtime; the work disk (`compilertest4work.d81`) has the marker, `runtimeN` and the sources (`SYSSRC`, `WORKSRC`), and gets the PRGs, TPUs, objects and the programs' files. `wdsearch` uses WdUnit, whose source is on both disks (the system disk's is `wdunitsys.pas`), and must get the work disk's. The system disk's SHA-256 must be the same after the compile step and after the run step. The run step's PRG is `compilertest4-boot.prg` (`mkboot.py`), a BASIC `RUN "unitobjs",U9`, since a program the emulator starts with `-prg` doesn't have `DEVNUM` 9 and would read `runtimeN` and write `testfailed` on the system disk. Set 4's PRGs differ from the other sets' only in the chain loader's device byte and the next program's name.
 
@@ -897,7 +915,21 @@ check this.
 
 ### Source line length
 
-Source lines are limited to 80 characters. This limitation includes comments.
+The compiler and the editor take lines of up to 120 characters,
+comments included (`MAX_LINE_LENGTH` in `linelen.inc`, which
+`tokenizer.inc`, `buffer.inc` and `editor.inc` include;
+`plans/editor120.md`). The editor scrolls a line longer than the screen
+sideways (see "Editor Tests") and cuts a longer line in a file it opens to
+120 (`addChar` in `fileread.s`), so saving it loses the rest. Keep test
+sources to 80 unless they test long lines. A longer line is
+`errSourceLineTooLong`
+on its own line (`getLine` in the tokenizer's `buffer.s`), and the
+characters past 120 are dropped. An identifier longer than 23 characters
+(`MAX_IDENT_LENGTH`, `decl::name` less its zero) is `errIdentifierTooLong`
+and is cut to 23 (`checkIdentLength` in `tokenizer.s`); `declCreate`,
+`paramListCreate` and `unitCreate` never copy more than their name
+fields hold. tokenizertest 6 and 7, parsertest 26 and error tests 113 and
+114, and compilertestasm's `longline` (set 7) check this.
 
 ## Environment
 

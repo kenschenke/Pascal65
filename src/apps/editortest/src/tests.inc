@@ -81,6 +81,7 @@ CHK_LOADS = 14              ; .byte times edscreens was loaded (edscreens.s)
 CHK_LAST = 14
 
 ; The colors of the theme the tests give the editor (ctx in main.s)
+COLOR_KEYWORD = 1           ; SYNTAXHL_KEYWORD
 COLOR_CURSOR = 14           ; SYNTAXHL_CURSOR
 COLOR_UI = 15               ; SYNTAXHL_FOREGROUND
 COLOR_ERROR = 2             ; SYNTAXHL_ERROR

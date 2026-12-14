@@ -5,9 +5,12 @@ TOKENIZER_BASE = $4000
 
 tokenize = TOKENIZER_BASE
 
-.ifndef MAX_LINE_LENGTH
-MAX_LINE_LENGTH = 80
-.endif
+.include "linelen.inc"
+
+; The longest identifier: a declaration's name (decl::name, NAMELEN in
+; ast.inc) less its zero. A longer one is errIdentifierTooLong, and the
+; tokenizer cuts it to this length.
+MAX_IDENT_LENGTH = 23
 
 ; Tokenizer character codes
 .enum

@@ -26,8 +26,10 @@
 .bss
 
 editBufValid: .res 1
-editBuf: .res MAX_LINE_LENGTH       ; The buffer current being edited
-syntaxBuf: .res MAX_LINE_LENGTH     ; Syntax highlighting for the buffer
+; The buffer being edited. Its last byte is always 0 (setupEditBuf clears
+; it and insertChar never shifts into it), so a full line ends with a zero.
+editBuf: .res MAX_LINE_LENGTH+1
+syntaxBuf: .res MAX_LINE_LENGTH+1   ; Syntax highlighting for the buffer
 continuedFromComment: .res 1        ; Non-zero if a comment is continued from previous line
 continuedToComment: .res 1          ; Non-zero if a comment is continued to next line
 screenPtr: .res 4                   ; Pointer to screen memory for the edited line
@@ -536,11 +538,19 @@ RC: ; The user hit the right arrow in the last column
     lda #SYNTAXHL_FOREGROUND
     rts
 
-L1: ldz #EDITFILE::cx
+    ; After the line's last character, the UI color
+L1: jsr calcEditLength
+    ldz #EDITFILE::cx
+    nop
+    cmp (currentFile),z
+    beq FG                  ; Branch if cx = length
+    bcc FG                  ; Branch if cx > length
     nop
     lda (currentFile),z
     tax
     lda syntaxBuf,x
+    rts
+FG: lda #SYNTAXHL_FOREGROUND
     rts
 .endproc
 
@@ -686,45 +696,51 @@ NP: ldq screenPtr
     ldy intOp1
     jsr calcColorPtr
 
-    ; Loop through the buffer
-    ldy #0
-    ldz #0
+    ; Draw the buffer from colOff, at most screencols characters. X is
+    ; the buffer's index and Z the screen's column. The screen RAM is at
+    ; $40800 with 50 rows, so it is written through a 32-bit pointer.
     pla
-    sta tmp1
-;     cmp screencols
-;     bcc :+
-;     lda screencols
-;     sta tmp1
-; :   
-L1: cpy tmp1
-    beq LD
-    lda editBuf,y
-    jsr petsciiToScreenCode
-    sta (ptr3),y
-    phz
+    sta tmp1                ; The buffer's length
     ldz #EDITFILE::isPascal
     nop
     lda (currentFile),z
-    bne LP
-    ldx #SYNTAXHL_FOREGROUND
-    bra LC
-LP: lda syntaxBuf,y
+    sta tmp3                ; Non-zero if the buffer has colors
+    ldz #EDITFILE::colOff
+    nop
+    lda (currentFile),z
     tax
-LC: lda themeColors,x
-    plz
+    ldz #0
+L1: cpz screencols
+    beq L3                  ; The row is full
+    cpx tmp1
+    bcs LD                  ; Branch at the buffer's end
+    lda editBuf,x
+    jsr petsciiToScreenCode
+    nop
+    sta (ptr3),z
+    ldy #SYNTAXHL_FOREGROUND
+    lda tmp3
+    beq :+
+    ldy syntaxBuf,x
+:   lda themeColors,y
     nop
     sta (ptr1),z
-    iny
+    inx
     inz
     bra L1
 
     ; Clear the rest of the row on the screen
-LD: lda #' '
-    jsr petsciiToScreenCode
-L2: cpy screencols
-    beq L3
-    sta (ptr3),y
-    iny
+LD: ldy #SYNTAXHL_FOREGROUND
+    lda themeColors,y
+    tay
+L2: lda #' '                ; A space's screen code is its PETSCII
+    nop
+    sta (ptr3),z
+    tya
+    nop
+    sta (ptr1),z
+    inz
+    cpz screencols
     bne L2
 
     ; The build's highlighted line stays highlighted (intOp1 is the row)
@@ -733,16 +749,6 @@ L3: jsr isCursorOnHL
     ldy intOp1
     jmp highlightRow
 :   rts
-;     ldx #SYNTAXHL_FOREGROUND
-;     lda themeColors,x
-;     ldz tmp1
-; L4: cpz screencols
-;     beq L5
-;     nop
-;     sta (ptr1),z
-;     inz
-;     bra L4
-; L5: rts
 .endproc
 
 ; This routine returns the continuedComment value of the next row.
@@ -871,9 +877,9 @@ L6: ldz #EDITLINE::next
     beq :+
     jmp DN
 
-    ; Clear the buffer
+    ; Clear the buffer, and its terminator
 :   lda #0
-    ldx #MAX_LINE_LENGTH-1
+    ldx #MAX_LINE_LENGTH
 :   sta editBuf,x
     sta syntaxBuf,x
     dex

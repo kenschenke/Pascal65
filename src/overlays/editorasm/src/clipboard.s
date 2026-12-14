@@ -19,7 +19,7 @@
 .export editorFreeClipboard, editorPasteClipboard
 
 .import editorSetStatusMsg, editorRowAt, editorSetAllRowsDirty
-.import screenrows, calcScreenPtr
+.import screenrows, screencols, calcScreenPtr
 .import editorSetDefaultStatusMessage, clipboard
 .import editorFreeLine, renderCursor, editBuf
 .import editorAllocLine
@@ -469,6 +469,12 @@ L1: ; Are we at the end of the clipboard buffer?
     lda (ptr1),y
     cmp #13
     beq L2
+    ; A line holds at most MAX_LINE_LENGTH characters, and the rest are
+    ; dropped. The clipboard holds whole lines from the file, so it never
+    ; has more, but its CR can land at editBuf[MAX_LINE_LENGTH].
+    lda lineIndex
+    cmp #MAX_LINE_LENGTH
+    bcs L1
     inc lineIndex
     bra L1
 
@@ -814,10 +820,21 @@ L2: ; Highlight
     lda currentHighlight
     ldx currentHighlight+1
     jsr editorRowAt
+    ; Reverse the line's characters on the screen, from colOff to the
+    ; line's end or the screen's, and none if the line ends before colOff
     ldz #EDITLINE::length
     nop
     lda (ptr2),z
-    sta tmp2
+    ldz #EDITFILE::colOff
+    sec
+    nop
+    sbc (currentFile),z
+    bcs :+
+    lda #0                  ; The line ends before colOff
+:   cmp screencols
+    bcc :+
+    lda screencols
+:   sta tmp2
     ldy currentScreenRow
     jsr calcScreenPtr
     ldz #0

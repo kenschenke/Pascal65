@@ -103,32 +103,38 @@ FIXDEP = sed -e 's/ [A-Za-z]:[^ :]*//g' $(@:.o=.dep) > $(@:.o=.d)
 # of the overlay space. The screens window (edscreens) ends at the map and
 # the overlay at the window, wherever the set's probes put it (see
 # $(COVEDITOR)). A probe takes 5 bytes and a byte of the map, so a set has
-# at most COVSIZE probes (mkcov.py checks), and about 280 fit.
+# at most COVSIZE probes (mkcov.py checks). About 220 fit in the overlay
+# (mkcov.py prints each set's count), or more in a set that instruments
+# only the window's files. The sets hold under 200, to leave room for the
+# editor to grow.
 COVMAP := 36608
 COVSIZE := 256
 # The overlay's load address, as its own Makefile reads it
 BASEINC := ../../asminc/editoroverlay.inc
 EDITOR_BASE := $(shell sed -n \
 	's/^EDITOR_BASE *= *\$$\([0-9A-Fa-f]*\).*/0x\1/p' $(BASEINC))
-COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12
+COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 COVSET ?= 1
-# editor.s and dirscreen.s are too big for one set, so they are split at a
-# proc (see mkcov.py)
-COVFILES1 := editor.s:-editorNoFileKey
-COVFILES2 := editbuf.s
-COVFILES3 := screen.s edscreens.s
-COVFILES4 := dirscreen.s:-processKeypress
-COVFILES5 := syntaxhl.s syntaxBinary.s syntaxCharCode.s syntaxComment.s \
-	syntaxHex.s syntaxNumber.s syntaxString.s syntaxWord.s
-COVFILES6 := keybuf.s editorInsertLine.s editorEnterKey.s \
-	editorCombineLines.s filefree.s fileclose.s
-COVFILES7 := fileread.s filesaveas.s filewrite.s \
-	filesavetoexisting.s
-COVFILES8 := editor.s:editorNoFileKey-
-COVFILES9 := filescreen.s
-COVFILES10 := clipboard.s diskdir.s
-COVFILES11 := buildline.s buildnav.s editorstate.s
-COVFILES12 := dirscreen.s:processKeypress-
+# editor.s, editbuf.s, screen.s and dirscreen.s are too big for one set,
+# so they are split at procs (see mkcov.py)
+COVFILES1 := editor.s:-editorCursorDown editorEnterKey.s
+COVFILES2 := editor.s:editorCursorDown-editorNoFileKey \
+	editorInsertLine.s filesavetoexisting.s
+COVFILES3 := editor.s:editorNoFileKey-editorHandleWorkDisk buildnav.s
+COVFILES4 := editor.s:editorHandleWorkDisk- buildline.s
+COVFILES5 := editbuf.s:-editHandleCursorLeft keybuf.s
+COVFILES6 := editbuf.s:editHandleCursorLeft- fileclose.s edscreens.s \
+	filefree.s
+COVFILES7 := screen.s:-editorDrawRows filesaveas.s
+COVFILES8 := screen.s:editorDrawRows- syntaxWord.s syntaxNumber.s
+COVFILES9 := syntaxhl.s syntaxBinary.s syntaxCharCode.s syntaxComment.s \
+	syntaxHex.s syntaxString.s
+COVFILES10 := fileread.s diskdir.s filewrite.s
+COVFILES11 := editorstate.s dirscreen.s:-processKeypress
+COVFILES12 := clipboard.s
+COVFILES13 := filescreen.s
+COVFILES14 := dirscreen.s:processKeypress-processScratchFile
+COVFILES15 := dirscreen.s:processScratchFile- editorCombineLines.s
 
 EDSRCDIR := $(EDITORDIR)/src
 EDSOURCES := $(wildcard $(EDSRCDIR)/*.s)

@@ -10,4 +10,4 @@
  ; https://opensource.org/licenses/MIT
 ;;;
 
-MAX_LINE_LEN = 80
+.include "linelen.inc"

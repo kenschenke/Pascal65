@@ -71,7 +71,8 @@ compileFn: .res 2           ; The filename editorRun returned
 linesLeft: .res 1
 lineNum: .res 1
 actualLen: .res 1
-actualBuf: .res MAX_LINE_LENGTH
+ACTUAL_SIZE = MAX_LINE_LENGTH + 2  ; a line, or a file of a full line and two CRs
+actualBuf: .res ACTUAL_SIZE
 failMsg: .res 2
 failType: .res 1
 failExp: .res 2
@@ -1124,7 +1125,7 @@ L1: phx
     inx
     lda tmp1
     bne L2                  ; The end of the file
-    cpx #MAX_LINE_LENGTH
+    cpx #ACTUAL_SIZE
     bne L1
 L2: stx actualLen
     lda #2
@@ -1350,7 +1351,7 @@ LT: cmp #FAIL_LINE
     ldx #0
 :   cpx actualLen
     beq :+
-    cpx #MAX_LINE_LENGTH
+    cpx #ACTUAL_SIZE
     beq :+
     lda actualBuf,x
     jsr printSafe
