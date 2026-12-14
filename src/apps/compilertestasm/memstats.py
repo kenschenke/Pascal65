@@ -23,7 +23,7 @@ import subprocess
 import sys
 
 # The banks in asmlib's memheap.s: each bank's top less its bottom
-CAPACITY = (0x1CFFA - 0x12000) + (0x4FFFA - 0x42000) + (0x5EFFA - 0x50000)
+CAPACITY = (0x1F6FA - 0x12000) + (0x4FFFA - 0x42000) + (0x5EFFA - 0x50000)
 
 STAGES = {
     'S': 'start',

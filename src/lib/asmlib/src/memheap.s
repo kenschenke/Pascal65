@@ -128,7 +128,10 @@ vPrevSz: .res 2             ; and its size
 ; heapAllocBank and heapFree rely on this: they do 16-bit math on the MAT
 ; pointer and the block address and leave the upper two bytes alone.
 BANK1_BOTTOM = $12000
-BANK1_TOP = $1cffa
+; Bank 1 ends below $1F700, the page the MEGA65 book's Chip RAM map
+; reserves (BASIC's arrays and strings, free to machine code, end at
+; $1F6FF). $10000-$11FFF is the DOS's.
+BANK1_TOP = $1f6fa
 BANK4_BOTTOM = $42000
 BANK4_TOP = $4fffa
 BANK5_BOTTOM = $50000

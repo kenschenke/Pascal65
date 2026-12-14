@@ -46,7 +46,7 @@
 
 ; The heap banks (memBanks in memheap.s). Each MAT starts at the top.
 B0 = $12000
-T0 = $1cffa
+T0 = $1f6fa
 B1 = $42000
 T1 = $4fffa
 B2 = $50000
@@ -55,6 +55,10 @@ T2 = $5effa
 NUM_SLOTS = 16
 NUM_BANKS = 3
 MAX_FILLERS = 4
+
+; What bank 0 has left for a second block after a $7fff block at its bottom
+; (test 7): its two entries' terminator is at T0-4
+REST0 = T0 - 4 - (B0 + $7fff)
 
 ; Stress test sizes
 BLOCK_SIZE = 200            ; keeper and spacer size
@@ -534,17 +538,17 @@ L2: ldq runAddr
 ; fits, and one that is a byte bigger goes to the next bank.
 ;
 ; With one entry the bank 0 terminator is at T0-2, so a second block must end
-; by T0-4 = $1cff6. The first block ends at $19fff, leaving $2ff7 bytes.
+; by T0-4. The first block ends at $19fff, leaving REST0 bytes.
 .proc testBankEdge
     ALLOC_AT 0, $7fff, B0
     ; A byte too big for bank 0
-    ALLOC_AT 1, $2ff8, B1
+    ALLOC_AT 1, REST0+1, B1
     ; Exactly fills bank 0
-    ALLOC_AT 2, $2ff7, B0+$7fff
+    ALLOC_AT 2, REST0, B0+$7fff
     ; Bank 0 is full
-    ALLOC_AT 3, 1, B1+$2ff8
-    MAT 0, $ffff, $aff7
-    MAT 1, $aff8, $8001
+    ALLOC_AT 3, 1, B1+REST0+1
+    MAT 0, $ffff, $8000+REST0
+    MAT 1, $8000+REST0+1, $8001
     MAT 2
     rts
 .endproc
@@ -555,7 +559,7 @@ L2: ldq runAddr
 ; the last bank and empty the heap.
 .proc testFullHeap
     ALLOC_AT 0, $7fff, B0
-    ALLOC_AT 1, $2ff7, B0+$7fff         ; bank 0 is full
+    ALLOC_AT 1, REST0, B0+$7fff         ; bank 0 is full
     ALLOC_AT 2, $7fff, B1
     ALLOC_AT 3, $5ff8, B2               ; a byte too big for bank 1
     ALLOC_AT 4, $5ff7, B1+$7fff         ; bank 1 is full
@@ -563,7 +567,7 @@ L2: ldq runAddr
     EXPECT_OOM $ffe                     ; a byte too big for bank 2
     ALLOC_AT 6, $ffd, B2+$5ff8+$7fff    ; bank 2 is full
     EXPECT_OOM 1
-    MAT 0, $ffff, $aff7
+    MAT 0, $ffff, $8000+REST0
     MAT 1, $ffff, $dff7
     MAT 2, $dff8, $ffff, $8ffd
 
@@ -583,12 +587,12 @@ L2: ldq runAddr
     FREE 0
     FREE 2
     FREE 3
-    MAT 0, $7fff, $aff7
+    MAT 0, $7fff, $8000+REST0
     MAT 1, $7fff, $dff7
     MAT 2, $5ff8, $ffff, $8ffd
     FREE 4
     MAT 1
-    MAT 0, $7fff, $aff7
+    MAT 0, $7fff, $8000+REST0
     FREE 1
     FREE 7
     FREE 8

@@ -22,7 +22,8 @@ The ca65 linker configuration files used for the programs and overlays enforce t
 |Program space|$2000 - $3FFF  |8k  |
 |Overlay space|$4000 - $8FFF  |20k |
 |Asmlib       |$9000 - $BFFF  |12k |
-|Memory heap  |$12000 - $1cffa|43k |
+|Memory heap  |$12000 - $1F6FF|53k |
+|Reserved     |$1F700 - $1F7FF|    |
 |Memory heap  |$42000 - $5EFFF|115k|
 |Runtime stack|$5F000 - $5FFFF|4k  |
 
@@ -664,7 +665,7 @@ bytes and blocks allocated, the span (each bank's blocks up to its last,
 free or not, and its MAT) and the peak of each since `clearMemHeap` or
 `resetHeapPeak`. `getHeapStats` gives their address (`HEAPSTATS` in
 `heapstats.inc`). `heapAlloc`, `heapFree` and `trimFreeBlocks` keep them.
-A compile runs out of memory when the span reaches the capacity (163822
+A compile runs out of memory when the span reaches the capacity (173806
 bytes) and no free block is as large as the request. memtest 23 checks
 them. asmlib's debug build is within 9 bytes of its 12K.
 
@@ -772,7 +773,7 @@ and, after each stage, fails the compile step if the peak span leaves
 less than `MEMMARGIN` (8192) bytes of the heap's capacity, printing the
 stage and the bytes left. A change that costs the compiler memory is
 caught there, not when a large program stops compiling. telnet leaves
-the least (about 25K). `make TARGET=mega65 test MEMMARGIN=n` checks
+the least (about 37K). `make TARGET=mega65 test MEMMARGIN=n` checks
 another margin.
 
 A program that only has to compile and link, without an error or warning, goes in `compileOnlyTests`. It isn't run. `examples/fivedice.pas` is there, with the Screen library on the D81, to check the runtime leaves it room.

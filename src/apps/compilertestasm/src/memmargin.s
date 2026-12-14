@@ -29,7 +29,7 @@
 .import failTests
 
 ; The heap's capacity: its three banks, up to each one's MAT top
-CAPACITY = ($1CFFA - $12000) + ($4FFFA - $42000) + ($5EFFA - $50000)
+CAPACITY = ($1F6FA - $12000) + ($4FFFA - $42000) + ($5EFFA - $50000)
 
 ; The least a compile may leave. telnet leaves the least (10169 bytes at
 ; phase 1's measurements).
