@@ -9,21 +9,28 @@
 ;
 ; Coverage build support for editortest (see cov/mkcov.py).
 ;
-; The coverage map is COVSIZE bytes at COVMAP, above the program and below
-; the overlay. Both are given with -D. covInit fills it with $80 (a probe
-; shifts its byte right). covSave writes it to the disk as "editor.cov".
+; The coverage map is COVSIZE bytes at COVMAP, at the top of the overlay
+; space, above the instrumented overlay and its screens window
+; (cov/editorcov.cfg ends the window at COVMAP) and below asmlib. Both are
+; given with -D. Loading the overlay or edscreens doesn't write the map:
+; each file ends where its memory area does. covInit
+; fills it with $80 (a probe shifts its byte right). covSave writes it to
+; the disk as "editor.cov".
 
 .include "cbm_kernal.inc"
 .include "c64.inc"
 .include "asmlib.inc"
 .include "zeropage.inc"
+.include "editoroverlay.inc"
 
 .export covInit, covSave
 
-; The program and its BSS must end below the map
+; The program and its BSS must end below the overlay, and the map below
+; asmlib
 .import __BSS_RUN__, __BSS_SIZE__
-.assert __BSS_RUN__ + __BSS_SIZE__ <= COVMAP, error, "program overlaps COVMAP"
-.assert COVMAP + COVSIZE <= $4000, error, "COVMAP overlaps the overlay"
+.assert __BSS_RUN__ + __BSS_SIZE__ <= EDITOR_BASE, error, "program too big"
+.assert COVMAP >= EDITOR_BASE, error, "COVMAP is below the overlay"
+.assert COVMAP + COVSIZE <= $9000, error, "COVMAP overlaps asmlib"
 
 .data
 

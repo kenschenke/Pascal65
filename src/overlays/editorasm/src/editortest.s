@@ -34,7 +34,7 @@
 .export editorTestSP, editorTestPascal, editorTestState
 
 .import closeEditBuf, fileFree, firstFile, titleScreen, clipboard
-.import fixAlphaCase, screenrows, buildResultPtr
+.import fixAlphaCase, screenrows, buildResultPtr, screensLoads
 
 INPUTBUFLEN = 20            ; As getline has it
 
@@ -52,6 +52,7 @@ stateTable:
     .addr clipboard         ; .dword: the clipboard's memory buffer
     .addr screenrows        ; .byte: the number of text rows
     .addr buildResultPtr    ; .word: the build result editorRun was given
+    .addr screensLoads      ; .byte: edscreens loads since editorRun
 
 .code
 
