@@ -469,11 +469,11 @@ L1: ; Are we at the end of the clipboard buffer?
     lda (ptr1),y
     cmp #13
     beq L2
-    ; A line holds at most MAX_LINE_LENGTH characters, and the rest are
+    ; A line holds at most EDITOR_LINE_LENGTH characters, and the rest are
     ; dropped. The clipboard holds whole lines from the file, so it never
-    ; has more, but its CR can land at editBuf[MAX_LINE_LENGTH].
+    ; has more, but its CR can land at editBuf[EDITOR_LINE_LENGTH].
     lda lineIndex
-    cmp #MAX_LINE_LENGTH
+    cmp #EDITOR_LINE_LENGTH
     bcs L1
     inc lineIndex
     bra L1

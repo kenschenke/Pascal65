@@ -42,8 +42,13 @@ L1: jsr getChar
     jsr getChar
     cmp #'''
     bne L3
-L2: ; Append the character to the string
+L2: ; Append the character to the string. A literal fits its line, so this
+    ; leaves room for the closing quote and the zero. One with no closing
+    ; quote (errMissingQuote) runs on into the next lines: what doesn't
+    ; fit is dropped.
     ldx tmp2
+    cpx #MAX_LINE_LENGTH-1
+    bcs L1
     sta tokenString,x
     inc tmp2
     bra L1

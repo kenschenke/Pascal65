@@ -29,13 +29,14 @@
 ;   18: Routine parameters, return types and forward declarations
 ;   19: Constants, subranges, expressions and case labels
 ;   20: Unary minus
+;   26: Lines of 120 characters (MAX_LINE_LENGTH)
 
 .export runTests
 
 .import runTest
 .import heapWalk
 
-NUM_TESTS = 25
+NUM_TESTS = 26
 
 .bss
 

@@ -13,6 +13,7 @@
 .include "zeropage.inc"
 .include "asmlib.inc"
 .include "asm.inc"
+.include "linelen.inc"
 
 .export handleParse, parserError, setUnitsList, getUnitsList, units
 .export parserIcode, parserToken, currentLineNumber, parserString, parserValue, parserType
@@ -29,8 +30,8 @@
 parserIcode: .res 4
 parserToken: .res 1
 currentLineNumber: .res 2
-parserString: .res 81
-lastParserString: .res 81
+parserString: .res MAX_LINE_LENGTH+1     ; a token: at most a line and a zero
+lastParserString: .res MAX_LINE_LENGTH+1
 parserValue: .res 4
 parserType: .res 1
 runtimeStackSize: .res 2
@@ -61,8 +62,13 @@ expectErrorHandler: .res 2
     ldx #0
     jsr setMemBufPos
 
-    ; Default of 512 bytes
+    ; No string read yet: a module with no name (errMissingIdentifier)
+    ; names its declaration with parserString, which another overlay
+    ; loaded over this one's BSS left
     lda #0
+    sta parserString
+
+    ; Default of 512 bytes
     sta runtimeStackSize
     lda #2
     sta runtimeStackSize+1
@@ -125,7 +131,7 @@ expectErrorHandler: .res 2
 :   lda parserString,x
     sta lastParserString,x
     inx
-    cpx #81
+    cpx #MAX_LINE_LENGTH+1
     bne :-
     rts
 .endproc

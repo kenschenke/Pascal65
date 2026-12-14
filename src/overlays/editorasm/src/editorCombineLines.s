@@ -67,7 +67,7 @@ newBuffer: .res 4
     clc
     adc prevLength          ; Add length of previous row
     sta combinedLength      ; Combined length in tmp2
-    cmp #MAX_LINE_LENGTH+1
+    cmp #EDITOR_LINE_LENGTH+1
     bcc :+
     pla                     ; Too long for one line: leave them alone
     rts

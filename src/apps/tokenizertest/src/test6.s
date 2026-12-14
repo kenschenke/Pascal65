@@ -6,9 +6,13 @@
 ; 1 or 15 or more characters has no list: looking it up read past the
 ; table, and SetSoundDoneCallback (Sound's interface) came out as a
 ; reserved word.
+;
+; An identifier longer than MAX_IDENT_LENGTH (23) is errIdentifierTooLong
+; and is cut to 23 characters: the six on lines 8 to 12 are.
 
 .include "tokenizer.inc"
 .include "cbm_kernal.inc"
+.include "error.inc"
 
 .export runTest6
 .import checkTokens
@@ -24,6 +28,8 @@ sourceFn: .asciiz "test6.pas"
 test6Msg: .asciiz "Running Test 6 "
 
 test6Desc: .addr sourceFn, results, resultsEnd
+    .byte 6, errIdentifierTooLong
+    .word 12
 
 results:
     .byte tzLineNum, $03, $00
@@ -61,16 +67,17 @@ results:
     .byte tzToken, tcSemicolon
     .byte tzLineNum, $08, $00
     IDENT "abcdefghijklmnop"
-    IDENT "abcdefghijklmnopqrstuvwx"
+    ; From here on each is cut to 23 characters
+    IDENT "abcdefghijklmnopqrstuvw"
     .byte tzLineNum, $09, $00
-    IDENT "abcdefghijklmnopqrstuvwxyz12345"
-    IDENT "abcdefghijklmnopqrstuvwxyz123456"
+    IDENT "abcdefghijklmnopqrstuvw"
+    IDENT "abcdefghijklmnopqrstuvw"
     .byte tzLineNum, $0a, $00
-    IDENT "abcdefghijklmnopqrstuvwxyzabcdefghijklmn"
+    IDENT "abcdefghijklmnopqrstuvw"
     .byte tzLineNum, $0b, $00
-    IDENT "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk"
+    IDENT "abcdefghijklmnopqrstuvw"
     .byte tzLineNum, $0c, $00
-    IDENT "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl"
+    IDENT "abcdefghijklmnopqrstuvw"
     .byte tzLineNum, $0d, $00
     .byte tzToken, tcEND
     .byte tzToken, tcPeriod

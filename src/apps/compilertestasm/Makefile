@@ -39,7 +39,7 @@ FIRSTTEST3 := dynarraya
 FIRSTTEST4 := unitobjs
 FIRSTTEST5 := blockstest
 FIRSTTEST6 := ovlptr
-FIRSTTEST7 := manyconsts
+FIRSTTEST7 := longline
 FIRSTTEST8 := fontstest
 # Set 4 runs with a work disk on unit 9 (plans/workdisks.md): the
 # compiler, overlays, libraries and runtime are on the system disk (unit
@@ -193,9 +193,10 @@ endif
 ifeq ($(TESTSET),$(ASSIGNSET))
 HANGMANWRITE = $(foreach t,$(HANGMANSRC),-write $(t).petscii $(t).pas$(comma)seq)
 endif
-# The constant tests (plans/constslots.md) and their units, in set 7,
-# whose disk has room for them
-CONSTPAS = manyconsts mcunit unitconsts ucunit
+# The constant tests (plans/constslots.md) and their units, and the test
+# of 120-character lines (plans/editor120.md), in set 7, whose disk has
+# room for them
+CONSTPAS = longline manyconsts mcunit unitconsts ucunit
 ifeq ($(TESTSET),$(ASSIGNSET))
 CONSTWRITE = $(foreach t,$(CONSTPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq)

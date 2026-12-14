@@ -26,7 +26,7 @@
 
 .bss
 
-lineBuf: .res MAX_LINE_LENGTH
+lineBuf: .res EDITOR_LINE_LENGTH
 lastLine: .res 4
 thisLine: .res 4
 fnBuf: .res 20          ; filename buffer in bank 0 for SETNAM
@@ -258,9 +258,9 @@ L4: cmp #13             ; Is that a CR?
 .endproc
 
 ; Adds the character in A to lineBuf at X. A line can't be longer than
-; MAX_LINE_LENGTH, so the rest of a longer line is dropped.
+; EDITOR_LINE_LENGTH, so the rest of a longer line is dropped.
 .proc addChar
-    cpx #MAX_LINE_LENGTH
+    cpx #EDITOR_LINE_LENGTH
     beq :+
     sta lineBuf,x
     inx

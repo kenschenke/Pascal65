@@ -71,7 +71,7 @@ compileFn: .res 2           ; The filename editorRun returned
 linesLeft: .res 1
 lineNum: .res 1
 actualLen: .res 1
-actualBuf: .res MAX_LINE_LENGTH
+actualBuf: .res EDITOR_LINE_LENGTH
 failMsg: .res 2
 failType: .res 1
 failExp: .res 2
@@ -1124,7 +1124,7 @@ L1: phx
     inx
     lda tmp1
     bne L2                  ; The end of the file
-    cpx #MAX_LINE_LENGTH
+    cpx #EDITOR_LINE_LENGTH
     bne L1
 L2: stx actualLen
     lda #2
@@ -1226,7 +1226,7 @@ OK: clc
     beq :+
     sta actualBuf,y
     iny
-    cpy #MAX_LINE_LENGTH
+    cpy #EDITOR_LINE_LENGTH
     bne :-
 :   sty actualLen
     jsr cmpLine
@@ -1236,7 +1236,7 @@ OK: clc
     jmp failStr
 .endproc
 
-; Copies the line at ptr1 into actualBuf (up to MAX_LINE_LENGTH bytes) and
+; Copies the line at ptr1 into actualBuf (up to EDITOR_LINE_LENGTH bytes) and
 ; its length into actualLen.
 .proc copyLine
     ldz #EDITLINE::length
@@ -1259,7 +1259,7 @@ OK: clc
     inx
     cpx actualLen
     beq DN
-    cpx #MAX_LINE_LENGTH
+    cpx #EDITOR_LINE_LENGTH
     bne :-
 DN: rts
 .endproc
@@ -1350,7 +1350,7 @@ LT: cmp #FAIL_LINE
     ldx #0
 :   cpx actualLen
     beq :+
-    cpx #MAX_LINE_LENGTH
+    cpx #EDITOR_LINE_LENGTH
     beq :+
     lda actualBuf,x
     jsr printSafe

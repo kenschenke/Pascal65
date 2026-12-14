@@ -130,7 +130,7 @@ keysOpenLong:
     OPENFILE 7
     .byte 0
 
-; A full line (MAX_LINE_LENGTH, 80) puts the cursor after its last
+; A full line (EDITOR_LINE_LENGTH, 80) puts the cursor after its last
 ; character in column 80, off the screen, so the text scrolls sideways
 ; (EDITFILE::colOff). It scrolls HSCROLL_STEP past the cursor, but never
 ; further than the cursor can go: colOff is at most 81 - 80 = 1. long.txt

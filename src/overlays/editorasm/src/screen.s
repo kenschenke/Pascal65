@@ -471,7 +471,7 @@ L1: nop
 ; Scrolls the text sideways so that the cursor's column is on the screen.
 ; Past the screen's edge, colOff moves HSCROLL_STEP further, so the next
 ; characters typed don't scroll again, but never further than the cursor
-; can go (MAX_LINE_LENGTH, after a full line's last character). Before
+; can go (EDITOR_LINE_LENGTH, after a full line's last character). Before
 ; the left edge, it moves HSCROLL_STEP further back, to 0 at the least.
 ;
 ; The edit buffer's row is drawn from the buffer (renderBuffer), and the
@@ -502,7 +502,7 @@ RT: lda tmp2
     beq :+                          ; Branch if cx = colOff + screencols
     bcs DN                          ; Branch if cx < colOff + screencols
     ; Right of the screen: the most colOff can be
-:   lda #MAX_LINE_LENGTH+1
+:   lda #EDITOR_LINE_LENGTH+1
     sec
     sbc screencols
     bcs :+
