@@ -14,7 +14,7 @@ Unit ClDraw;
 
 Interface
 
-Uses Screen, ScreenBlocks, ClGame;
+Uses Screen, ClGame, ClSound;
 
 Const
     // Colors
@@ -27,6 +27,7 @@ Procedure DrawStatus;
 Procedure DrawBets;
 Procedure DrawRollBets;
 Procedure DrawResult;
+Procedure DrawKeys;
 Procedure ShowMessage(msg : String; color : Byte);
 Procedure TumbleDice;
 Procedure SetUpScreen;
@@ -80,9 +81,6 @@ Const
     TableCol = 4;
     TableWidth = 74;
 
-    // A stake is shown as [nnn]
-    StakeWidth = 5;
-
     MessageCol = 4;
     MessageRow = 23;
     KeysCol = 4;
@@ -103,8 +101,18 @@ Const
     ColorWin = 13;          // light green
     ColorLose = 2;          // red
 
-    // The pip, a filled circle in the upper case character set
+    // The pip, a filled circle in the upper case character set, and
+    // the lines and corners of a box
     ScPip = $51;
+    ScHLine = $40;
+    ScVLine = $5D;
+    ScTopLeft = $70;
+    ScTopRight = $6E;
+    ScBottomLeft = $6D;
+    ScBottomRight = $7D;
+
+    // Half the message line's width in spaces, to clear it
+    HalfBlank = '                                     ';
 
     // How long the dice tumble, in frames: each changes face every
     // TumbleStep frames, and they land at these frames, left to right
@@ -132,10 +140,35 @@ Var
     OldBorder, OldBackground : Byte;
     OldCols, OldRows : Byte;
 
+// Draws a box w wide and h high with its top left corner at col and
+// row, in color, with the PETSCII line characters. The inside is left
+// as it is.
+Procedure DrawBox(col, row, w, h, color : Byte);
+Var
+    right, bottom, i : Byte;
+Begin
+    right := col + w - 1;
+    bottom := row + h - 1;
+    SetTextColor(color);
+    For i := col + 1 To right - 1 Do Begin
+        DrawCharRaw(i, row, Chr(ScHLine));
+        DrawCharRaw(i, bottom, Chr(ScHLine));
+    End;
+    For i := row + 1 To bottom - 1 Do Begin
+        DrawCharRaw(col, i, Chr(ScVLine));
+        DrawCharRaw(right, i, Chr(ScVLine));
+    End;
+    DrawCharRaw(col, row, Chr(ScTopLeft));
+    DrawCharRaw(right, row, Chr(ScTopRight));
+    DrawCharRaw(col, bottom, Chr(ScBottomLeft));
+    DrawCharRaw(right, bottom, Chr(ScBottomRight));
+End;
+
 // Clears the message line.
 Procedure ClearMessage;
 Begin
-    FillRect(MessageCol, MessageRow, TableWidth, 1, ' ');
+    DrawText(MessageCol, MessageRow, HalfBlank);
+    DrawText(MessageCol + Length(HalfBlank), MessageRow, HalfBlank);
 End;
 
 // Shows msg on the message line, in color.
@@ -144,6 +177,12 @@ Begin
     ClearMessage;
     SetTextColor(color);
     DrawText(MessageCol, MessageRow, msg);
+End;
+
+// Draws a pip at col and row.
+Procedure Pip(col, row : Byte);
+Begin
+    DrawCharRaw(col, row, Chr(ScPip));
 End;
 
 // Draws die n's face, 1 to 6, in color inside its frame: the inside
@@ -157,26 +196,25 @@ Begin
     right := left + 2;
     bottom := top + 2;
     mid := left + 1;
+    For row := top To bottom Do DrawText(left - 1, row, '     ');
     row := top + 1;
-    FillRect(left - 1, top, 5, 3, ' ');
     SetTextColor(color);
     // The middle pip, on an odd face
-    If (face = 1) Or (face = 3) Or (face = 5) Then
-        DrawCharRaw(mid, row, Chr(ScPip));
+    If (face = 1) Or (face = 3) Or (face = 5) Then Pip(mid, row);
     // The top left and bottom right corners, on every face but 1
     If face > 1 Then Begin
-        DrawCharRaw(left, top, Chr(ScPip));
-        DrawCharRaw(right, bottom, Chr(ScPip));
+        Pip(left, top);
+        Pip(right, bottom);
     End;
     // The other corners, on 4, 5 and 6
     If face > 3 Then Begin
-        DrawCharRaw(right, top, Chr(ScPip));
-        DrawCharRaw(left, bottom, Chr(ScPip));
+        Pip(right, top);
+        Pip(left, bottom);
     End;
     // The middle of each side, on 6
     If face = 6 Then Begin
-        DrawCharRaw(left, row, Chr(ScPip));
-        DrawCharRaw(right, row, Chr(ScPip));
+        Pip(left, row);
+        Pip(right, row);
     End;
 End;
 
@@ -205,17 +243,11 @@ Begin
     Else StakeRow := OtherStakeRow;
 End;
 
-// Returns the width of the bet's cell, its label and stake.
-Function CellWidth(bet : Byte) : Byte;
+// Draws the bet's label in color, which shows the bet's state: no
+// chips, chips on it, or what the last roll did to it.
+Procedure ColorBet(bet, color : Byte);
 Begin
-    If bet <= BetSix Then CellWidth := StakeWidth
-    Else CellWidth := Length(OtherLabels[bet]);
-End;
-
-// Draws the bet's label, in ColorLabel.
-Procedure DrawLabel(bet : Byte);
-Begin
-    SetTextColor(ColorLabel);
+    SetTextColor(color);
     If bet <= BetSix Then
         DrawText(BetCols[bet] + 2, NumLabelRow, WriteStr(bet))
     Else
@@ -234,12 +266,6 @@ Begin
             '[' + WriteStr(stake:3) + ']');
 End;
 
-// Colors the bet's cell, its label and stake.
-Procedure ColorBet(bet, color : Byte);
-Begin
-    ColorRect(BetCols[bet], StakeRow(bet) - 1, CellWidth(bet), 2, color);
-End;
-
 // Draws the stakes on the table, the bets with chips in ColorStaked.
 Procedure DrawBets;
 Var
@@ -256,8 +282,8 @@ Begin
         End;
 End;
 
-// Draws the last roll's bets: a winner's stake blinks and its cell is
-// ColorWin, a loser's cell is ColorLose.
+// Draws the last roll's bets: a winner's stake blinks and it and its
+// label are ColorWin, a loser's are ColorLose.
 Procedure DrawRollBets;
 Var
     bet : Byte;
@@ -333,11 +359,13 @@ Begin
 End;
 
 // Tumbles the dice to the faces in Dice: each changes face every
-// TumbleStep frames, then they land one at a time, left to right.
+// TumbleStep frames, with a rattle, then they land one at a time, left
+// to right, each with a thud. The music stops for the tumble.
 Procedure TumbleDice;
 Var
     frame, n, landed : Byte;
 Begin
+    TumbleBegin;
     For n := 1 To 3 Do DrawDieFrame(n, ColorTumble);
     landed := 0;
     For frame := 1 To LandFirst + 2 * LandStep Do Begin
@@ -346,18 +374,30 @@ Begin
             Inc(landed);
             DrawDieFrame(landed, ColorDice);
             DrawFace(landed, Dice[landed], ColorDice);
+            SfxLand;
         End;
-        If frame Mod TumbleStep = 0 Then
+        If (frame Mod TumbleStep = 0) And (landed < 3) Then Begin
             For n := landed + 1 To 3 Do
                 DrawFace(n, RollDie, ColorTumble);
+            SfxRattle;
+        End;
     End;
+End;
+
+// Draws the keys on the bottom line. M names what it will do to the
+// music, so the line shows whether it is on.
+Procedure DrawKeys;
+Begin
+    SetTextColor(ColorLabel);
+    DrawText(KeysCol, KeysRow,
+        'return: roll  c: chip  x: clear  a: again  m: music');
+    If MusicOn Then DrawText(KeysCol + 52, KeysRow, 'off  q: quit')
+    Else DrawText(KeysCol + 52, KeysRow, 'on   q: quit');
 End;
 
 // Draws the title, the boxes, the labels, the dice, the status, the
 // bets and the keys, on a cleared screen.
 Procedure DrawBoard;
-Var
-    bet : Byte;
 Begin
     ClearScreen;
     SetAttributes(0);
@@ -379,10 +419,7 @@ Begin
     DrawText(StatusLabelCol, BestRow, 'best:');
     DrawText(NumOddsCol, NumOddsRow,
         'a number pays 1:1 on one die, 2:1 on two, 10:1 on three');
-    For bet := 1 To NumBets Do DrawLabel(bet);
-    DrawText(KeysCol, KeysRow,
-        '1-6 h l f t: bet  c: chip  x: clear  a: again  return: roll' +
-        '  q: quit');
+    DrawKeys;
 
     DrawDice;
     DrawStatus;
