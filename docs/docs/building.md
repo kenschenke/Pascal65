@@ -254,4 +254,5 @@ Keep these limits in mind when you write Pascal programs for the tests:
 
 - Use `//` or `(* *)` comments. The compiler doesn't support `{ }`
   comments.
-- Source lines can be at most 80 characters, comments included.
+- Source lines can be at most 120 characters, comments included. The
+  editor cuts a longer line to 120 characters when it opens the file.

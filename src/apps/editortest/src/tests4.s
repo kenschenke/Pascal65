@@ -13,7 +13,9 @@
 ; The tests open files by their row in the directory screen (see OPENFILE),
 ; so they don't save any. A test that runs or compiles saves the editor
 ; state, and the next test's editorRun restores it. Scratching a file moves
-; the files after it up a row, so that test comes last.
+; the files after it up a row, so that test comes after the others that
+; open files. Then edscreens is scratched, so no later test can show the
+; file screen or the directory screen.
 
 .include "editor.inc"
 .include "tests.inc"
@@ -24,9 +26,11 @@
 
 tests:
     .addr closeSecond, closeFirst, dirMove, dirScroll, dirAll, dirSeqOnly
-    .addr dirRename, help, helpCopy, run, restoreRun, compile
+    .addr dirRename, help, helpCopy, run, restoreRun, runScrolled
+    .addr restoreScrolled, compile
     .addr restoreCompile, rebuild, restoreRebuild, runSaves, restoreSaved
-    .addr dirScratch
+    .addr screensBuild, screensReload, screensKeep, dirScratch
+    .addr screensScratch, screensMissing
     .addr 0
 
 ; The key scripts
@@ -64,9 +68,10 @@ keysDirScroll:
     .endrep
     .byte CR, 0
 
-; * shows every file, not just SEQ files. Q shows SEQ files again.
+; * shows every file, not just SEQ files. Q shows SEQ files again. The disk's
+; files are the program, editor, edscreens, asm.lib, then title.txt.
 keysDirAll:
-    .byte F1, "*", DOWN, DOWN, DOWN, CR, 0
+    .byte F1, "*", DOWN, DOWN, DOWN, DOWN, CR, 0
 
 keysDirSeqOnly:
     .byte F1, "*", "q", DOWN, DOWN, CR, 0
@@ -95,6 +100,17 @@ keysRun:
 keysRestore:
     .byte 0
 
+; The state keeps colOff. long.txt's first line is full, so Ctrl+K
+; scrolls (tests2.s), and Left back to column 60 keeps colOff, where the
+; cursor alone wouldn't scroll.
+keysRunScrolled:
+    OPENFILE 7
+    .byte CTRL_K
+    .repeat 60
+        .byte LEFT
+    .endrep
+    .byte F5, 0
+
 ; F7 does the same, to compile. The help file is in the state too.
 keysCompile:
     .byte HELP
@@ -116,6 +132,32 @@ keysRunSaves:
 keysDirScratch:
     .byte F1, DOWN, DOWN, DOWN, DOWN, "s", "n", "s", "y"
     .byte DOWN, DOWN, DOWN, DOWN, CR, 0
+
+; The file screen and the directory screen are in edscreens, which the
+; editor loads into its window when it first shows one in an editorRun.
+; F7 returns from editorRun, as it does to compile, after loading it.
+keysScreensBuild:
+    OPENFILE 2
+    .byte F7, 0
+
+; The next editorRun loads it again, once for both visits
+keysScreensReload:
+    .byte BACK, BACK, 0
+
+; A visit to the file screen keeps the buffer, untitled and unsaved
+keysScreensKeep:
+    NEWFILE
+    .byte "abc", BACK, BACK, "d", 0
+
+; S in the directory screen can scratch edscreens itself (the third file
+; with *). The screens are still in the window, so the screen goes on.
+keysScreensScratch:
+    .byte F1, "*", DOWN, DOWN, "s", "y", BACK, 0
+
+; With no edscreens, the next editorRun can't show either screen. The
+; status bar says so and the edit screen still works.
+keysScreensMissing:
+    .byte BACK, F1, HELP, BACK, 0
 
 ; The tests
 
@@ -202,6 +244,20 @@ restoreRun:
     CHKNOTONDISK "zzprg.ovl"
     ENDTEST
 
+runScrolled:
+    TEST "run a scrolled file", keysRunScrolled, F_NOFILE, 0, 0, 0, 0
+    CHKLOOP EDITOR_LOOP_RUN
+    CHKFN "long.txt"
+    ENDTEST
+
+restoreScrolled:
+    TEST "restore a scrolled file", keysRestore, F_SKIPLINES, 60, 0, 2, 0
+    CHKNAME "long.txt"
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 0, "1234567890"
+    CHKSCREEN 1, 0, "    "
+    ENDTEST
+
 compile:
     TEST "compile", keysCompile, F_NOFILE, 0, 0, 0, 0
     CHKLOOP EDITOR_LOOP_COMPILE
@@ -245,8 +301,45 @@ restoreSaved:
     CHKNAME "save.txt"
     ENDTEST
 
+screensBuild:
+    TEST "screens, then compile", keysScreensBuild, F_NOFILE, 0, 0, 0, 0
+    CHKLOOP EDITOR_LOOP_COMPILE
+    CHKFN "hello.txt"
+    CHKLOADS 1
+    ENDTEST
+
+screensReload:
+    TEST "screens load again", keysScreensReload, 0, 0, 0, 2, 2
+    .asciiz "hello"
+    .asciiz "world"
+    CHKNAME "hello.txt"
+    CHKLOADS 1
+    CHKNOTONDISK "zzstate"
+    ENDTEST
+
+screensKeep:
+    TEST "screens keep the buffer", keysScreensKeep, 0, 4, 0, 0, 1
+    .asciiz "abcd"
+    CHKFILES 1
+    CHKBYTE EDITFILE::dirty, 1
+    CHKLOADS 1
+    ENDTEST
+
 dirScratch:
     TEST "directory scratch", keysDirScratch, F_SKIPLINES, 0, 0, 8, 0
     CHKNAME "prog.pas"
     CHKNOTONDISK "noeol.txt"
+    ENDTEST
+
+screensScratch:
+    TEST "scratch edscreens", keysScreensScratch, F_NOFILE, 0, 0, 0, 0
+    CHKNOTONDISK "edscreens"
+    CHKLOADS 1
+    ENDTEST
+
+screensMissing:
+    TEST "no edscreens", keysScreensMissing, F_SKIPLINES, 0, 0, 36, 0
+    CHKNAME "Help File"
+    CHKLOADS 0
+    CHKSCREEN 24, 0, "Can't load edscreens"
     ENDTEST

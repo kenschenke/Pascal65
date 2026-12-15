@@ -26,7 +26,7 @@
 .import calcBuildHighlight, hlLine, hlColor
 .import screenrows, screencols, statusmsg, statusmsg_dirty, statusbar
 .import editorSetAllRowsDirty, colorPtrs, editorHighlightSelection
-.import isEditBufActive, getEditBufSyntaxColor, themeColors
+.import isEditBufActive, getEditBufSyntaxColor, themeColors, closeEditBuf
 
 .bss
 
@@ -228,7 +228,9 @@ L2: dec tmp1
 .endproc
 
 ; Zero-based row passed in Y, starting column in X
+; Note: tmp1 is destroyed
 .proc clearRow
+    stx tmp1            ; The colors start at the column too
     phy
     jsr calcScreenPtr
     txa
@@ -463,7 +465,67 @@ L1: nop
 :   lda tmp1                        ; Did the screen need to scroll?
     beq :+
     jsr editorSetAllRowsDirty
-:   rts
+:   ; fall through to editorHScroll
+.endproc
+
+; Scrolls the text sideways so that the cursor's column is on the screen.
+; Past the screen's edge, colOff moves HSCROLL_STEP further, so the next
+; characters typed don't scroll again, but never further than the cursor
+; can go (MAX_LINE_LENGTH, after a full line's last character). Before
+; the left edge, it moves HSCROLL_STEP further back, to 0 at the least.
+;
+; The edit buffer's row is drawn from the buffer (renderBuffer), and the
+; line itself is stale until the buffer is closed. When colOff changes,
+; the buffer is closed and every row is drawn again from the file. The
+; next key that edits the line opens the buffer again.
+.proc editorHScroll
+    ldz #EDITFILE::colOff
+    nop
+    lda (currentFile),z
+    sta tmp2                        ; colOff in tmp2
+    ldz #EDITFILE::cx
+    nop
+    lda (currentFile),z
+    sta tmp3                        ; cx in tmp3
+    cmp tmp2
+    bcs RT                          ; Branch if cx >= colOff
+    ; Left of the screen: colOff = cx - HSCROLL_STEP, or 0
+    sec
+    sbc #HSCROLL_STEP
+    bcs ST
+    lda #0
+    bra ST
+RT: lda tmp2
+    clc
+    adc screencols
+    cmp tmp3
+    beq :+                          ; Branch if cx = colOff + screencols
+    bcs DN                          ; Branch if cx < colOff + screencols
+    ; Right of the screen: the most colOff can be
+:   lda #MAX_LINE_LENGTH+1
+    sec
+    sbc screencols
+    bcs :+
+    lda #0
+:   sta tmp4
+    ; colOff = cx - screencols + 1 + HSCROLL_STEP, but at most tmp4.
+    ; cx is at least screencols here, so this doesn't go below 0.
+    lda tmp3
+    clc
+    adc #1+HSCROLL_STEP
+    sec
+    sbc screencols
+    cmp tmp4
+    bcc ST
+    lda tmp4
+ST: cmp tmp2
+    beq DN                          ; Branch if colOff didn't change
+    ldz #EDITFILE::colOff
+    nop
+    sta (currentFile),z
+    jsr closeEditBuf                ; Does nothing if no buffer is open
+    jsr editorSetAllRowsDirty
+DN: rts
 .endproc
 
 .proc editorDrawStatusBar
@@ -483,6 +545,7 @@ L1: nop
     ldx #>intBuf
     jsr writeInt16
 
+    ; The column, padded to three digits and a space
     ldx #STATUSCOL_X
     ldy #0
 :   lda intBuf,y
@@ -491,12 +554,14 @@ L1: nop
     inx
     iny
     bne :-
-:   ldy #1
-    lda #' '
-:   sta statusbar,x
+:   lda #' '
+:   cpy #4
+    bcs :+
+    sta statusbar,x
     inx
-    dey
-    bpl :-
+    iny
+    bne :-
+:
 
     ldz #EDITFILE::cy+1
     nop
@@ -515,6 +580,7 @@ L1: nop
     ldx #>intBuf
     jsr writeInt16
 
+    ; The row, padded to five digits, the last column
     ldx #STATUSCOL_Y
     ldy #0
 :   lda intBuf,y
@@ -524,7 +590,7 @@ L1: nop
     iny
     bne :-
 :   lda #' '
-:   cpy #3
+:   cpy #5
     bcs L1
     sta statusbar,x
     inx
@@ -676,7 +742,7 @@ L2: ldz #EDITLINE::next
     nop
     lda (ptr2),z
     jsr isQZero
-    beq L3
+    lbeq L3
 
     ldz #EDITFILE::colOff
     nop
@@ -703,10 +769,10 @@ L2: ldz #EDITLINE::next
     ldz #EDITLINE::length
     nop
     lda (ptr2),z
-    beq NX              ; Skip drawing if line length is zero
+    beq L3              ; Skip drawing if line length is zero
     cmp tmp3
-    bcc NX              ; Line ends before the first visible column
-    beq NX
+    bcc L3              ; Line ends before the first visible column
+    beq L3
     sec
     sbc tmp3
     cmp screencols
@@ -718,15 +784,27 @@ L2: ldz #EDITLINE::next
     ; Copy ptr4 to ptr1
     ldq ptr4
     stq ptr1
-    ; Fill in ptr2
+    ; Fill in ptr2: the line's colors from colOff too, or none
     ldq ptr2
     jsr pushQ
+    ldz #EDITFILE::colOff
+    nop
+    lda (currentFile),z
+    sta intOp32
+    lda #0
+    sta intOp32+1
+    sta intOp32+2
+    sta intOp32+3
     ldz #EDITLINE::syntaxHL
     neg
     neg
     nop
     lda (ptr2),z
-    stq ptr2
+    jsr isQZero
+    beq :+
+    clc
+    adcq intOp32
+:   stq ptr2
     ldx #0
     ldy screenY
     lda screenX
@@ -1005,6 +1083,9 @@ DN: rts
     ldy intOp1
     phy                 ; Push row number onto CPU stack
     jsr calcScreenPtr
+    ; The screen column is cx - colOff. Off the screen, which happens only
+    ; between a move and the next editorScroll, there is nothing to draw or
+    ; erase: editorScroll draws the screen again and then the cursor.
     ldz #EDITFILE::cx
     nop
     lda (currentFile),z
@@ -1012,7 +1093,12 @@ DN: rts
     sec
     nop
     sbc (currentFile),z
-    taz
+    bcc OF                  ; Branch if cx < colOff
+    cmp screencols
+    bcc :+                  ; Branch if on the screen
+OF: ply
+    rts
+:   taz
     nop
     lda (ptr4),z
     ldx tmp1
@@ -1084,6 +1170,17 @@ L2: ldz #EDITFILE::cy+1
     nop
     lda (currentFile),z
     jsr editorRowAt
+    ldq ptr2
+    jsr isQZero
+    beq FG                  ; No line
+    ; After the line's last character, the UI color
+    ldz #EDITFILE::cx
+    nop
+    lda (currentFile),z
+    ldz #EDITLINE::length
+    nop
+    cmp (ptr2),z
+    bcs FG                  ; Branch if cx >= length
     ldz #EDITLINE::syntaxHL
     neg
     neg
@@ -1091,7 +1188,7 @@ L2: ldz #EDITFILE::cy+1
     lda (ptr2),z
     jsr isQZero
     bne L3
-    ldx #SYNTAXHL_FOREGROUND
+FG: ldx #SYNTAXHL_FOREGROUND
     lda themeColors,x
     rts
 L3: stq ptr2

@@ -9,7 +9,13 @@
 ;
 ; Editor Definitions
 
-MAX_LINE_LENGTH = 80
+; The longest line the editor holds is MAX_LINE_LENGTH, the compiler's.
+.include "linelen.inc"
+
+; A line longer than the screen scrolls sideways (EDITFILE::colOff). When
+; the cursor leaves the screen, colOff moves this far past it, so typing
+; along a long line doesn't redraw the screen for every character.
+HSCROLL_STEP = 16
 EDITOR_LOOP_CONTINUE = 0
 EDITOR_LOOP_QUIT = 1
 EDITOR_LOOP_COMPILE = 2
@@ -21,10 +27,12 @@ EDITOR_LOOP_WORKDISK = 7        ; the work disk dialog (wdDialog)
 
 DEFAULT_COLS = 80
 DEFAULT_ROWS = 25
-STATUSCOL_X = 71
-STATUSCOL_X_LABEL = 69
-STATUSCOL_Y = 77
-STATUSCOL_Y_LABEL = 75
+; The status bar's cursor position: "C:" and the column, three digits and
+; a space, then "R:" and the row, up to five digits, to the last column
+STATUSCOL_X = 68
+STATUSCOL_X_LABEL = 66
+STATUSCOL_Y = 75
+STATUSCOL_Y_LABEL = 73
 STATUSCOL_DISK = 50         ; "Work" or "System", with a work disk
 STATUSCOL_RO = 57
 STATUSCOL_MEM = 62

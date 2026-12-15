@@ -12,11 +12,11 @@
 
 .include "buffer.inc"
 
-TOKEN_STRING_LEN = MAX_LINE_LEN + 1
+TOKEN_STRING_LEN = MAX_LINE_LENGTH + 1
 
 .struct TOKEN
     code  .byte
     type  .byte
     value .word
-    .res 81 ; TOKEN_STRING_LEN
+    .res TOKEN_STRING_LEN
 .endstruct

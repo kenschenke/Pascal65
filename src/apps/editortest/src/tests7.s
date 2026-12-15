@@ -10,7 +10,8 @@
 ; Editor tests: stepping through the build's errors and warnings with F11
 ; (next) and F9 (previous) (buildnav.s). With 25 rows there are 22 text
 ; rows, so a line is centered with rowOff 11 lines above it. With 50 rows
-; there are 47 and rowOff is 23 lines above.
+; there are 47 and rowOff is 23 lines above. The last tests move the
+; cursor along a full line, which scrolls the text sideways.
 ;
 ; The disk's files are in the order OPENFILE gives: hello.txt (2 lines) is
 ; row 2 and lines200.txt (lines "1" to "200") row 3.
@@ -30,6 +31,7 @@ tests:
     .addr noEntries, noEntriesSuccess, fromTitle, twoFiles, backToOpen
     .addr wrapAround, missingFile, lineZero, pastEnd, noFileOpen, rows50
     .addr ignoredCodes
+    .addr scrollRight, scrollLeft, scrollDown, scrollEnter
     .addr 0
 
 ; The key scripts
@@ -88,6 +90,36 @@ keysRows50:
 keysIgnored:
     NEWFILE
     .byte "abcd", LEFT, LEFT, $fa, $fc, $fd, $80, $82, $83, $84, 0
+
+; A full line (120 characters) scrolls sideways when the cursor goes
+; after its end, and back at its start (tests2.s). long.txt's first line
+; (OPENFILE 7) is cut to the digits 0 to 9 twelve times. Right goes
+; along the line to its end, and Left back to its start.
+keysScrollRight:
+    OPENFILE 7
+    .repeat 120
+        .byte RIGHT
+    .endrep
+    .byte 0
+
+keysScrollLeft:
+    OPENFILE 7
+    .byte CTRL_K
+    .repeat 120
+        .byte LEFT
+    .endrep
+    .byte 0
+
+; Down from the end of a full line onto a short one scrolls back, since
+; the cursor is before colOff
+keysScrollDown:
+    OPENFILE 7
+    .byte CTRL_K, DOWN, 0
+
+; Enter in column 119 scrolls back for the new line
+keysScrollEnter:
+    OPENFILE 7
+    .byte CTRL_K, LEFT, CR, 0
 
 ; The tests
 
@@ -209,6 +241,44 @@ ignoredCodes:
     .asciiz "abcd"
     CHKSCREEN 24, 0, "F1:open"
     CHKSCREEN 24, 53, "F9/11:errors Ctrl-X:quit "
+    ENDTEST
+
+scrollRight:
+    TEST "scroll right", keysScrollRight, F_SKIPLINES, 120, 0, 2, 0
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 0, "1234567890"
+    CHKATTR 0, 0, 79, 0, COLOR_UI
+    CHKATTR 0, 79, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+scrollLeft:
+    TEST "scroll left", keysScrollLeft, F_SKIPLINES, 0, 0, 2, 0
+    CHKBYTE EDITFILE::colOff, 0
+    CHKSCREEN 0, 0, "0123456789"
+    CHKATTR 0, 0, 1, 1, COLOR_CURSOR
+    CHKATTR 0, 1, 79, 0, COLOR_UI
+    ENDTEST
+
+scrollDown:
+    TEST "down to a short line", keysScrollDown, F_SKIPLINES, 3, 1, 2, 0
+    CHKBYTE EDITFILE::colOff, 0
+    CHKSCREEN 0, 0, "0123"
+    CHKSCREEN 1, 0, "end"
+    CHKATTR 1, 0, 3, 0, COLOR_UI
+    CHKATTR 1, 3, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+scrollEnter:
+    TEST "enter in column 119", keysScrollEnter, 0, 0, 1, 3, 3
+    .repeat 11
+        .byte "0123456789"
+    .endrep
+    .asciiz "012345678"
+    .asciiz "9"
+    .asciiz "end"
+    CHKBYTE EDITFILE::colOff, 0
+    CHKSCREEN 0, 70, "0123456789"
+    CHKSCREEN 1, 0, "9"
     ENDTEST
 
 ; The build results

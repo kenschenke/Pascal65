@@ -63,7 +63,13 @@ valueOffset = 0
     sta tmp1                ; index in dest
     lda #0
     sta tmp2                ; index in source
+    ; At most NAMELEN-1 characters: the tokenizer cuts a longer identifier,
+    ; but after a missing identifier the parser passes whatever string it
+    ; read last, which can be a whole line. The structure was zeroed, so
+    ; the name ends with a zero.
 :   ldz tmp2
+    cpz #NAMELEN-1
+    beq :+
     nop
     lda (ptr2),z
     beq :+

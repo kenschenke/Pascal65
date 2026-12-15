@@ -39,7 +39,9 @@
     stx ptr2+1
     ldz #unit::name
     ldy #0
-:   lda (ptr2),y
+:   cpy #.sizeof(unit::name)-1  ; At most 12 characters: the structure was
+    beq :+                      ; zeroed, so the name ends with a zero
+    lda (ptr2),y
     beq :+
     nop
     sta (ptr1),z

@@ -77,9 +77,11 @@ CHK_COMPILEFN = 10          ; .asciiz the filename editorRun returned
 CHK_LINE = 11               ; .byte line, .asciiz text
 CHK_BUILD = 12              ; .word offset in BUILDRESULT, .byte value
 CHK_ATTR = 13               ; .byte row, column, count, reversed, color
-CHK_LAST = 13
+CHK_LOADS = 14              ; .byte times edscreens was loaded (edscreens.s)
+CHK_LAST = 14
 
 ; The colors of the theme the tests give the editor (ctx in main.s)
+COLOR_KEYWORD = 1           ; SYNTAXHL_KEYWORD
 COLOR_CURSOR = 14           ; SYNTAXHL_CURSOR
 COLOR_UI = 15               ; SYNTAXHL_FOREGROUND
 COLOR_ERROR = 2             ; SYNTAXHL_ERROR
@@ -233,6 +235,12 @@ nm: .asciiz name
 ; and the color in color RAM
 .macro CHKATTR row, col, count, reversed, color
     .byte CHK_ATTR, row, col, count, reversed, color
+.endmacro
+
+; The number of times the editor loaded the screens file (edscreens.s in the
+; overlay) into its window since this test's editorRun began
+.macro CHKLOADS count
+    .byte CHK_LOADS, count
 .endmacro
 
 ; A byte of the build result the overlay was given

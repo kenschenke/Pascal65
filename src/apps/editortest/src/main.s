@@ -71,7 +71,8 @@ compileFn: .res 2           ; The filename editorRun returned
 linesLeft: .res 1
 lineNum: .res 1
 actualLen: .res 1
-actualBuf: .res MAX_LINE_LENGTH
+ACTUAL_SIZE = MAX_LINE_LENGTH + 2  ; a line, or a file of a full line and two CRs
+actualBuf: .res ACTUAL_SIZE
 failMsg: .res 2
 failType: .res 1
 failExp: .res 2
@@ -130,13 +131,14 @@ msgCompileFn: .asciiz "compile filename"
 msgBuildPtr: .asciiz "build result pointer"
 msgBuild: .asciiz "build result byte"
 msgBadCheck: .asciiz "unknown check"
+msgLoads: .asciiz "edscreens loads"
 strRead: .asciiz ",s,r"
 
 ; The checks after a test's lines (see CHK_* in tests.inc)
 checkProcs:
     .addr checkByte, checkWord, checkHL, checkName, checkFiles
     .addr checkScreen, checkDisk, checkNotOnDisk, checkLoop
-    .addr checkCompileFn, checkLine, checkBuild, checkAttr
+    .addr checkCompileFn, checkLine, checkBuild, checkAttr, checkLoads
 
 .segment "ENTRY"
 
@@ -1123,7 +1125,7 @@ L1: phx
     inx
     lda tmp1
     bne L2                  ; The end of the file
-    cpx #MAX_LINE_LENGTH
+    cpx #ACTUAL_SIZE
     bne L1
 L2: stx actualLen
     lda #2
@@ -1165,6 +1167,34 @@ L2: stx actualLen
     inc failAct
     lda #<msgOnDisk
     ldx #>msgOnDisk
+    jmp failValue
+OK: clc
+    rts
+.endproc
+
+; CHK_LOADS: the times the overlay loaded edscreens (the fifth address in
+; its state table)
+.proc checkLoads
+    jsr zeroFail
+    jsr editorTestState
+    sta ptr4
+    stx ptr4+1
+    ldy #8
+    lda (ptr4),y
+    tax
+    iny
+    lda (ptr4),y
+    stx ptr4
+    sta ptr4+1
+    ldy #0
+    lda (ptr4),y
+    sta failAct
+    jsr getChk
+    sta failExp
+    jsr cmpFail
+    beq OK
+    lda #<msgLoads
+    ldx #>msgLoads
     jmp failValue
 OK: clc
     rts
@@ -1321,7 +1351,7 @@ LT: cmp #FAIL_LINE
     ldx #0
 :   cpx actualLen
     beq :+
-    cpx #MAX_LINE_LENGTH
+    cpx #ACTUAL_SIZE
     beq :+
     lda actualBuf,x
     jsr printSafe

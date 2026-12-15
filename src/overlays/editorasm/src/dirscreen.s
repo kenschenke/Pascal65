@@ -45,7 +45,7 @@ dirRows: .res 1             ; number of rows to show on directory screen
 dirDevice: .res 1
 wantWorkDisk: .res 1        ; Set by W: the work disk dialog after the screen
 
-.data
+.segment "SCRDATA"
 
 prompt1: .asciiz "RETURN: Open  R: Rename  S: Scratch (delete)"
 prompt2: .asciiz "Q: Hide non-SEQ files  *: Show all files"
@@ -61,7 +61,7 @@ deletePrompt2: .asciiz ". Are you sure Y/N?"
 renamePrompt: .asciiz "    New filename: "
 renamePromptLength:
 
-.code
+.segment "SCRCODE"
 
 ; This routine locates the address of the first directory entry
 ; in the first column.

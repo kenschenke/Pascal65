@@ -7,7 +7,7 @@
 .export runTest1, checkTokens
 .import testFail
 
-.import errorNum, errorCount
+.import errorNum, errorCount, errorLine
 
 .bss
 
@@ -17,6 +17,9 @@ resultsBase: .res 2     ; the expected bytes checkTokens compares with
 resultsEnd: .res 2      ; and the end of them
 ch: .res 1
 intBuf: .res 10
+expErrors: .res 1       ; from checkTokens' descriptor: the errors expected,
+expErrNum: .res 1       ; the last one's code
+expErrLine: .res 2      ; and its line
 
 .data
 
@@ -25,12 +28,13 @@ test1Msg: .asciiz "Running Test 1 "
 passedMsg: .asciiz "Passed"
 failedMsg: .asciiz "Failed, offset "
 expectedMsg: .asciiz "   Expected "
-badErrorNum: .asciiz "Unexpected error"
+badErrorNum: .asciiz "Unexpected errors "
 sawMsg: .asciiz "   Saw "
 shortMsg: .asciiz "Tokens ended early, offset "
 longMsg: .asciiz "More tokens than expected"
 
 test1Desc: .addr sourceFn, results, resultsEndLbl
+    .byte 0             ; no errors
 
 results: .byte tzLineNum, $03, $00              ; 0
          .byte tzToken, tcPROGRAM               ; 3
@@ -227,12 +231,21 @@ resultsEndLbl:
 .endproc
 
 ; This routine tokenizes a file and compares the token stream with the
-; bytes it must make. A/X points to three addresses: the file's name, the
-; expected bytes and their end. It fails the test on an error, a byte
-; that differs, or a stream shorter or longer than the expected bytes.
+; bytes it must make. A/X points to a descriptor: three addresses (the
+; file's name, the expected bytes and their end), then the number of
+; errors expected (a byte) and, if there are any, the last one's code (a
+; byte) and line (a word). It fails the test on errors other than those,
+; a byte that differs, or a stream shorter or longer than the expected
+; bytes.
 .proc checkTokens
     sta ptr1
     stx ptr1+1
+    ldy #6
+:   lda (ptr1),y
+    sta expErrors-6,y
+    iny
+    cpy #10
+    bne :-
     ldy #2
     lda (ptr1),y
     sta resultsBase
@@ -262,16 +275,35 @@ resultsEndLbl:
     jsr tokenize
     stq memBuf
 
+    lda errorCount
+    cmp expErrors
+    bne :+
+    cmp #0
+    beq L1                  ; Branch if no errors, as expected
     lda errorNum
-    ora errorCount
+    cmp expErrNum
+    bne :+
+    lda errorLine
+    cmp expErrLine
+    bne :+
+    lda errorLine+1
+    cmp expErrLine+1
     beq L1
-    ; Did not expect an error to occur
-    ldx #0
+    ; The errors aren't the ones expected: show the count, the last code
+    ; and its line
+:   ldx #0
 :   lda badErrorNum,x
     beq :+
     jsr CHROUT
     inx
     bne :-
+:   lda errorCount
+    jsr printNumSp
+    lda errorNum
+    jsr printNumSp
+    lda errorLine
+    ldx errorLine+1
+    jsr printNum
     lda #13
     jsr CHROUT
     jmp testFail
@@ -421,6 +453,14 @@ L7: ldx #0
     tax
     lda intOp1
     jmp printNum
+.endproc
+
+; Print the byte in A, then a space
+.proc printNumSp
+    ldx #0
+    jsr printNum
+    lda #' '
+    jmp CHROUT
 .endproc
 
 ; Print the number in A/X

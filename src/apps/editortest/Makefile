@@ -22,7 +22,8 @@ ASMLIBDIR := ../../lib/asmlib
 EDITORDIR := ../../overlays/editorasm
 ASMLIB = $(ASMLIBDIR)/bin/$(TARGET)/asmlib
 # The test build of the editor overlay (make EDITORTEST=1). It goes on the
-# disk as "editor".
+# disk as "editor", and the screens file its link writes beside it
+# ($(EDITOR).scr) as "edscreens", next in the directory.
 EDITOR = $(EDITORDIR)/bin/$(TARGET)/editor-test
 
 PRGFILES := $(foreach n,$(TESTPROGS),$(BINTARGETDIR)/$(PROGRAM)$(n).prg)
@@ -52,9 +53,10 @@ DISKWRITES := -write $(ASMLIB) asm.lib,prg \
 	$(foreach f,$(FIXNAMES),-write $(FILEDIR)/$(f) $(f),seq) \
 	$(foreach i,$(MANY),-write $(MANYFILE) m$(i).txt,seq) \
 	$(ZZPRGWRITES)
-# $(call MKDISK,d81,program,editor overlay)
+# $(call MKDISK,d81,program,editor overlay): the overlay's screens file is
+# beside it, with .scr
 MKDISK = c1541 -format $(PROGRAM),8a d81 $(1) -write $(2) $(PROGRAM),prg \
-	-write $(3) editor,prg $(DISKWRITES)
+	-write $(3) editor,prg -write $(3).scr edscreens,prg $(DISKWRITES)
 # The work disk on unit 9 for TWODISKPROG
 WORKD81 := $(BINTARGETDIR)/work.d81
 WORKHELLO := $(FILEDIR)/workhello.txt
@@ -97,29 +99,42 @@ FIXDEP = sed -e 's/ [A-Za-z]:[^ :]*//g' $(@:.o=.dep) > $(@:.o=.d)
 #
 # The probes make the overlay much bigger, and they don't all fit at once.
 # Each set instruments some of the files and every test program runs once
-# for each set. A set's map is COVSIZE bytes at COVMAP, above the test
-# program.
-COVMAP := 15360
-COVSIZE := 1024
-COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12
+# for each set. A set's map is COVSIZE bytes at COVMAP ($8F00), at the top
+# of the overlay space. The screens window (edscreens) ends at the map and
+# the overlay at the window, wherever the set's probes put it (see
+# $(COVEDITOR)). A probe takes 5 bytes and a byte of the map, so a set has
+# at most COVSIZE probes (mkcov.py checks). About 220 fit in the overlay
+# (mkcov.py prints each set's count), or more in a set that instruments
+# only the window's files. The sets hold under 200, to leave room for the
+# editor to grow.
+COVMAP := 36608
+COVSIZE := 256
+# The overlay's load address, as its own Makefile reads it
+BASEINC := ../../asminc/editoroverlay.inc
+EDITOR_BASE := $(shell sed -n \
+	's/^EDITOR_BASE *= *\$$\([0-9A-Fa-f]*\).*/0x\1/p' $(BASEINC))
+COVSETS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 COVSET ?= 1
-# editor.s and dirscreen.s are too big for one set, so they are split at a
-# proc (see mkcov.py)
-COVFILES1 := editor.s:-editorHandleCtrlN
-COVFILES2 := editbuf.s
-COVFILES3 := screen.s
-COVFILES4 := dirscreen.s:-processKeypress
-COVFILES5 := syntaxhl.s syntaxBinary.s syntaxCharCode.s syntaxComment.s \
-	syntaxHex.s syntaxNumber.s syntaxString.s syntaxWord.s
-COVFILES6 := keybuf.s editorInsertLine.s editorEnterKey.s \
-	editorCombineLines.s filefree.s fileclose.s
-COVFILES7 := fileread.s filesaveas.s filewrite.s \
-	filesavetoexisting.s
-COVFILES8 := editor.s:editorHandleCtrlN-
-COVFILES9 := filescreen.s
-COVFILES10 := clipboard.s diskdir.s
-COVFILES11 := buildline.s buildnav.s editorstate.s
-COVFILES12 := dirscreen.s:processKeypress-
+# editor.s, editbuf.s, screen.s and dirscreen.s are too big for one set,
+# so they are split at procs (see mkcov.py)
+COVFILES1 := editor.s:-editorCursorDown editorEnterKey.s
+COVFILES2 := editor.s:editorCursorDown-editorNoFileKey \
+	editorInsertLine.s filesavetoexisting.s
+COVFILES3 := editor.s:editorNoFileKey-editorHandleWorkDisk buildnav.s
+COVFILES4 := editor.s:editorHandleWorkDisk- buildline.s
+COVFILES5 := editbuf.s:-editHandleCursorLeft keybuf.s
+COVFILES6 := editbuf.s:editHandleCursorLeft- fileclose.s edscreens.s \
+	filefree.s
+COVFILES7 := screen.s:-editorDrawRows filesaveas.s
+COVFILES8 := screen.s:editorDrawRows- syntaxWord.s syntaxNumber.s
+COVFILES9 := syntaxhl.s syntaxBinary.s syntaxCharCode.s syntaxComment.s \
+	syntaxHex.s syntaxString.s
+COVFILES10 := fileread.s diskdir.s filewrite.s
+COVFILES11 := editorstate.s dirscreen.s:-processKeypress
+COVFILES12 := clipboard.s
+COVFILES13 := filescreen.s
+COVFILES14 := dirscreen.s:processKeypress-processScratchFile
+COVFILES15 := dirscreen.s:processScratchFile- editorCombineLines.s
 
 EDSRCDIR := $(EDITORDIR)/src
 EDSOURCES := $(wildcard $(EDSRCDIR)/*.s)
@@ -217,14 +232,27 @@ $(COVDIR)/stamp: $(EDSOURCES) cov/mkcov.py
 $(COVDIR)/%.o: $(COVDIR)/stamp
 	ca65 $(EDASFLAGS) -o $@ $(@:.o=.s)
 
-$(COVEDITOR): $(COVEDOBJS)
-	ld65 -D __JMPTBLSIZE__=12 -o $@ -C cov/editorcov.cfg $(COVEDOBJS)
+# Linked twice (see cov/editorcov.cfg): the first link measures the
+# screens with the window at $200, out of the way, and the second puts the
+# window right below the map. It writes $(COVEDITOR).scr too.
+COVLD = ld65 -D __JMPTBLSIZE__=12 --start-addr $(EDITOR_BASE) \
+	-C cov/editorcov.cfg
+# The screens' size in a map: SCRCODE and SCRDATA in its segment list
+SCRSIZE = awk '($$1 == "SCRCODE" || $$1 == "SCRDATA") && $$2 !~ /=/ \
+	{ s = s "+0x" $$4 } END { print "0" s }'
+$(COVEDITOR): $(COVEDOBJS) cov/editorcov.cfg
+	$(COVLD) -D __SCRWIN__=0x200 -D MAINEND=$(COVMAP) -D WINEND=0x3B00 \
+	-m $(COVDIR)/measure.map -o $(COVDIR)/measure $(COVEDOBJS)
+	W=$$(( $(COVMAP) - ($$($(SCRSIZE) $(COVDIR)/measure.map)) )) && \
+	echo "coverage window at $$W" && \
+	$(COVLD) -D __SCRWIN__=$$W -D MAINEND=$$W -D WINEND=$(COVMAP) \
+	-m $(COVDIR)/link.map -o $@ $(COVEDOBJS)
 
 $(COVPRGDIR)/main.o: $(SRCDIR)/main.s $(FLAGSFILE)
 	mkdir -p $(COVPRGDIR)
 	ca65 $(ASFLAGS) -D COVERAGE -o $@ $<
 
-$(COVPRGDIR)/covsave.o: cov/covsave.s
+$(COVPRGDIR)/covsave.o: cov/covsave.s $(BASEINC)
 	mkdir -p $(COVPRGDIR)
 	ca65 $(ASFLAGS) -D COVMAP=$(COVMAP) -D COVSIZE=$(COVSIZE) -o $@ $<
 

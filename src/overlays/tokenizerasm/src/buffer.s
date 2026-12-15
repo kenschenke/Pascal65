@@ -24,7 +24,7 @@
 
 .import currentLineNumber
 
-BUFFER_LENGTH = 81
+BUFFER_LENGTH = MAX_LINE_LENGTH + 2 ; the characters, the CR and a zero
 
 .bss
 
@@ -32,6 +32,7 @@ buffer: .res BUFFER_LENGTH          ; Current input line buffer
 pBufChar: .res 2                    ; Pointer into buffer to current character
 lineNumberChanged: .res 1
 srcDevice: .res 1                   ; the disk the source is on
+lineTooLong: .res 1                 ; non-zero if getLine dropped characters
 
 .code
 
@@ -78,10 +79,11 @@ srcDevice: .res 1                   ; the disk the source is on
     
     ; Clear the input buffer
     lda #0
+    sta lineTooLong
     tax
 :   sta buffer,x
     inx
-    cpx #MAX_LINE_LENGTH+1
+    cpx #BUFFER_LENGTH
     bne :-
 
     ; Set the current character pointer
@@ -143,7 +145,9 @@ srcDevice: .res 1                   ; the disk the source is on
 .endproc
 
 ; This routine reads a line from the source file and resets the
-; current character pointer to the start of the line.
+; current character pointer to the start of the line. A line of more than
+; MAX_LINE_LENGTH characters is errSourceLineTooLong, reported on its own
+; line once its CR is read: the characters past the limit are dropped.
 .proc getLine
     ; Reset pBufChar to the beginning of the buffer
     lda #<buffer
@@ -165,8 +169,22 @@ srcDevice: .res 1                   ; the disk the source is on
 
 L1: jsr CHRIN
     cmp #13
-    bne L2
+    beq L3                  ; Branch at the end of the line
+    cpy #MAX_LINE_LENGTH
+    bcs L2                  ; Branch if the buffer is full
+    sta buffer,y
+    iny
+    bra L1
+
+    ; The line is too long. Drop the character and read on to the CR, or
+    ; to the end of the file, if the last line has none.
+L2: lda #1
+    sta lineTooLong
+    bit STATUS
+    bvc L1                  ; Branch if not at the end of the file
+
     ; CR found - end of line
+L3: lda #13
     sta buffer,y
     iny
     lda #0
@@ -176,15 +194,15 @@ L1: jsr CHRIN
     inc currentLineNumber+1
 :   lda #1
     sta lineNumberChanged
-    rts
-
-L2: sta buffer,y
-    iny
-    cpy #MAX_LINE_LENGTH
-    bne L1
-    lda #abortSourceLineTooLong
-    jsr abortTranslation
-    rts
+    lda lineTooLong
+    beq L4
+    lda #0
+    sta lineTooLong
+    lda #errSourceLineTooLong
+    ldx currentLineNumber
+    ldy currentLineNumber+1
+    jmp compilerError
+L4: rts
 .endproc
 
 .proc putBackChar
@@ -195,9 +213,5 @@ L2: sta buffer,y
     lda pBufChar+1
     sbc #0
     sta pBufChar+1
-    rts
-.endproc
-
-.proc abortTranslation
     rts
 .endproc

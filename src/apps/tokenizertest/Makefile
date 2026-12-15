@@ -32,7 +32,7 @@ DEPFLAGS = --create-dep $(@:.o=.dep)
 FIXDEP = sed -e 's/ [A-Za-z]:[^ :]*//g' $(@:.o=.dep) > $(@:.o=.d)
 
 TXTFILES := test1.petscii test2.petscii test3.petscii test4.petscii test5.petscii \
-	test6.petscii errormsgs.petscii
+	test6.petscii test7.petscii errormsgs.petscii
 
 all: $(OBJTARGETDIR) $(BINTARGETDIR) $(PRGFILE) $(D81FILE)
 
@@ -53,6 +53,9 @@ test5.petscii: test5.pas
 
 test6.petscii: test6.pas
 	dos2unix < test6.pas | petcat -w2 -text -o test6.petscii
+
+test7.petscii: test7.pas
+	dos2unix < test7.pas | petcat -w2 -text -o test7.petscii
 
 # abortmsgs.petscii: src/shared/abortmsgs.txt
 # 	dos2unix < src/shared/abortmsgs.txt | petcat -w2 -text -o abortmsgs.petscii
@@ -104,6 +107,7 @@ $(D81FILE): $(BINFILES) $(TXTFILES)
 	-write test4.petscii test4.pas,seq \
 	-write test5.petscii test5.pas,seq \
 	-write test6.petscii test6.pas,seq \
+	-write test7.petscii test7.pas,seq \
 	-write errormsgs.petscii errormsgs.txt,seq
 
 clean:

@@ -29,12 +29,12 @@ buffer: .res BUFFER_SIZE
 first: .res 1
 intBuf: .res 7
 
-.data
+.segment "SCRDATA"
 
 dirFilename: .asciiz "$"
 seqStr: .asciiz "seq"
 
-.code
+.segment "SCRCODE"
 
 ; This routine frees a linked list of DIRENT structures.
 ; Pointer to first DIRENT passed in Q

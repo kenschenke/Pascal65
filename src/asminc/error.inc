@@ -118,7 +118,8 @@ errOverlayRoutineAddress = 86   ; no longer reported: @ of an overlay routine is
 errOverlayCacheOverflow = 87    ; the overlays don't fit OVL_CACHE_SIZE
 errPointerCopy = 88             ; a record or array assigned from and to
                                 ; paths that both start at p^
-numParserErrors = 89
+errSourceLineTooLong = 89       ; more than MAX_LINE_LENGTH (linelen.inc)
+numParserErrors = 90
 
 ; The block initCompilerErrors allocates holds the messages, then the
 ; constants' shared types (getConstType, src/shared/hdr/consttype.s):

@@ -38,6 +38,7 @@ tests:
     .addr typing, noFile, otherFile, rows50, cursorRight, cursorBack
     .addr lineAdded, lineDeleted, lineCountBack, staleThenNext
     .addr blinkOff, blinkOn, blinkKey, blinkError, blinkSelect, blinkNoFile
+    .addr scrollKeyword, scrollKwEdit
     .addr 0
 
 ; The key scripts
@@ -157,6 +158,26 @@ keysBlinkNoFile:
     .byte BACK, "c", BLINK, CTRL_X, BACK, "n", 0
 
 ; The tests
+
+; A keyword in a Pascal line scrolled sideways (tests2.s) is colored
+; where it is on the screen: drawn from the line (editorDrawRows) once
+; typing the 114th character scrolls (the third step: cx 80, 97, 114),
+; and from the edit buffer (renderBuffer) after a Backspace
+.macro KWLINE
+    NEWFILE
+    .repeat 106
+        .byte " "
+    .endrep
+    .byte "begin xx"
+.endmacro
+
+keysScrollKeyword:
+    KWLINE
+    .byte 0
+
+keysScrollKwEdit:
+    KWLINE
+    .byte BS, 0
 
 TEXT
 
@@ -374,6 +395,31 @@ buildNoFile:
     BENTRY BUILD_ERROR, 0, 1, msgError
     BENTRY BUILD_WARNING, BUILD_FILE_UNKNOWN, 5, msgWarning
     ENDBUILD
+
+scrollKeyword:
+    TEST "scrolled keyword", keysScrollKeyword, F_PASCAL, 114, 0, 0, 1
+    .repeat 106
+        .byte " "
+    .endrep
+    .asciiz "begin xx"
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 65, "begin xx"
+    CHKATTR 0, 65, 5, 0, COLOR_KEYWORD
+    CHKATTR 0, 73, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+scrollKwEdit:
+    TEST "scrolled keyword, editing", keysScrollKwEdit, F_PASCAL, 113, 0, 0, 1
+    .repeat 106
+        .byte " "
+    .endrep
+    .asciiz "begin x"
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 65, "begin x  "
+    CHKATTR 0, 65, 5, 0, COLOR_KEYWORD
+    CHKATTR 0, 72, 1, 1, COLOR_CURSOR
+    CHKATTR 0, 73, 1, 0, COLOR_UI
+    ENDTEST
 
 msgError: .asciiz "an error"
 msgWarning: .asciiz "a warning"

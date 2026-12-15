@@ -47,8 +47,8 @@ intBuf: .res 10
 tokens: .res 4
 astRoot: .res 4
 astBuf: .res 4
-sourceBuf: .res 81
-dumpBuf: .res 81
+sourceBuf: .res MAX_LINE_LENGTH+2   ; a line, its CR and a zero
+dumpBuf: .res MAX_LINE_LENGTH+2
 eofReached: .res 1
 lineNumber: .res 2
 foundDiff: .res 1

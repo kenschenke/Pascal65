@@ -45,7 +45,9 @@
     sta ptr2
     ldz #param_list::name
     ldy #0
-:   lda (ptr2),y
+:   cpy #NAMELEN-1              ; At most NAMELEN-1 characters (declCreate)
+    beq :+
+    lda (ptr2),y
     beq :+
     nop
     sta (ptr1),z

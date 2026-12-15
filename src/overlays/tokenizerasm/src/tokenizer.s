@@ -14,6 +14,7 @@
 .include "asmlib.inc"
 .include "4510macros.inc"
 .include "zeropage.inc"
+.include "error.inc"
 
 .export currentLineNumber, tokenCode, tokenString, tokenizerCode, tokenValue
 .export isCompilerDirective, handleTokenize
@@ -54,7 +55,7 @@
 
 currentLineNumber: .res 2
 tokenCode: .res 1
-tokenString: .res MAX_LINE_LENGTH
+tokenString: .res MAX_LINE_LENGTH+1 ; a whole line and a zero
 tokenizerCode: .res 1
 tokenValue: .res 4
 isDirective: .res 1         ; non-zero if processing a compiler directive
@@ -139,6 +140,7 @@ L3: lda tokenCode
     bra L1
 :   cmp #tcIdentifier
     bne :+
+    jsr checkIdentLength
     jsr writeString
     bra L1
 :   cmp #tcNumber
@@ -152,6 +154,26 @@ L4: jsr closeSourceFile
 
     ldq memBuf
     rts
+.endproc
+
+; An identifier longer than MAX_IDENT_LENGTH doesn't fit a declaration's
+; name (decl::name, NAMELEN in ast.inc). This routine reports it
+; (errIdentifierTooLong) and cuts it to that length, so nothing after the
+; tokenizer sees a longer one.
+.proc checkIdentLength
+    ldx #0
+:   lda tokenString,x
+    beq DN                  ; Branch if it ended in time
+    inx
+    cpx #MAX_IDENT_LENGTH+1
+    bne :-
+    lda #0
+    sta tokenString+MAX_IDENT_LENGTH
+    lda #errIdentifierTooLong
+    ldx currentLineNumber
+    ldy currentLineNumber+1
+    jmp compilerError
+DN: rts
 .endproc
 
 .proc closeOutComment
