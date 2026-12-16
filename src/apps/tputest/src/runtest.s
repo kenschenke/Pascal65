@@ -39,13 +39,13 @@
 .include "cbm_kernal.inc"
 .include "4510macros.inc"
 
-.export runTest, unitList, printLine, unitName, sourceFn
+.export runTest, unitList, printLine, unitName, sourceFn, astRoot
 .import testFail
 
 .import initTokenizer, initParser, errorCount, errorNum, errorLine
 .import tokenizeAndParseUnits, initResolver, freeUnits, resetTicks, getTicks
 .import initTypeCheck, initDumpIcode, initIcode, initTpu
-.import printMilliseconds, totalTicks, checkTpu
+.import printMilliseconds, totalTicks, checkTpu, checkConstTypes
 
 .bss
 
@@ -159,6 +159,10 @@ strWriteSuffix: .asciiz ",s,w"
 
     jsr tokenizeAndParseUnits
     jsr checkErrors
+
+    ; Every constant shares its kind's type
+    lda testNum
+    jsr checkConstTypes
 
     ; A unit's TPU: the first part, as the parser made the interface
     lda unitMode

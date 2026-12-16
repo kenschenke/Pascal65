@@ -11,6 +11,9 @@ LIBFILE := $(BINTARGETDIR)/parser
 ASFLAGS = -I ../../asminc -t c64 --cpu 4510 -D __MEGA65__
 
 SOURCES := $(wildcard $(SRCDIR)/*.s)
+# A constant's shared type (src/shared/hdr, which the header loader uses too)
+HDRSHAREDDIR := ../../shared/hdr
+SOURCES += $(HDRSHAREDDIR)/consttype.s
 OBJECTS := $(addsuffix .o,$(basename $(addprefix $(OBJTARGETDIR)/,$(notdir $(SOURCES)))))
 DEPENDS := $(OBJECTS:.o=.d)
 DEPFLAGS = --create-dep $(@:.o=.dep)
@@ -34,7 +37,7 @@ $(OBJDIR):
 $(OBJTARGETDIR): $(OBJDIR)
 	mkdir -p $@
 
-vpath %.s $(SRCDIR)
+vpath %.s $(SRCDIR) $(HDRSHAREDDIR)
 $(OBJTARGETDIR)/%.o: %.s | $(OBJTARGETDIR)
 	ca65 $(ASFLAGS) $(DEPFLAGS) -o $@ $<
 	$(FIXDEP)

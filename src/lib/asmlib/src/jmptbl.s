@@ -30,6 +30,7 @@
 .import rtSetCompilerFilename, rtSetCompilerUnitFilename
 .import rtGetCompilerFilename
 .import cloneEvalType, freeEvalType, linkTagSet, locateFile
+.import getHeapStats, resetHeapPeak
 
 .segment "JMPTBL"
 
@@ -129,6 +130,8 @@ jmp cloneEvalType
 jmp freeEvalType
 jmp linkTagSet
 jmp locateFile
+jmp getHeapStats
+jmp resetHeapPeak
 
 ; The disk devices, at fixed addresses after the jump table (asmlib.inc).
 ; asmlib stays loaded while overlays come and go, so they last the whole
@@ -136,6 +139,10 @@ jmp locateFile
 ; System files (overlays, messages, runtime pieces) are read from
 ; sysDevice and the user's files from workDevice. Single-disk mode is the
 ; two equal.
-.export sysDevice, workDevice
+.export sysDevice, workDevice, parserErrors
 sysDevice: .byte 0
 workDevice: .byte 0
+; The block initCompilerErrors allocates (error.s): the compile-time
+; messages, then the constants' shared types (getConstType in
+; src/shared/hdr/consttype.s, which reads it here).
+parserErrors: .dword 0

@@ -1,7 +1,7 @@
 (* Test 6 - A unit that uses test 1
 TPU 1 8 0 xxxx 7f4f
 USE system bf05
-USE test1 efa0
+USE test1 82c6
 INT 211 d
 COD 130
 HDR UNIT test6 0 0 1

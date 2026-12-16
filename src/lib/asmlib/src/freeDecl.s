@@ -43,14 +43,21 @@ L2:
 :
 .endif
 
-    ; Type
+    ; Type. A constant's is shared (getConstType in
+    ; src/shared/hdr/consttype.s) and never freed.
     jsr peekQ
     stq ptr1
+    .assert DECL_CONST = 0, error, "freeDecl tests DECL_CONST as zero"
+    ldz #decl::kind
+    nop
+    lda (ptr1),z
+    beq :+
     ldz #decl::type
     jsr loadPtr
     jsr freeType
 
     ; Value
+:
     jsr peekQ
     stq ptr1
     ldz #decl::value

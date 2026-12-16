@@ -20,6 +20,13 @@
 
 .import heapAlloc, exit, rtPushQ, sysDevice
 
+; parserErrors (jmptbl.s) points to a buffer that holds all error
+; messages, indexed by error number. Each error message is at most 23
+; characters long and each is null terminated within a 24 byte slot.
+; CONST_TYPE_SLOTS more slots after them hold the constants' shared
+; types (getConstType in src/shared/hdr/consttype.s).
+.import parserErrors
+
 ; CBM filenames are at most 16 characters
 MAX_FILENAME_LENGTH = 16
 
@@ -29,10 +36,6 @@ MAX_FILENAME_LENGTH = 16
 ; warnings are in this file.
 sourceFilename: .res MAX_FILENAME_LENGTH+1
 
-; This is a pointer to a buffer that holds all error messages, index by error number.
-; Each error message is at most 23 characters long and each is null terminated within
-; a 24 byte slot.
-parserErrors: .res 4
 count: .res 1
 logCompilerError: .res 2
 logCompilerWarning: .res 2
@@ -304,7 +307,7 @@ L6: jsr CLRCHN
 .endproc
 
 .proc loadParserErrors
-    lda #numParserErrors
+    lda #numParserErrors + CONST_TYPE_SLOTS
     jsr calcBufferSize
     jsr heapAlloc
     stq parserErrors

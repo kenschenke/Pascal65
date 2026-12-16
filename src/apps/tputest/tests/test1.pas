@@ -1,5 +1,5 @@
 (* Test 1 - A unit that uses only System
-TPU 1 8 0 xxxx efa0
+TPU 1 8 0 xxxx 82c6
 USE system bf05
 INT 3fd 18
 COD ec

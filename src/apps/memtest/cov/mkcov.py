@@ -37,7 +37,8 @@ import re
 import sys
 
 RENAMED = ['initMemHeap', 'heapAlloc', 'heapFree', 'getMemHeapForBank',
-           'clearMemHeap', 'isHeapAllocated']
+           'clearMemHeap', 'isHeapAllocated', 'getHeapStats',
+           'resetHeapPeak']
 BRANCHES = {'bcc', 'bcs', 'beq', 'bne', 'bmi', 'bpl', 'bvc', 'bvs', 'bra'}
 # Long branches are already long. They end a block too.
 LONG_BRANCHES = {'l' + b for b in BRANCHES}
