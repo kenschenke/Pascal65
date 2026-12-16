@@ -20,7 +20,7 @@
 
 .import genOneInstruction, genTwoInstruction, genThreeAddr
 .import operand1, operand2, strbuf
-.import pendingPops, pendingComp, pendingTypes
+.import pendingPops, pendingComp, pendingTypes, pendingAddr, writeHeldOffset
 
 .bss
 
@@ -284,8 +284,38 @@ L1: genTwoAbsolute OC_LDX_IMMEDIATE, operand2+1
 :   rts
 .endproc
 
+; A variable's address held back right before (pendingAddr, at level 1 or
+; 2) merges into the assignment: assignGlobal or assignVar2 with the
+; offset and the two types, or assignStrGlobal or assignStrVar2 with the
+; offset and the value's type.
 .proc setOper
+    lda pendingAddr
+    beq NA
     lda operand1+1
+    cmp #TYPE_STRING_VAR
+    beq SV
+    lda pendingAddr
+    cmp #1
+    bne :+
+    genThree OC_JSR, RT_ASSIGNGLOBAL
+    bra :++
+:   genThree OC_JSR, RT_ASSIGNVAR2
+:   jsr writeHeldOffset
+    lda operand1+1
+    jsr genOneInstruction
+    lda operand2+1
+    jmp genOneInstruction
+SV: lda pendingAddr
+    cmp #1
+    bne :+
+    genThree OC_JSR, RT_ASSIGNSTRGLOBAL
+    bra :++
+:   genThree OC_JSR, RT_ASSIGNSTRVAR2
+:   jsr writeHeldOffset
+    lda operand2+1
+    jmp genOneInstruction
+
+NA: lda operand1+1
     cmp #TYPE_STRING_VAR
     beq :+
 

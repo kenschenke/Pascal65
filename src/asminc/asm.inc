@@ -127,7 +127,7 @@ RT_BASE = $2028
 RT_ABI_VERSION = 5
 
 ; The size of the jump table at RT_BASE, 3 bytes an entry
-RT_JMPTBL_SIZE = $1c2
+RT_JMPTBL_SIZE = $1da
 
 ; Runtime packages (see rtpkg.inc), in the order they follow the core
 RT_PKG_DYNARRAYS = 1
@@ -349,3 +349,21 @@ RT_COMPBRANCHTRUE       = RT_BASE + 447
 ; operands, as IC_AND and IC_ORA do
 RT_COMP_AND             = $80
 RT_COMP_OR              = $40
+; Level 2 forms of pushVarInline and pushVarAddr (a routine's own
+; variables): the offset and the type (pushVarInline2), or the offset
+; (pushVarAddr2), follow the JSR
+RT_PUSHVARINLINE2       = RT_BASE + 450
+RT_PUSHVARADDR2         = RT_BASE + 453
+; Assign to a variable at level 1 (a global) or 2: the offset, the
+; variable's type and the value's type follow the JSR (assignInline with
+; the variable's address in its bytes). A global's offset is relocated as
+; pushGlobalAddr's is.
+RT_ASSIGNGLOBAL         = RT_BASE + 456
+RT_ASSIGNVAR2           = RT_BASE + 459
+; The same for a String variable: the offset and the value's type
+; (assignStrInline)
+RT_ASSIGNSTRGLOBAL      = RT_BASE + 462
+RT_ASSIGNSTRVAR2        = RT_BASE + 465
+; Push the byte 0 or 1 (pushByteInline without its byte)
+RT_PUSHZERO             = RT_BASE + 468
+RT_PUSHONE              = RT_BASE + 471

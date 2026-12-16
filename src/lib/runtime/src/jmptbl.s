@@ -25,6 +25,8 @@
 .import pushGlobalInline, pushGlobalAddr, assignInline, assignStrInline
 .import compInline, addInline, subInline, compBranchFalse, compBranchTrue
 .import pushFrameCall2, callRoutine2, callLibRoutine2
+.import pushVarInline2, pushVarAddr2, assignGlobal, assignVar2
+.import assignStrGlobal, assignStrVar2, pushZero, pushOne
 .import noOverlays, runtimeError
 .import popToIntOp1And2
 .import storeInt32Stack, pushFromIntOp1And2, getKey, clearKeyBuf
@@ -228,3 +230,11 @@ jmp runtimeError         ; BASE + 438
 jmp assignDecl           ; BASE + 441
 jmp compBranchFalse      ; BASE + 444
 jmp compBranchTrue       ; BASE + 447
+jmp pushVarInline2       ; BASE + 450
+jmp pushVarAddr2         ; BASE + 453
+jmp assignGlobal         ; BASE + 456
+jmp assignVar2           ; BASE + 459
+jmp assignStrGlobal      ; BASE + 462
+jmp assignStrVar2        ; BASE + 465
+jmp pushZero             ; BASE + 468
+jmp pushOne              ; BASE + 471

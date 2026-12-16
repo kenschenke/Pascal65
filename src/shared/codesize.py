@@ -59,6 +59,12 @@ INLINE = {
     'RT_CALLOVLROUTINE': 4,
     'RT_CALLOVLROUTINE2': 3,
     'RT_CALLOVLINIT': 3,
+    'RT_PUSHVARINLINE2': 2,
+    'RT_PUSHVARADDR2': 1,
+    'RT_ASSIGNGLOBAL': 3,
+    'RT_ASSIGNVAR2': 3,
+    'RT_ASSIGNSTRGLOBAL': 2,
+    'RT_ASSIGNSTRVAR2': 2,
 }
 
 # Flags in a comparison's third byte (asm.inc)
@@ -171,6 +177,24 @@ class Program:
                 inc('byte literal')
                 if ops[0] in (0, 1):
                     inc('byte literal %d' % ops[0])
+            elif name in ('RT_PUSHZERO', 'RT_PUSHONE'):
+                inc('byte literal')
+                inc('byte literal %d' % (name == 'RT_PUSHONE'))
+                inc('byte literal, 0 or 1 (merged)')
+            elif name == 'RT_PUSHVARINLINE2':
+                inc('read var, level 2')
+                inc('read var, level 2 (merged)')
+            elif name == 'RT_PUSHVARADDR2':
+                inc('var address, level 2')
+                inc('var address, level 2 (merged)')
+            elif name in ('RT_ASSIGNGLOBAL', 'RT_ASSIGNSTRGLOBAL'):
+                inc('assign')
+                inc('assign var, level 1 (global)')
+                inc('assign var, level 1 (merged)')
+            elif name in ('RT_ASSIGNVAR2', 'RT_ASSIGNSTRVAR2'):
+                inc('assign')
+                inc('assign var, level 2')
+                inc('assign var, level 2 (merged)')
             elif name == 'RT_PUSHVARINLINE':
                 inc('read var, level %d' % ops[0])
             elif name == 'RT_PUSHGLOBALINLINE':

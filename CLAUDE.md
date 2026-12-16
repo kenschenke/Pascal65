@@ -1142,6 +1142,24 @@ operands; such a comparison can still merge into a branch. Any other
 instruction, and the end of the file, writes it as `compInline`
 (`flushComp`). This raised `RT_ABI_VERSION` to 5.
 
+Phase 3 holds three more things back, each written by the next
+instruction unless it takes it (`flushHeld`). The address of a variable
+at level 1 or 2 (`vdwOper`, `pendingAddr` in `pshOper.s`) merges into a
+`SET` right after: `assignGlobal` or `assignVar2` (offset, the
+variable's type, the value's type) or `assignStrGlobal` or
+`assignStrVar2` (offset, the value's type); a global's offset has the
+frame relocation `pushGlobalAddr`'s has. Byte literal pushes
+(`byteOper`, `heldBytes`, up to two) become loads of the width and
+precision when an `OUT` follows (`outOper`, `popWidth`), and otherwise
+`pushZero`, `pushOne` or `pushByteInline`. A `JSR` to `pushEax` is held
+by `genThreeAddr` (`pendingPush` in `codegen.s`, only while
+`processIcodeInstructions` runs) and dropped with a `popEax` right after
+it; any other byte written, and any instruction but `CCT`, `NEG` and
+`NOT` (whose code starts with `popEax`), writes it first, since a label
+or relocation reads `codeOffset`. Level 2 reads and addresses have
+their own forms, `pushVarInline2` (offset, type) and `pushVarAddr2`
+(offset).
+
 A call is `PUF`: `pushFrameCall` (or `pushFrameCall2` for a routine at
 level 2) pushes the frame with no return address; then the arguments;
 then `ASF` and `JSR` together: `callRoutine` (or `callLibRoutine`, and

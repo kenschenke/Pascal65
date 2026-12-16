@@ -20,6 +20,8 @@
 
 .import readInstruction, instruction
 .import genThreeAddr, genOneInstruction, genTwoInstruction, genBinary, genTrinary, genUnary
+.import holdPush, flushPush, pendingAddr, heldCount, flushAddr, flushBytes
+.import isBytePush
 
 .bss
 
@@ -44,6 +46,10 @@ pendingTypes: .res 2        ; its two types
     sta pendingPops
     sta pendingAsf
     sta pendingComp
+    sta pendingAddr
+    sta heldCount
+    lda #1
+    sta holdPush
 L1: jsr readIcodeByte
     ; ldx #2
     ; jsr CHKIN
@@ -55,22 +61,19 @@ L1: jsr readIcodeByte
     and #$40
     beq :+
     jsr flushComp
-    jmp flushPops
+    jsr flushAddr
+    jsr flushBytes
+    jsr flushPops
+    jsr flushPush
+    lda #0
+    sta holdPush
+    rts
 
 :   lda instruction
     jsr readInstruction
+    jsr flushHeld
     lda instruction
-    cmp #IC_BIF
-    beq :+
-    cmp #IC_BIT
-    beq :+
-    cmp #IC_AND
-    beq :+
-    cmp #IC_ORA
-    beq :+
-    jsr flushComp
-    lda instruction
-:   cmp #IC_POP
+    cmp #IC_POP
     bne :+
     inc pendingPops
     jmp L1
@@ -318,6 +321,45 @@ L1: ldx #ZP_INTOP2L
     sta pendingComp
     pla
     jmp genOneInstruction
+.endproc
+
+; This routine writes what is held back from the instructions before the
+; one just read (instruction), unless it takes it: a pushEax (genThreeAddr)
+; unless its code starts with popEax, a comparison unless it is BIF, BIT,
+; And or Or, a variable's address (pshOper) unless it is SET, and byte
+; literals (pshOper) unless it is OUT or pushes another.
+.proc flushHeld
+    lda instruction
+    cmp #IC_CCT
+    beq :+
+    cmp #IC_NEG
+    beq :+
+    cmp #IC_NOT
+    beq :+
+    jsr flushPush
+:   lda instruction
+    cmp #IC_BIF
+    beq :+
+    cmp #IC_BIT
+    beq :+
+    cmp #IC_AND
+    beq :+
+    cmp #IC_ORA
+    beq :+
+    jsr flushComp
+:   lda instruction
+    cmp #IC_SET
+    beq :+
+    jsr flushAddr
+:   lda instruction
+    cmp #IC_OUT
+    beq DN
+    cmp #IC_PSH
+    bne FB
+    jsr isBytePush
+    beq DN
+FB: jmp flushBytes
+DN: rts
 .endproc
 
 .proc flushComp

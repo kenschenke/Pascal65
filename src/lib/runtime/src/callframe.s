@@ -22,6 +22,8 @@
 .export pushRetAddr, popAndFree, pushByteInline, pushIntInline
 .export pushGlobalInline, pushGlobalAddr, assignInline, assignStrInline
 .export compInline, addInline, subInline, compBranchFalse, compBranchTrue
+.export pushVarInline2, pushVarAddr2, assignGlobal, assignVar2
+.export assignStrGlobal, assignStrVar2, pushZero, pushOne
 
 .import pushStackFrameHeader, libStackCleanup, calcStackOffset
 .import pushAddrStack, pushVar, popeax, pushax, assign, assignString
@@ -123,6 +125,13 @@
     jsr popeax              ; The variable's address
     sta ptr1
     stx ptr1+1
+    pla
+    ; Fall through to assignStrPtr1
+.endproc
+
+; This routine is assignStrVar with the variable's address in ptr1
+.proc assignStrPtr1
+    pha
     jsr popeax              ; The value
     sta tmp1
     stx tmp2
@@ -394,21 +403,51 @@ BR: pla                     ; Branch instead of returning
     jmp pushIntStack
 .endproc
 
-; These routines push the value (pushVar) or the address of a global
-; variable, at nesting level 1. Its offset (and its type) follow the JSR.
+; These routines push the byte 0 or 1 (pushByteInline without its byte)
+.proc pushOne
+    lda #1
+PB: jmp pushByteStack
+.endproc
+
+.proc pushZero
+    lda #0
+    beq pushOne::PB
+.endproc
+
+; These routines push the value (pushVar) or the address of a variable at
+; nesting level 1, a global (pushGlobalInline, pushGlobalAddr), or 2
+; (pushVarInline2, pushVarAddr2). Its offset (and its type) follow the
+; JSR.
 .proc pushGlobalInline
     jsr fetchInline2
     lda #1
+    bne pushVarAt
+.endproc
+
+.proc pushVarInline2
+    jsr fetchInline2
+    lda #2
+    ; Fall through to pushVarAt
+.endproc
+
+; The level is in A
+.proc pushVarAt
     ldx tmp1
     ldy tmp2
     jmp pushVar
 .endproc
 
+.proc pushVarAddr2
+    jsr fetchInline1
+    lda #2
+AD: ldx tmp1
+    jmp pushVarAddr
+.endproc
+
 .proc pushGlobalAddr
     jsr fetchInline1
     lda #1
-    ldx tmp1
-    jmp pushVarAddr
+    bne pushVarAddr2::AD
 .endproc
 
 ; These routines are assignVar and assignStrVar with the types after the
@@ -425,6 +464,63 @@ BR: pla                     ; Branch instead of returning
     jsr fetchInline1
     lda tmp1
     jmp assignStrVar
+.endproc
+
+; These routines assign the value on the runtime stack to a variable at
+; nesting level 1, a global (assignGlobal), or 2 (assignVar2), which
+; isn't a string (assign). The variable's offset, its type and the
+; value's type follow the JSR.
+.proc assignGlobal
+    jsr fetchInline3
+    lda #1
+    bne assignAt
+.endproc
+
+.proc assignVar2
+    jsr fetchInline3
+    lda #2
+    ; Fall through to assignAt
+.endproc
+
+; The level is in A. calcStackOffset changes tmp1 and tmp2.
+.proc assignAt
+    pha
+    lda tmp3                ; The value's type
+    tay
+    pla
+    ldx tmp2                ; The variable's type
+    stx tmp3
+    sty tmp4
+    ldx tmp1
+    jsr calcStackOffset     ; The variable's address in ptr1
+    ldx tmp3
+    lda tmp4
+    jmp assign
+.endproc
+
+; These routines are assignGlobal and assignVar2 for a String variable
+; (assignString): the variable's offset and the value's type follow the
+; JSR.
+.proc assignStrGlobal
+    jsr fetchInline2
+    lda #1
+    bne assignStrAt
+.endproc
+
+.proc assignStrVar2
+    jsr fetchInline2
+    lda #2
+    ; Fall through to assignStrAt
+.endproc
+
+; The level is in A
+.proc assignStrAt
+    ldx tmp2                ; The value's type
+    stx tmp3
+    ldx tmp1
+    jsr calcStackOffset     ; The variable's address in ptr1
+    lda tmp3
+    jmp assignStrPtr1
 .endproc
 
 ; This routine reads the three bytes after the JSR that called the routine
