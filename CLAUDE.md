@@ -695,7 +695,8 @@ free or not, and its MAT) and the peak of each since `clearMemHeap` or
 `heapstats.inc`). `heapAlloc`, `heapFree` and `trimFreeBlocks` keep them.
 A compile runs out of memory when the span reaches the capacity (173806
 bytes) and no free block is as large as the request. memtest 23 checks
-them. asmlib's debug build is within 9 bytes of its 12K.
+them. asmlib's debug build is within 10 bytes of its 12K (it was 3 over
+at `3856bbb4`; `heapFree`'s check now reloads the block from ptr2).
 
 ### Membuf Tests
 
