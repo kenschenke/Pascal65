@@ -23,7 +23,7 @@
 .import branchIfFalse, branchIfTrue, convertInline, convertStrParam
 .import pushRetAddr, popAndFree, pushByteInline, pushIntInline
 .import pushGlobalInline, pushGlobalAddr, assignInline, assignStrInline
-.import compInline, addInline, subInline
+.import compInline, addInline, subInline, compBranchFalse, compBranchTrue
 .import pushFrameCall2, callRoutine2, callLibRoutine2
 .import noOverlays, runtimeError
 .import popToIntOp1And2
@@ -226,3 +226,5 @@ jmp noOverlays           ; BASE + 432
 jmp noOverlays           ; BASE + 435
 jmp runtimeError         ; BASE + 438
 jmp assignDecl           ; BASE + 441
+jmp compBranchFalse      ; BASE + 444
+jmp compBranchTrue       ; BASE + 447

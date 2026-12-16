@@ -20,7 +20,7 @@
 
 .import genOneInstruction, genTwoInstruction, genThreeAddr
 .import operand1, operand2, strbuf
-.import pendingPops
+.import pendingPops, pendingComp, pendingTypes
 
 .bss
 
@@ -200,14 +200,15 @@ enum2:
     lda #TYPE_WORD
     sta operand2+1
 
-L2: ; The two types and the comparison follow the JSR
-    genThree OC_JSR, RT_COMPINLINE
+L2: ; Held back, to merge with a branch, And or Or after it. The two
+    ; types and the comparison follow the JSR (writeComp).
     lda operand1+1
-    jsr genOneInstruction
+    sta pendingTypes
     lda operand2+1
-    jsr genOneInstruction
+    sta pendingTypes+1
     pla
-    jmp genOneInstruction
+    sta pendingComp
+    rts
 .endproc
 
 .proc cctOper

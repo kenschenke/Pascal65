@@ -1131,6 +1131,17 @@ the generated code is the `JSR` and the bytes: reading a variable or its
 address (with a short form for a global), an assignment, a
 comparison, `+` and `-`, a conversion, a constant, a branch and a call.
 
+Code generation holds a comparison back (`pendingComp` in
+`processIcodeInstructions.s`, set by `genComp`) and writes it with what
+follows (`plans/codesize.md` phase 2). A `BIF` or `BIT` merges it into
+one call, `compBranchFalse` or `compBranchTrue`: `compInline`'s three
+bytes, then the target. An `And` or `Or` sets `RT_COMP_AND` or
+`RT_COMP_OR` in its comparison byte, and the runtime (`compLogic` in
+`callframe.s`) And's or Or's the result with the Boolean under the
+operands; such a comparison can still merge into a branch. Any other
+instruction, and the end of the file, writes it as `compInline`
+(`flushComp`). This raised `RT_ABI_VERSION` to 5.
+
 A call is `PUF`: `pushFrameCall` (or `pushFrameCall2` for a routine at
 level 2) pushes the frame with no return address; then the arguments;
 then `ASF` and `JSR` together: `callRoutine` (or `callLibRoutine`, and

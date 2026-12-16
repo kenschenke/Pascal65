@@ -48,6 +48,8 @@ INLINE = {
     'RT_SUBINLINE': 3,
     'RT_BRANCHIFFALSE': 2,
     'RT_BRANCHIFTRUE': 2,
+    'RT_COMPBRANCHFALSE': 5,
+    'RT_COMPBRANCHTRUE': 5,
     'RT_CONVERTINLINE': 2,
     'RT_CALLROUTINE': 3,
     'RT_CALLLIBROUTINE': 3,
@@ -58,6 +60,10 @@ INLINE = {
     'RT_CALLOVLROUTINE2': 3,
     'RT_CALLOVLINIT': 3,
 }
+
+# Flags in a comparison's third byte (asm.inc)
+RT_COMP_AND = 0x80
+RT_COMP_OR = 0x40
 
 OC_JSR = 0x20
 OC_LDA_IMM = 0xA9
@@ -183,9 +189,16 @@ class Program:
                     inc('assign var, level 1 (global)')
             elif name == 'RT_COMPINLINE':
                 inc('compare')
+                if ops[2] & (RT_COMP_AND | RT_COMP_OR):
+                    inc('compare, And or Or merged')
                 if adjacent and nxt[1] in ('RT_BRANCHIFFALSE',
                                            'RT_BRANCHIFTRUE'):
                     inc('compare, then branch')
+            elif name in ('RT_COMPBRANCHFALSE', 'RT_COMPBRANCHTRUE'):
+                inc('compare')
+                inc('compare and branch (merged)')
+                if ops[2] & (RT_COMP_AND | RT_COMP_OR):
+                    inc('compare, And or Or merged')
             elif name in ('RT_CALLROUTINE', 'RT_CALLROUTINE2',
                           'RT_CALLLIBROUTINE', 'RT_CALLLIBROUTINE2'):
                 inc('call')

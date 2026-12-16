@@ -12,6 +12,7 @@
 ; generation used to write out in full every time.
 
 .include "runtime.inc"
+.include "asm.inc"
 
 .export pushFrame, pushVarAddr
 .export pushVarInline, assignVar, assignStrVar
@@ -20,7 +21,7 @@
 .export branchIfFalse, branchIfTrue, convertInline, convertStrParam
 .export pushRetAddr, popAndFree, pushByteInline, pushIntInline
 .export pushGlobalInline, pushGlobalAddr, assignInline, assignStrInline
-.export compInline, addInline, subInline
+.export compInline, addInline, subInline, compBranchFalse, compBranchTrue
 
 .import pushStackFrameHeader, libStackCleanup, calcStackOffset
 .import pushAddrStack, pushVar, popeax, pushax, assign, assignString
@@ -450,11 +451,60 @@ BR: pla                     ; Branch instead of returning
 
 ; These routines compare (comp), add or subtract the values on the
 ; runtime stack. The two types and the third byte (the comparison, or the
-; result's type) follow the JSR.
+; result's type) follow the JSR. The comparison byte can have RT_COMP_AND
+; or RT_COMP_OR: the result is then And'ed or Or'ed with the Boolean
+; under the operands (compLogic), as IC_AND and IC_ORA do.
 .proc compInline
     jsr fetchInline3
+    ; Fall through to compFetched
+.endproc
+
+; This routine is compInline once its bytes are in tmp1 to tmp3
+.proc compFetched
+    lda tmp3
+    and #RT_COMP_AND | RT_COMP_OR
+    bne compLogic
     jsr loadInline3
     jmp comp
+.endproc
+
+; This routine is compFetched with RT_COMP_AND or RT_COMP_OR, which is
+; in A.
+.proc compLogic
+    pha
+    lda tmp3
+    and #<~(RT_COMP_AND | RT_COMP_OR)
+    tay
+    lda tmp1
+    ldx tmp2
+    jsr comp
+    jsr popeax              ; The comparison's Boolean
+    sta tmp1
+    jsr popeax              ; The Boolean under it
+    tax
+    pla
+    bmi AN                  ; RT_COMP_AND
+    txa
+    ora tmp1
+    jmp pushByteStack
+AN: txa
+    and tmp1
+    jmp pushByteStack
+.endproc
+
+; These routines are compInline, then branchIfFalse (compBranchFalse) or
+; branchIfTrue (compBranchTrue) in one call, which pops the Boolean: the
+; branch target follows compInline's three bytes.
+.proc compBranchFalse
+    jsr fetchInline3
+    jsr compFetched
+    jmp branchIfFalse
+.endproc
+
+.proc compBranchTrue
+    jsr fetchInline3
+    jsr compFetched
+    jmp branchIfTrue
 .endproc
 
 .proc addInline

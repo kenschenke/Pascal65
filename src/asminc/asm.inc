@@ -122,11 +122,12 @@ RT_BASE = $2028
 ; built for a different jump table. Raise it whenever the jump table, the
 ; zero-page contract or what an entry does with its inputs changes, as
 ; version 4 did when comp took string kinds (it compared them as numbers
-; before). mkruntime.py reads it from here.
-RT_ABI_VERSION = 4
+; before) and version 5 when compare and branch was added
+; (plans/codesize.md). mkruntime.py reads it from here.
+RT_ABI_VERSION = 5
 
 ; The size of the jump table at RT_BASE, 3 bytes an entry
-RT_JMPTBL_SIZE = $1bc
+RT_JMPTBL_SIZE = $1c2
 
 ; Runtime packages (see rtpkg.inc), in the order they follow the core
 RT_PKG_DYNARRAYS = 1
@@ -339,3 +340,12 @@ RT_RUNTIMEERROR         = RT_BASE + 438
 ; block in A/X, the kind in Y (2 a record, 5 an array, $85 a dynamic
 ; array), the target on top of the runtime stack and the source under it
 RT_ASSIGNDECL           = RT_BASE + 441
+; Compare and branch: compInline's three bytes, then the branch target (2
+; bytes). The Boolean isn't left on the stack.
+RT_COMPBRANCHFALSE      = RT_BASE + 444
+RT_COMPBRANCHTRUE       = RT_BASE + 447
+; Flags in compInline's comparison byte (and compBranchFalse's and
+; compBranchTrue's): And or Or the result with the Boolean under the
+; operands, as IC_AND and IC_ORA do
+RT_COMP_AND             = $80
+RT_COMP_OR              = $40

@@ -16,7 +16,7 @@
 .include "cbm_kernal.inc"
 
 .export processIcodeInstructions, readIcodeByte, pendingPops, pendingAsf
-.export readStatus
+.export readStatus, pendingComp, pendingTypes, writeComp
 
 .import readInstruction, instruction
 .import genThreeAddr, genOneInstruction, genTwoInstruction, genBinary, genTrinary, genUnary
@@ -29,6 +29,13 @@ pendingPops: .res 1
 ; The level of an ASF not written yet, plus one, or 0. The JSR after it
 ; activates the stack frame (callRoutine).
 pendingAsf: .res 1
+; A comparison not written yet (genComp): its comparison byte, with
+; RT_COMP_AND or RT_COMP_OR if an And or Or merged into it, or 0. BIF and
+; BIT merge it into compBranchFalse and compBranchTrue, and And and Or
+; into its flags (andOr); any other instruction writes it first
+; (flushComp).
+pendingComp: .res 1
+pendingTypes: .res 2        ; its two types
 
 .code
 
@@ -36,6 +43,7 @@ pendingAsf: .res 1
     lda #0
     sta pendingPops
     sta pendingAsf
+    sta pendingComp
 L1: jsr readIcodeByte
     ; ldx #2
     ; jsr CHKIN
@@ -46,12 +54,23 @@ L1: jsr readIcodeByte
     lda readStatus
     and #$40
     beq :+
+    jsr flushComp
     jmp flushPops
 
 :   lda instruction
     jsr readInstruction
     lda instruction
-    cmp #IC_POP
+    cmp #IC_BIF
+    beq :+
+    cmp #IC_BIT
+    beq :+
+    cmp #IC_AND
+    beq :+
+    cmp #IC_ORA
+    beq :+
+    jsr flushComp
+    lda instruction
+:   cmp #IC_POP
     bne :+
     inc pendingPops
     jmp L1
@@ -167,8 +186,29 @@ L1: jsr readIcodeByte
     rts
 .endproc
 
+; An And or Or right after a comparison merges into it: compInline (or
+; compBranchFalse or compBranchTrue) does the And or Or. A comparison
+; that already has one is written first.
 .proc andOr
+    ldx pendingComp
+    beq L0
     pha
+    txa
+    and #RT_COMP_AND | RT_COMP_OR
+    bne FL
+    pla
+    ldx #RT_COMP_AND
+    cmp #IC_AND
+    beq :+
+    ldx #RT_COMP_OR
+:   txa
+    ora pendingComp
+    sta pendingComp
+    rts
+FL: jsr flushComp
+    pla
+
+L0: pha
 
     genThree OC_JSR, RT_POPTOINTOP1
     genThree OC_JSR, RT_POPTOINTOP2
@@ -260,6 +300,33 @@ L1: ldx #ZP_INTOP2L
     genThree OC_JMP_INDIRECT, ZP_TMP1
 
     rts
+.endproc
+
+; This routine writes a comparison not written yet (pendingComp), with the
+; runtime routine in X/Y: compInline from flushComp, or compBranchFalse or
+; compBranchTrue, which bifOper and bitOper follow with the target.
+.proc writeComp
+    lda #OC_JSR
+    jsr genThreeAddr
+    lda pendingTypes
+    jsr genOneInstruction
+    lda pendingTypes+1
+    jsr genOneInstruction
+    lda pendingComp
+    pha
+    lda #0
+    sta pendingComp
+    pla
+    jmp genOneInstruction
+.endproc
+
+.proc flushComp
+    lda pendingComp
+    beq :+
+    ldx #<RT_COMPINLINE
+    ldy #>RT_COMPINLINE
+    jmp writeComp
+:   rts
 .endproc
 
 ; This routine writes the POPs not written yet.
