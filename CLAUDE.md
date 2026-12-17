@@ -1172,6 +1172,22 @@ a function). Code generation holds `ASF` and the `POP`s back for this
 instruction writes the held `POP`s first. A call through a routine
 pointer (`PPF`, `JRP`) still uses `pushFrame` with the return address.
 
+Phase 4 folds `popFrameN` into the call (`plans/codesize.md`, "Phase 4
+design"). Code generation holds the `JSR` too (`pendingCall`,
+`callLevel`), with its address's relocation already recorded; `LOC` and
+`POP` keep it held, and `POF` writes `callRoutineN`, `callRoutine2N` or
+`callLibRoutine2N` with `popFrameN`'s byte plus `RT_CALL_POPS` ($40)
+after the address. Any other instruction (a String argument's `DEL`), 64
+parameters or more, or a library routine at another level writes the
+old form and `popFrameN` (`flushCall`). The call keeps the count byte in
+the third byte of the frame's return address slot (`stackP - 8`), which
+a frame made any other way has 0 in. `returnFromRoutine` (`rtstack.s`),
+where a Pascal routine ends and where `callLibRoutine2N` makes a library
+routine's `RTS` go, sends a nonzero byte to `popReturn` (`callframe.s`),
+which pops the parameters and frame and returns past the call's bytes.
+Overlay calls, thunks, library callbacks and routine pointers make
+frames the old way and keep the old forms.
+
 A new jump table entry grows `RT_JMPTBL_SIZE` and needs a new
 `RT_ABI_VERSION` once the old one has been released.
 

@@ -10,6 +10,13 @@ POF <isFunction> <isLibrary>
 
 The **POF** instruction pops the stack frame for a routine.
 
+When a call's [JSR](../jsr) is followed only by its return label and the
+parameters' [POP](../pop)s, code generation folds them and **POF** into
+the call: the routine's return pops the parameters and the frame, and
+nothing follows the call. A [DEL](../del) between them (a String value
+parameter's copy, which the caller frees) keeps the call and **POF**
+apart.
+
 ## IsFunction Operand
 
 This is non-zero if the routine is a function (returns a value).
