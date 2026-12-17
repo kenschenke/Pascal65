@@ -24,8 +24,10 @@
 .export compInline, addInline, subInline, compBranchFalse, compBranchTrue
 .export pushVarInline2, pushVarAddr2, assignGlobal, assignVar2
 .export assignStrGlobal, assignStrVar2, pushZero, pushOne
+.export callRoutineN, callRoutine2N, callLibRoutine2N, popReturn
 
 .import pushStackFrameHeader, libStackCleanup, calcStackOffset
+.import returnFromRoutine
 .import pushAddrStack, pushVar, popeax, pushax, assign, assignString
 .import incsp4
 .import popToIntOp1And2, pushFromIntOp1And2, convertType, convertString
@@ -170,6 +172,28 @@
 ; stack frame as the return address, for returnFromRoutine. A library
 ; routine (callLibRoutine and callLibRoutine2) returns with RTS, so that
 ; address is left on the CPU stack as well.
+;
+; callRoutineN, callRoutine2N and callLibRoutine2N take popFrameN's byte
+; after the address, plus RT_CALL_POPS so it is never 0, and store it in
+; the third byte of the frame's return address slot, otherwise 0. The
+; routine's return (returnFromRoutine) then pops its parameters and frame
+; (popReturn), and the caller needs no popFrameN. A library routine's RTS
+; goes to returnFromRoutine for that.
+.proc callRoutineN
+    lda #4
+    bne callCommon
+.endproc
+
+.proc callRoutine2N
+    lda #6
+    bne callCommon
+.endproc
+
+.proc callLibRoutine2N
+    lda #7
+    bne callCommon
+.endproc
+
 .proc callRoutine
     lda #0
     beq callCommon
@@ -190,7 +214,8 @@
     ; Fall through to callCommon
 .endproc
 
-; Bit 0 of A is set for a library routine and bit 1 for level 2
+; Bit 0 of A is set for a library routine, bit 1 for level 2 and bit 2
+; for a count byte after the address
 .proc callCommon
     sta tmp2
     pla                     ; This routine's return address, the JSR's
@@ -212,7 +237,11 @@ AD: lda (tmp3),y            ; The routine's address
     iny
     lda (tmp3),y
     sta ptr2+1
-    tya                     ; The return address less one: the last byte
+    lda tmp2
+    and #4
+    beq :+
+    iny                     ; The count byte
+:   tya                     ; The return address less one: the last byte
     clc
     adc tmp3
     sta tmp3
@@ -235,18 +264,32 @@ AD: lda (tmp3),y            ; The routine's address
     iny
     lda tmp4
     sta (ptr1),y
-    lda currentNestingLevel
+    lda tmp2
+    and #4
+    beq :+
+    dey
+    lda (tmp3),y            ; The count byte, the last
+    ldy #2
+    sta (ptr1),y
+:   lda currentNestingLevel
     pha
     lda tmp1
     sta currentNestingLevel
     lda tmp2
-    and #1                  ; A library routine?
-    beq :+
+    lsr a                   ; A library routine?
+    bcc JP
+    and #2                  ; A count byte (bit 2)?
+    bne CN
     lda tmp4                ; It returns past the bytes with RTS
     pha
     lda tmp3
     pha
-:   jmp (ptr2)
+JP: jmp (ptr2)
+CN: lda #>(returnFromRoutine-1)  ; It returns to returnFromRoutine
+    pha
+    lda #<(returnFromRoutine-1)
+    pha
+    jmp (ptr2)
 .endproc
 
 .proc popFrameN
@@ -265,6 +308,7 @@ AD: lda (tmp3),y            ; The routine's address
     lda tmp3
     pha
     lda tmp1
+PF: sta tmp1                ; From popReturn, with its byte in A
     and #$7f
     beq DN
     sta tmp2
@@ -274,6 +318,23 @@ AD: lda (tmp3),y            ; The routine's address
 DN: lda tmp1
     and #$80
     jmp libStackCleanup
+.endproc
+
+; A routine called by callRoutineN, callRoutine2N or callLibRoutine2N
+; returns here from returnFromRoutine, with its frame's return address
+; slot in ptr1 and the count byte (its third byte) in A. This pops the
+; parameters and the frame (popFrameN) and returns past the call's bytes.
+.proc popReturn
+    and #<~RT_CALL_POPS     ; popFrameN's byte
+    sta tmp1
+    ldy #1
+    lda (ptr1),y            ; The return address less one
+    pha
+    dey
+    lda (ptr1),y
+    pha
+    lda tmp1
+    jmp popFrameN::PF
 .endproc
 
 ; These routines read the one or two bytes after the JSR that called the

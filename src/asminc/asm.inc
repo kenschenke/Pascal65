@@ -127,7 +127,7 @@ RT_BASE = $2028
 RT_ABI_VERSION = 5
 
 ; The size of the jump table at RT_BASE, 3 bytes an entry
-RT_JMPTBL_SIZE = $1da
+RT_JMPTBL_SIZE = $1e3
 
 ; Runtime packages (see rtpkg.inc), in the order they follow the core
 RT_PKG_DYNARRAYS = 1
@@ -367,3 +367,10 @@ RT_ASSIGNSTRVAR2        = RT_BASE + 465
 ; Push the byte 0 or 1 (pushByteInline without its byte)
 RT_PUSHZERO             = RT_BASE + 468
 RT_PUSHONE              = RT_BASE + 471
+; callRoutine, callRoutine2 and callLibRoutine2 with popFrameN's byte,
+; plus RT_CALL_POPS, after the address: the routine's return pops the
+; parameters and the frame, so no popFrameN follows
+RT_CALLROUTINEN         = RT_BASE + 474
+RT_CALLROUTINE2N        = RT_BASE + 477
+RT_CALLLIBROUTINE2N     = RT_BASE + 480
+RT_CALL_POPS            = $40

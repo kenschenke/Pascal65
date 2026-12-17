@@ -17,6 +17,7 @@
 
 .export processIcodeInstructions, readIcodeByte, pendingPops, pendingAsf
 .export readStatus, pendingComp, pendingTypes, writeComp
+.export pendingCall, callLevel, writeCall, flushCall
 
 .import readInstruction, instruction
 .import genThreeAddr, genOneInstruction, genTwoInstruction, genBinary, genTrinary, genUnary
@@ -38,6 +39,27 @@ pendingAsf: .res 1
 ; (flushComp).
 pendingComp: .res 1
 pendingTypes: .res 2        ; its two types
+; A call not written yet (jsrOper): $80, plus 1 for a library routine and
+; 2 for a routine at level 2, or 0. POF writes it with popFrameN's byte
+; after the address (pofOper); any other instruction but LOC and POP
+; writes it first (flushCall).
+pendingCall: .res 1
+callLevel: .res 1           ; its routine's level
+
+.data
+
+; The call routines (writeCall), by pendingCall's low bits plus 4 for the
+; form with popFrameN's byte. A library routine not at level 2 has none.
+callRoutinesLo:
+    .byte <RT_CALLROUTINE, <RT_CALLLIBROUTINE
+    .byte <RT_CALLROUTINE2, <RT_CALLLIBROUTINE2
+    .byte <RT_CALLROUTINEN, 0
+    .byte <RT_CALLROUTINE2N, <RT_CALLLIBROUTINE2N
+callRoutinesHi:
+    .byte >RT_CALLROUTINE, >RT_CALLLIBROUTINE
+    .byte >RT_CALLROUTINE2, >RT_CALLLIBROUTINE2
+    .byte >RT_CALLROUTINEN, 0
+    .byte >RT_CALLROUTINE2N, >RT_CALLLIBROUTINE2N
 
 .code
 
@@ -46,6 +68,7 @@ pendingTypes: .res 2        ; its two types
     sta pendingPops
     sta pendingAsf
     sta pendingComp
+    sta pendingCall
     sta pendingAddr
     sta heldCount
     lda #1
@@ -60,6 +83,7 @@ L1: jsr readIcodeByte
     lda readStatus
     and #$40
     beq :+
+    jsr flushCall
     jsr flushComp
     jsr flushAddr
     jsr flushBytes
@@ -327,9 +351,21 @@ L1: ldx #ZP_INTOP2L
 ; one just read (instruction), unless it takes it: a pushEax (genThreeAddr)
 ; unless its code starts with popEax, a comparison unless it is BIF, BIT,
 ; And or Or, a variable's address (pshOper) unless it is SET, and byte
-; literals (pshOper) unless it is OUT or pushes another.
+; literals (pshOper) unless it is OUT or pushes another, and a call
+; (jsrOper) unless it is POP, POF or LOC (only PPF names the label, and
+; a call through a pointer isn't held) with no POPs before it.
 .proc flushHeld
     lda instruction
+    cmp #IC_POP
+    beq KC
+    cmp #IC_POF
+    beq KC
+    cmp #IC_LOC
+    bne :+
+    lda pendingPops
+    beq KC
+:   jsr flushCall
+KC: lda instruction
     cmp #IC_CCT
     beq :+
     cmp #IC_NEG
@@ -360,6 +396,42 @@ L1: ldx #ZP_INTOP2L
     beq DN
 FB: jmp flushBytes
 DN: rts
+.endproc
+
+; This routine writes the call held back (pendingCall): the routine's
+; level, unless it is at level 2, and its address (0, relocated by the
+; linker) follow the JSR. A is 0 for the form without popFrameN's byte,
+; or 4 for the one with it, which the caller writes (pofOper).
+.proc writeCall
+    ora pendingCall
+    and #7
+    tax
+    lda callRoutinesHi,x
+    tay
+    lda callRoutinesLo,x
+    tax
+    lda #OC_JSR
+    jsr genThreeAddr
+    lda pendingCall
+    and #2
+    bne AD
+    lda callLevel
+    jsr genOneInstruction
+AD: lda #0
+    sta pendingCall
+    jsr genOneInstruction
+    lda #0
+    jmp genOneInstruction
+.endproc
+
+; This routine writes the call held back, if there is one, without
+; popFrameN's byte: a POF after it writes popFrameN (pofOper).
+.proc flushCall
+    lda pendingCall
+    beq :+
+    lda #0
+    jmp writeCall
+:   rts
 .endproc
 
 .proc flushComp

@@ -21,6 +21,7 @@
 .import genOneInstruction, genTwoInstruction, genThreeAddr
 .import operand1, operand2, strbuf
 .import pendingPops, pendingComp, pendingTypes, pendingAddr, writeHeldOffset
+.import pendingCall, writeCall, flushCall
 
 .bss
 
@@ -241,12 +242,31 @@ L2: ; Held back, to merge with a branch, And or Or after it. The two
 
 ; Pops the parameters (the POPs before this) and removes the stack frame,
 ; leaving a function's value. popFrameN takes the number of parameters,
-; plus $80 for a function, from the byte after the JSR.
+; plus $80 for a function, from the byte after the JSR. A call held
+; right before (pendingCall) takes the byte after its address instead,
+; plus RT_CALL_POPS, and the routine's return pops them (callRoutine2N
+; and the like), unless there are too many parameters for the byte or
+; the routine is a library's not at level 2.
 .proc pofOper
-    genThree OC_JSR, RT_POPFRAMEN
-    lda operand1+1
+    lda pendingCall
+    beq OL
+    lda pendingPops
+    cmp #RT_CALL_POPS
+    bcs FL
+    lda pendingCall
+    and #3
+    cmp #1                  ; a library routine not at level 2
+    beq FL
+    lda #4
+    jsr writeCall
+    lda #RT_CALL_POPS
+    bra CT
+FL: jsr flushCall
+OL: genThree OC_JSR, RT_POPFRAMEN
+    lda #0
+CT: ldx operand1+1
     beq :+
-    lda #$80
+    ora #$80
 :   ora pendingPops
     jsr genOneInstruction
     lda #0

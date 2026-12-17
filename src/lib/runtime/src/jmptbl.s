@@ -27,6 +27,7 @@
 .import pushFrameCall2, callRoutine2, callLibRoutine2
 .import pushVarInline2, pushVarAddr2, assignGlobal, assignVar2
 .import assignStrGlobal, assignStrVar2, pushZero, pushOne
+.import callRoutineN, callRoutine2N, callLibRoutine2N
 .import noOverlays, runtimeError
 .import popToIntOp1And2
 .import storeInt32Stack, pushFromIntOp1And2, getKey, clearKeyBuf
@@ -238,3 +239,6 @@ jmp assignStrGlobal      ; BASE + 462
 jmp assignStrVar2        ; BASE + 465
 jmp pushZero             ; BASE + 468
 jmp pushOne              ; BASE + 471
+jmp callRoutineN         ; BASE + 474
+jmp callRoutine2N        ; BASE + 477
+jmp callLibRoutine2N     ; BASE + 480

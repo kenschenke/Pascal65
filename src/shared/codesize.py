@@ -55,6 +55,9 @@ INLINE = {
     'RT_CALLLIBROUTINE': 3,
     'RT_CALLROUTINE2': 2,
     'RT_CALLLIBROUTINE2': 2,
+    'RT_CALLROUTINEN': 4,
+    'RT_CALLROUTINE2N': 3,
+    'RT_CALLLIBROUTINE2N': 3,
     'RT_POPFRAMEN': 1,
     'RT_CALLOVLROUTINE': 4,
     'RT_CALLOVLROUTINE2': 3,
@@ -228,6 +231,10 @@ class Program:
                 inc('call')
                 if adjacent and nxt[1] == 'RT_POPFRAMEN':
                     inc('call, then popFrameN')
+            elif name in ('RT_CALLROUTINEN', 'RT_CALLROUTINE2N',
+                          'RT_CALLLIBROUTINE2N'):
+                inc('call')
+                inc('call and popFrameN (merged)')
             elif name in ('RT_ASSIGNINLINE', 'RT_ASSIGNSTRINLINE'):
                 inc('assign')
             elif name == 'RT_PUSHEAX':

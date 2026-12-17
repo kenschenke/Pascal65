@@ -16,7 +16,7 @@
 
 ; imports
 
-.import popeax, pusheax, incsp4, irqInit, programFrame
+.import popeax, pusheax, incsp4, irqInit, programFrame, popReturn
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -315,6 +315,10 @@ L4:
 ; adds 1, then does an indirect JMP. It expects the return address
 ; to be at the top of the stack. Callers should call this with
 ; a jmp, NOT a jsr.
+; A routine called by callRoutineN, callRoutine2N or callLibRoutine2N
+; (callframe.s) has popFrameN's byte in the slot's third byte, which is
+; otherwise 0. popReturn then pops the parameters and the frame too. A
+; library routine called that way returns here with RTS.
 .proc returnFromRoutine
     lda stackP                  ; Put the stack frame pointer into ptr1
     sec
@@ -323,7 +327,11 @@ L4:
     lda stackP+1
     sbc #0
     sta ptr1+1
-    ldy #0                      ; Copy the return address into tmp1/tmp2
+    ldy #2                      ; The count byte
+    lda (ptr1),y
+    beq :+
+    jmp popReturn
+:   ldy #0                      ; Copy the return address into tmp1/tmp2
     lda (ptr1),y
     sta tmp1
     iny
