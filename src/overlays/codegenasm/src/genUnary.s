@@ -22,6 +22,7 @@
 .import genOneInstruction, genTwoInstruction, genThreeAddr, operand1
 .import genDeclInit, addStringLiteral
 .import pendingAsf, addRuntimeFeatures, setLabel, ovlTags, genOvlBytes
+.import pendingComp, writeComp
 
 .data
 
@@ -228,32 +229,71 @@ label: .res 16
     rts
 .endproc
 
+; BIF and BIT. A comparison right before (pendingComp) merges into the
+; branch: compBranchFalse or compBranchTrue, with the comparison's three
+; bytes and then the target. Otherwise branchIfFalse or branchIfTrue, with
+; the target.
 .proc bifOper
-    ; The target follows the JSR
-    lda #<strbuf
-    ldx #>strbuf
-    ldy #LINKADDR_BOTH
-    ldz #3
-    jsr linkAddressLookup
-    genThree OC_JSR, RT_BRANCHIFFALSE
+    lda pendingComp
+    beq :+
+    lda #<RT_COMPBRANCHFALSE
+    ldx #>RT_COMPBRANCHFALSE
+    bra branchComp
+:   lda #<RT_BRANCHIFFALSE
+    ldx #>RT_BRANCHIFFALSE
+    bra branchOper
+.endproc
+
+.proc bitOper
+    lda pendingComp
+    beq :+
+    lda #<RT_COMPBRANCHTRUE
+    ldx #>RT_COMPBRANCHTRUE
+    bra branchComp
+:   lda #<RT_BRANCHIFTRUE
+    ldx #>RT_BRANCHIFTRUE
+    bra branchOper
+.endproc
+
+; The runtime routine is in A/X
+.proc branchComp
+    pha
+    phx
+    ldz #6                  ; The target follows the comparison's bytes
+    jsr branchTarget
+    ply
+    plx
+    jsr writeComp
+    bra branchAddr
+.endproc
+
+; The runtime routine is in A/X
+.proc branchOper
+    pha
+    phx
+    ldz #3                  ; The target follows the JSR
+    jsr branchTarget
+    ply
+    plx
+    lda #OC_JSR
+    jsr genThreeAddr
+    ; Fall through to branchAddr
+.endproc
+
+; The target's two bytes, which the linker fills in
+.proc branchAddr
     lda #0
     jsr genOneInstruction
     lda #0
     jmp genOneInstruction
 .endproc
 
-.proc bitOper
-    ; The target follows the JSR
+; The target's relocation, Z bytes from here
+.proc branchTarget
     lda #<strbuf
     ldx #>strbuf
     ldy #LINKADDR_BOTH
-    ldz #3
-    jsr linkAddressLookup
-    genThree OC_JSR, RT_BRANCHIFTRUE
-    lda #0
-    jsr genOneInstruction
-    lda #0
-    jmp genOneInstruction
+    jmp linkAddressLookup
 .endproc
 
 .proc cpyOper

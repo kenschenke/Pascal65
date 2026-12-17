@@ -1,4 +1,4 @@
-OBJ PRG ovlcall v6 rt4
+OBJ PRG ovlcall v6 rt5
 HDR features=00 mode=0 stack=512 slots=1
 IMP zpbackup
 IMP rtinit
@@ -32,9 +32,9 @@ CALL JSR system.0
 CALL CALLOVLINIT ovla.ovl ovla.0
 CALL CALLOVLINIT ovlb.ovl ovlb.0
 CALL JSR ovlr.0
-CALL CALLROUTINE2 ovlr.2
+CALL CALLROUTINE2N ovlr.2
 CALL CALLOVLROUTINE2 ovla.ovl ovla.3
 CALL CALLOVLROUTINE2 ovla.ovl ovla.4
-CALL CALLROUTINE2 local
+CALL CALLROUTINE2N local
 CALL CALLOVLROUTINE2 ovlb.ovl ovlb.3
 CALL JSR system.1

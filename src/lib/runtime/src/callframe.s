@@ -12,6 +12,7 @@
 ; generation used to write out in full every time.
 
 .include "runtime.inc"
+.include "asm.inc"
 
 .export pushFrame, pushVarAddr
 .export pushVarInline, assignVar, assignStrVar
@@ -20,9 +21,13 @@
 .export branchIfFalse, branchIfTrue, convertInline, convertStrParam
 .export pushRetAddr, popAndFree, pushByteInline, pushIntInline
 .export pushGlobalInline, pushGlobalAddr, assignInline, assignStrInline
-.export compInline, addInline, subInline
+.export compInline, addInline, subInline, compBranchFalse, compBranchTrue
+.export pushVarInline2, pushVarAddr2, assignGlobal, assignVar2
+.export assignStrGlobal, assignStrVar2, pushZero, pushOne
+.export callRoutineN, callRoutine2N, callLibRoutine2N, popReturn
 
 .import pushStackFrameHeader, libStackCleanup, calcStackOffset
+.import returnFromRoutine
 .import pushAddrStack, pushVar, popeax, pushax, assign, assignString
 .import incsp4
 .import popToIntOp1And2, pushFromIntOp1And2, convertType, convertString
@@ -122,6 +127,13 @@
     jsr popeax              ; The variable's address
     sta ptr1
     stx ptr1+1
+    pla
+    ; Fall through to assignStrPtr1
+.endproc
+
+; This routine is assignStrVar with the variable's address in ptr1
+.proc assignStrPtr1
+    pha
     jsr popeax              ; The value
     sta tmp1
     stx tmp2
@@ -160,6 +172,28 @@
 ; stack frame as the return address, for returnFromRoutine. A library
 ; routine (callLibRoutine and callLibRoutine2) returns with RTS, so that
 ; address is left on the CPU stack as well.
+;
+; callRoutineN, callRoutine2N and callLibRoutine2N take popFrameN's byte
+; after the address, plus RT_CALL_POPS so it is never 0, and store it in
+; the third byte of the frame's return address slot, otherwise 0. The
+; routine's return (returnFromRoutine) then pops its parameters and frame
+; (popReturn), and the caller needs no popFrameN. A library routine's RTS
+; goes to returnFromRoutine for that.
+.proc callRoutineN
+    lda #4
+    bne callCommon
+.endproc
+
+.proc callRoutine2N
+    lda #6
+    bne callCommon
+.endproc
+
+.proc callLibRoutine2N
+    lda #7
+    bne callCommon
+.endproc
+
 .proc callRoutine
     lda #0
     beq callCommon
@@ -180,7 +214,8 @@
     ; Fall through to callCommon
 .endproc
 
-; Bit 0 of A is set for a library routine and bit 1 for level 2
+; Bit 0 of A is set for a library routine, bit 1 for level 2 and bit 2
+; for a count byte after the address
 .proc callCommon
     sta tmp2
     pla                     ; This routine's return address, the JSR's
@@ -202,7 +237,11 @@ AD: lda (tmp3),y            ; The routine's address
     iny
     lda (tmp3),y
     sta ptr2+1
-    tya                     ; The return address less one: the last byte
+    lda tmp2
+    and #4
+    beq :+
+    iny                     ; The count byte
+:   tya                     ; The return address less one: the last byte
     clc
     adc tmp3
     sta tmp3
@@ -225,18 +264,32 @@ AD: lda (tmp3),y            ; The routine's address
     iny
     lda tmp4
     sta (ptr1),y
-    lda currentNestingLevel
+    lda tmp2
+    and #4
+    beq :+
+    dey
+    lda (tmp3),y            ; The count byte, the last
+    ldy #2
+    sta (ptr1),y
+:   lda currentNestingLevel
     pha
     lda tmp1
     sta currentNestingLevel
     lda tmp2
-    and #1                  ; A library routine?
-    beq :+
+    lsr a                   ; A library routine?
+    bcc JP
+    and #2                  ; A count byte (bit 2)?
+    bne CN
     lda tmp4                ; It returns past the bytes with RTS
     pha
     lda tmp3
     pha
-:   jmp (ptr2)
+JP: jmp (ptr2)
+CN: lda #>(returnFromRoutine-1)  ; It returns to returnFromRoutine
+    pha
+    lda #<(returnFromRoutine-1)
+    pha
+    jmp (ptr2)
 .endproc
 
 .proc popFrameN
@@ -255,6 +308,7 @@ AD: lda (tmp3),y            ; The routine's address
     lda tmp3
     pha
     lda tmp1
+PF: sta tmp1                ; From popReturn, with its byte in A
     and #$7f
     beq DN
     sta tmp2
@@ -264,6 +318,23 @@ AD: lda (tmp3),y            ; The routine's address
 DN: lda tmp1
     and #$80
     jmp libStackCleanup
+.endproc
+
+; A routine called by callRoutineN, callRoutine2N or callLibRoutine2N
+; returns here from returnFromRoutine, with its frame's return address
+; slot in ptr1 and the count byte (its third byte) in A. This pops the
+; parameters and the frame (popFrameN) and returns past the call's bytes.
+.proc popReturn
+    and #<~RT_CALL_POPS     ; popFrameN's byte
+    sta tmp1
+    ldy #1
+    lda (ptr1),y            ; The return address less one
+    pha
+    dey
+    lda (ptr1),y
+    pha
+    lda tmp1
+    jmp popFrameN::PF
 .endproc
 
 ; These routines read the one or two bytes after the JSR that called the
@@ -393,21 +464,51 @@ BR: pla                     ; Branch instead of returning
     jmp pushIntStack
 .endproc
 
-; These routines push the value (pushVar) or the address of a global
-; variable, at nesting level 1. Its offset (and its type) follow the JSR.
+; These routines push the byte 0 or 1 (pushByteInline without its byte)
+.proc pushOne
+    lda #1
+PB: jmp pushByteStack
+.endproc
+
+.proc pushZero
+    lda #0
+    beq pushOne::PB
+.endproc
+
+; These routines push the value (pushVar) or the address of a variable at
+; nesting level 1, a global (pushGlobalInline, pushGlobalAddr), or 2
+; (pushVarInline2, pushVarAddr2). Its offset (and its type) follow the
+; JSR.
 .proc pushGlobalInline
     jsr fetchInline2
     lda #1
+    bne pushVarAt
+.endproc
+
+.proc pushVarInline2
+    jsr fetchInline2
+    lda #2
+    ; Fall through to pushVarAt
+.endproc
+
+; The level is in A
+.proc pushVarAt
     ldx tmp1
     ldy tmp2
     jmp pushVar
 .endproc
 
+.proc pushVarAddr2
+    jsr fetchInline1
+    lda #2
+AD: ldx tmp1
+    jmp pushVarAddr
+.endproc
+
 .proc pushGlobalAddr
     jsr fetchInline1
     lda #1
-    ldx tmp1
-    jmp pushVarAddr
+    bne pushVarAddr2::AD
 .endproc
 
 ; These routines are assignVar and assignStrVar with the types after the
@@ -424,6 +525,63 @@ BR: pla                     ; Branch instead of returning
     jsr fetchInline1
     lda tmp1
     jmp assignStrVar
+.endproc
+
+; These routines assign the value on the runtime stack to a variable at
+; nesting level 1, a global (assignGlobal), or 2 (assignVar2), which
+; isn't a string (assign). The variable's offset, its type and the
+; value's type follow the JSR.
+.proc assignGlobal
+    jsr fetchInline3
+    lda #1
+    bne assignAt
+.endproc
+
+.proc assignVar2
+    jsr fetchInline3
+    lda #2
+    ; Fall through to assignAt
+.endproc
+
+; The level is in A. calcStackOffset changes tmp1 and tmp2.
+.proc assignAt
+    pha
+    lda tmp3                ; The value's type
+    tay
+    pla
+    ldx tmp2                ; The variable's type
+    stx tmp3
+    sty tmp4
+    ldx tmp1
+    jsr calcStackOffset     ; The variable's address in ptr1
+    ldx tmp3
+    lda tmp4
+    jmp assign
+.endproc
+
+; These routines are assignGlobal and assignVar2 for a String variable
+; (assignString): the variable's offset and the value's type follow the
+; JSR.
+.proc assignStrGlobal
+    jsr fetchInline2
+    lda #1
+    bne assignStrAt
+.endproc
+
+.proc assignStrVar2
+    jsr fetchInline2
+    lda #2
+    ; Fall through to assignStrAt
+.endproc
+
+; The level is in A
+.proc assignStrAt
+    ldx tmp2                ; The value's type
+    stx tmp3
+    ldx tmp1
+    jsr calcStackOffset     ; The variable's address in ptr1
+    lda tmp3
+    jmp assignStrPtr1
 .endproc
 
 ; This routine reads the three bytes after the JSR that called the routine
@@ -450,11 +608,60 @@ BR: pla                     ; Branch instead of returning
 
 ; These routines compare (comp), add or subtract the values on the
 ; runtime stack. The two types and the third byte (the comparison, or the
-; result's type) follow the JSR.
+; result's type) follow the JSR. The comparison byte can have RT_COMP_AND
+; or RT_COMP_OR: the result is then And'ed or Or'ed with the Boolean
+; under the operands (compLogic), as IC_AND and IC_ORA do.
 .proc compInline
     jsr fetchInline3
+    ; Fall through to compFetched
+.endproc
+
+; This routine is compInline once its bytes are in tmp1 to tmp3
+.proc compFetched
+    lda tmp3
+    and #RT_COMP_AND | RT_COMP_OR
+    bne compLogic
     jsr loadInline3
     jmp comp
+.endproc
+
+; This routine is compFetched with RT_COMP_AND or RT_COMP_OR, which is
+; in A.
+.proc compLogic
+    pha
+    lda tmp3
+    and #<~(RT_COMP_AND | RT_COMP_OR)
+    tay
+    lda tmp1
+    ldx tmp2
+    jsr comp
+    jsr popeax              ; The comparison's Boolean
+    sta tmp1
+    jsr popeax              ; The Boolean under it
+    tax
+    pla
+    bmi AN                  ; RT_COMP_AND
+    txa
+    ora tmp1
+    jmp pushByteStack
+AN: txa
+    and tmp1
+    jmp pushByteStack
+.endproc
+
+; These routines are compInline, then branchIfFalse (compBranchFalse) or
+; branchIfTrue (compBranchTrue) in one call, which pops the Boolean: the
+; branch target follows compInline's three bytes.
+.proc compBranchFalse
+    jsr fetchInline3
+    jsr compFetched
+    jmp branchIfFalse
+.endproc
+
+.proc compBranchTrue
+    jsr fetchInline3
+    jsr compFetched
+    jmp branchIfTrue
 .endproc
 
 .proc addInline

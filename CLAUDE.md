@@ -695,7 +695,8 @@ free or not, and its MAT) and the peak of each since `clearMemHeap` or
 `heapstats.inc`). `heapAlloc`, `heapFree` and `trimFreeBlocks` keep them.
 A compile runs out of memory when the span reaches the capacity (173806
 bytes) and no free block is as large as the request. memtest 23 checks
-them. asmlib's debug build is within 9 bytes of its 12K.
+them. asmlib's debug build is within 10 bytes of its 12K (it was 3 over
+at `3856bbb4`; `heapFree`'s check now reloads the block from ptr2).
 
 ### Membuf Tests
 
@@ -1130,6 +1131,35 @@ the generated code is the `JSR` and the bytes: reading a variable or its
 address (with a short form for a global), an assignment, a
 comparison, `+` and `-`, a conversion, a constant, a branch and a call.
 
+Code generation holds a comparison back (`pendingComp` in
+`processIcodeInstructions.s`, set by `genComp`) and writes it with what
+follows (`plans/codesize.md` phase 2). A `BIF` or `BIT` merges it into
+one call, `compBranchFalse` or `compBranchTrue`: `compInline`'s three
+bytes, then the target. An `And` or `Or` sets `RT_COMP_AND` or
+`RT_COMP_OR` in its comparison byte, and the runtime (`compLogic` in
+`callframe.s`) And's or Or's the result with the Boolean under the
+operands; such a comparison can still merge into a branch. Any other
+instruction, and the end of the file, writes it as `compInline`
+(`flushComp`). This raised `RT_ABI_VERSION` to 5.
+
+Phase 3 holds three more things back, each written by the next
+instruction unless it takes it (`flushHeld`). The address of a variable
+at level 1 or 2 (`vdwOper`, `pendingAddr` in `pshOper.s`) merges into a
+`SET` right after: `assignGlobal` or `assignVar2` (offset, the
+variable's type, the value's type) or `assignStrGlobal` or
+`assignStrVar2` (offset, the value's type); a global's offset has the
+frame relocation `pushGlobalAddr`'s has. Byte literal pushes
+(`byteOper`, `heldBytes`, up to two) become loads of the width and
+precision when an `OUT` follows (`outOper`, `popWidth`), and otherwise
+`pushZero`, `pushOne` or `pushByteInline`. A `JSR` to `pushEax` is held
+by `genThreeAddr` (`pendingPush` in `codegen.s`, only while
+`processIcodeInstructions` runs) and dropped with a `popEax` right after
+it; any other byte written, and any instruction but `CCT`, `NEG` and
+`NOT` (whose code starts with `popEax`), writes it first, since a label
+or relocation reads `codeOffset`. Level 2 reads and addresses have
+their own forms, `pushVarInline2` (offset, type) and `pushVarAddr2`
+(offset).
+
 A call is `PUF`: `pushFrameCall` (or `pushFrameCall2` for a routine at
 level 2) pushes the frame with no return address; then the arguments;
 then `ASF` and `JSR` together: `callRoutine` (or `callLibRoutine`, and
@@ -1141,6 +1171,22 @@ a function). Code generation holds `ASF` and the `POP`s back for this
 (`pendingAsf`, `pendingPops` in `processIcodeInstructions.s`); any other
 instruction writes the held `POP`s first. A call through a routine
 pointer (`PPF`, `JRP`) still uses `pushFrame` with the return address.
+
+Phase 4 folds `popFrameN` into the call (`plans/codesize.md`, "Phase 4
+design"). Code generation holds the `JSR` too (`pendingCall`,
+`callLevel`), with its address's relocation already recorded; `LOC` and
+`POP` keep it held, and `POF` writes `callRoutineN`, `callRoutine2N` or
+`callLibRoutine2N` with `popFrameN`'s byte plus `RT_CALL_POPS` ($40)
+after the address. Any other instruction (a String argument's `DEL`), 64
+parameters or more, or a library routine at another level writes the
+old form and `popFrameN` (`flushCall`). The call keeps the count byte in
+the third byte of the frame's return address slot (`stackP - 8`), which
+a frame made any other way has 0 in. `returnFromRoutine` (`rtstack.s`),
+where a Pascal routine ends and where `callLibRoutine2N` makes a library
+routine's `RTS` go, sends a nonzero byte to `popReturn` (`callframe.s`),
+which pops the parameters and frame and returns past the call's bytes.
+Overlay calls, thunks, library callbacks and routine pointers make
+frames the old way and keep the old forms.
 
 A new jump table entry grows `RT_JMPTBL_SIZE` and needs a new
 `RT_ABI_VERSION` once the old one has been released.

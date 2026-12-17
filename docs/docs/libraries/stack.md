@@ -33,6 +33,15 @@ in the following order bottom to top.
 3. Static link (point to base of stack frame for parent scope).
 4. Dynamic link (point to base of stack frame of caller).
 
+The return address uses the slot's first two bytes. When the compiled
+code's call leaves popping the parameters to the routine's return, the
+third byte holds the number of parameters plus $40 (and $80 for a
+function), and the return pops them. A frame made any other way,
+including one made by [LibStackHeader](../runtime/libstackheader.md),
+has 0 there. A library routine reads its parameters and writes its
+result through the stack frame pointer, so it never needs to look at
+this byte, but it must not change the slot.
+
 Routine parameters always consume 4 bytes on the runtime stack.
 Consider the following example routine.
 

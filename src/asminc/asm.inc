@@ -122,11 +122,12 @@ RT_BASE = $2028
 ; built for a different jump table. Raise it whenever the jump table, the
 ; zero-page contract or what an entry does with its inputs changes, as
 ; version 4 did when comp took string kinds (it compared them as numbers
-; before). mkruntime.py reads it from here.
-RT_ABI_VERSION = 4
+; before) and version 5 when compare and branch was added
+; (plans/codesize.md). mkruntime.py reads it from here.
+RT_ABI_VERSION = 5
 
 ; The size of the jump table at RT_BASE, 3 bytes an entry
-RT_JMPTBL_SIZE = $1bc
+RT_JMPTBL_SIZE = $1e3
 
 ; Runtime packages (see rtpkg.inc), in the order they follow the core
 RT_PKG_DYNARRAYS = 1
@@ -339,3 +340,37 @@ RT_RUNTIMEERROR         = RT_BASE + 438
 ; block in A/X, the kind in Y (2 a record, 5 an array, $85 a dynamic
 ; array), the target on top of the runtime stack and the source under it
 RT_ASSIGNDECL           = RT_BASE + 441
+; Compare and branch: compInline's three bytes, then the branch target (2
+; bytes). The Boolean isn't left on the stack.
+RT_COMPBRANCHFALSE      = RT_BASE + 444
+RT_COMPBRANCHTRUE       = RT_BASE + 447
+; Flags in compInline's comparison byte (and compBranchFalse's and
+; compBranchTrue's): And or Or the result with the Boolean under the
+; operands, as IC_AND and IC_ORA do
+RT_COMP_AND             = $80
+RT_COMP_OR              = $40
+; Level 2 forms of pushVarInline and pushVarAddr (a routine's own
+; variables): the offset and the type (pushVarInline2), or the offset
+; (pushVarAddr2), follow the JSR
+RT_PUSHVARINLINE2       = RT_BASE + 450
+RT_PUSHVARADDR2         = RT_BASE + 453
+; Assign to a variable at level 1 (a global) or 2: the offset, the
+; variable's type and the value's type follow the JSR (assignInline with
+; the variable's address in its bytes). A global's offset is relocated as
+; pushGlobalAddr's is.
+RT_ASSIGNGLOBAL         = RT_BASE + 456
+RT_ASSIGNVAR2           = RT_BASE + 459
+; The same for a String variable: the offset and the value's type
+; (assignStrInline)
+RT_ASSIGNSTRGLOBAL      = RT_BASE + 462
+RT_ASSIGNSTRVAR2        = RT_BASE + 465
+; Push the byte 0 or 1 (pushByteInline without its byte)
+RT_PUSHZERO             = RT_BASE + 468
+RT_PUSHONE              = RT_BASE + 471
+; callRoutine, callRoutine2 and callLibRoutine2 with popFrameN's byte,
+; plus RT_CALL_POPS, after the address: the routine's return pops the
+; parameters and the frame, so no popFrameN follows
+RT_CALLROUTINEN         = RT_BASE + 474
+RT_CALLROUTINE2N        = RT_BASE + 477
+RT_CALLLIBROUTINE2N     = RT_BASE + 480
+RT_CALL_POPS            = $40

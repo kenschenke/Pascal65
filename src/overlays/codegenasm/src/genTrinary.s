@@ -21,6 +21,7 @@
 .import genOneInstruction, genTwoInstruction, genThreeAddr, operand1
 .import genArrayInit, genRecordInit, operand2, operand3
 .import pendingAsf, ovlTags, ovlNumTag, genOvlBytes, strOvlThunk
+.import pendingCall, callLevel
 
 .proc genTrinary
     cmp #IC_ADD
@@ -136,44 +137,32 @@
     cmp #ICODE_CALL_OVERLAY
     bne :+
     jmp ovlCall
-:   lda pendingAsf
-    cmp #3                  ; level 2, plus one
-    bne L3
-
-    ; A routine at level 2: only its address follows the JSR
-    lda #<strbuf
-    ldx #>strbuf
-    ldy #LINKADDR_BOTH
-    ldz #3
-    jsr linkAddressLookup
-    lda operand3+1
-    beq :+
-    genThree OC_JSR, RT_CALLLIBROUTINE2
-    bra AD
-:   genThree OC_JSR, RT_CALLROUTINE2
-    bra AD
-
-L3:
     ; ASF and the call in one: callRoutine (or callLibRoutine) takes the
-    ; level and the routine's address from the bytes after the JSR
+    ; level, unless the routine is at level 2, and the routine's address
+    ; from the bytes after the JSR. The call is held (pendingCall) until
+    ; the POF, which writes it with the count byte (pofOper), or another
+    ; instruction, which writes it as it is (flushCall). Nothing is written
+    ; while it is held, so the address's relocation is made now, where
+    ; both forms put it.
+:   lda pendingAsf
+    dec a                   ; the level
+    sta callLevel
+    ldx operand3+1          ; 1 for a library routine
+    ldz #4                  ; past the JSR and the level
+    cmp #2
+    bne :+
+    inx                     ; level 2
+    inx
+    ldz #3                  ; past the JSR
+:   txa
+    ora #$80
+    sta pendingCall
+    lda #0
+    sta pendingAsf
     lda #<strbuf
     ldx #>strbuf
     ldy #LINKADDR_BOTH
-    ldz #4                  ; past the JSR and the level
-    jsr linkAddressLookup
-    lda operand3+1
-    beq :+
-    genThree OC_JSR, RT_CALLLIBROUTINE
-    bra LV
-:   genThree OC_JSR, RT_CALLROUTINE
-LV: lda pendingAsf
-    dec a                   ; the level
-    jsr genOneInstruction
-AD: lda #0
-    sta pendingAsf
-    jsr genOneInstruction   ; the address, filled in by the linker
-    lda #0
-    jmp genOneInstruction
+    jmp linkAddressLookup
 
 NA:
     lda #<strbuf

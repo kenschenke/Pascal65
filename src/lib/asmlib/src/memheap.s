@@ -1307,15 +1307,12 @@ NF: sec
     rts
 :   stq ptr2            ; Save the memory block ptr in ptr2
 .ifdef __DEBUG__
-    jsr rtPushQ
-    ldq ptr2
+    ; isHeapAllocated keeps the block in ptr2, as the code below does
     jsr isHeapAllocated
     bne :+
-    jsr rtPopQ
     ldz #$22
     brk
-:   jsr rtPopQ
-    stq ptr2
+:   ldq ptr2
 .endif ; end of ifdef __DEBUG__
     jsr setHeapForAddress   ; Q is still the block
     bcc :+

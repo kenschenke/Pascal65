@@ -16,7 +16,8 @@
 .include "codegen.inc"
 .include "zeropage.inc"
 
-.export pshOper
+.export pshOper, pendingAddr, heldCount, flushAddr, flushBytes, isBytePush
+.export writeHeldOffset, heldBytes
 
 .import operand1, genOneInstruction, genTwoInstruction, genThreeAddr
 .import addStringLiteral, frameReloc, isUnitModule
@@ -28,6 +29,18 @@ lblStr: .asciiz "strVal"
 .bss
 
 label: .res 16
+; The address of a variable at level 1 or 2 not written yet (vdwOper):
+; its level, or 0, its offset and its frame. A SET right after merges it
+; into assignGlobal or assignVar2 (setOper); any other instruction writes
+; it first (flushAddr).
+pendingAddr: .res 1
+pendingOffset: .res 1
+pendingFrame: .res 1
+; Byte literals not pushed yet (byteOper), oldest first: an OUT right
+; after two takes them as its width and precision (outOper); any other
+; instruction but a byte literal's push writes them first (flushBytes).
+heldCount: .res 1
+heldBytes: .res 2
 
 .code
 
@@ -79,10 +92,20 @@ label: .res 16
 :   rts
 
 byteOper:
-    ; The byte follows the JSR
-    genThree OC_JSR, RT_PUSHBYTEINLINE
-    lda operand1+1
-    jmp genOneInstruction
+    ; Held back, for an OUT. A third pushes the oldest.
+    ldx heldCount
+    cpx #2
+    bcc :+
+    lda heldBytes
+    jsr writeBytePush
+    lda heldBytes+1
+    sta heldBytes
+    ldx #1
+:   lda operand1+1
+    sta heldBytes,x
+    inx
+    stx heldCount
+    rts
 
 wordOper:
     ; The integer follows the JSR
@@ -116,6 +139,14 @@ vdrOper:
     jsr genOneInstruction
     lda operand1+1                  ; type
     jmp genOneInstruction
+    ; At level 2, the offset and type follow the JSR
+:   cmp #2
+    bne :+
+    genThree OC_JSR, RT_PUSHVARINLINE2
+    lda operand1+3                  ; offset
+    jsr genOneInstruction
+    lda operand1+1                  ; type
+    jmp genOneInstruction
     ; Otherwise the level, offset and type follow the JSR
 :
     genThree OC_JSR, RT_PUSHVARINLINE
@@ -127,16 +158,16 @@ vdrOper:
     jmp genOneInstruction
 
 vdwOper:
-    ; At level 1 or 2, the offset follows the JSR
+    ; At level 1 or 2, held back for a SET (flushAddr)
     lda operand1+2
-    cmp #1
-    bne :+
-    genThree OC_JSR, RT_PUSHGLOBALADDR
-
-    ldz #0
-    jsr frameOffset
-    lda operand1+3                  ; offset
-    jmp genOneInstruction
+    cmp #3
+    bcs :+
+    sta pendingAddr
+    lda operand1+3
+    sta pendingOffset
+    lda operand1+4
+    sta pendingFrame
+    rts
 :
     genTwoAbsolute OC_LDA_IMMEDIATE, operand1+2     ; level
     ldz #1
@@ -190,9 +221,15 @@ retOper:
 ; which is relocated only in a unit's file (isUnitModule).
 .proc frameOffset
     lda operand1+4
+    ldx operand1+2
+    ; Fall through to frameOffsetOf
+.endproc
+
+; This routine is frameOffset with the frame in A and the level in X
+.proc frameOffsetOf
+    cmp #0
     bne RL
-    lda operand1+2
-    cmp #1
+    cpx #1
     bne :+
     lda isUnitModule
     beq :+
@@ -260,4 +297,78 @@ RL: jmp frameReloc
     jsr addStringLiteral
 
     rts
+.endproc
+
+; This routine writes the variable's address held back by vdwOper:
+; pushGlobalAddr or pushVarAddr2, with the offset.
+.proc flushAddr
+    lda pendingAddr
+    beq DN
+    cmp #1
+    bne :+
+    genThree OC_JSR, RT_PUSHGLOBALADDR
+    jmp writeHeldOffset
+:   genThree OC_JSR, RT_PUSHVARADDR2
+    jmp writeHeldOffset
+DN: rts
+.endproc
+
+; This routine writes the offset of the variable held back by vdwOper,
+; after the JSR, with a global's frame relocation, and clears pendingAddr.
+.proc writeHeldOffset
+    lda pendingFrame
+    ldx pendingAddr
+    ldz #0
+    jsr frameOffsetOf
+    lda #0
+    sta pendingAddr
+    lda pendingOffset
+    jmp genOneInstruction
+.endproc
+
+; This routine pushes the byte literal in A: pushZero, pushOne or
+; pushByteInline with the byte.
+.proc writeBytePush
+    cmp #2
+    bcs BI
+    cmp #1
+    beq ON
+    genThree OC_JSR, RT_PUSHZERO
+    rts
+ON: genThree OC_JSR, RT_PUSHONE
+    rts
+BI: pha
+    genThree OC_JSR, RT_PUSHBYTEINLINE
+    pla
+    jmp genOneInstruction
+.endproc
+
+; This routine pushes the byte literals held back by byteOper.
+.proc flushBytes
+    ldx heldCount
+    beq DN
+    lda #0
+    sta heldCount
+    phx
+    lda heldBytes
+    jsr writeBytePush
+    plx
+    cpx #2
+    bne DN
+    lda heldBytes+1
+    jmp writeBytePush
+DN: rts
+.endproc
+
+; This routine sets Z if operand1 is a byte literal (byteOper).
+.proc isBytePush
+    lda operand1
+    cmp #IC_BOO
+    beq DN
+    cmp #IC_CHR
+    beq DN
+    cmp #IC_IBU
+    beq DN
+    cmp #IC_IBS
+DN: rts
 .endproc
