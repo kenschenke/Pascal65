@@ -120,7 +120,7 @@ The program reads its `.ovl` file from the disk it was loaded from the
 first time it calls into an overlay. If the file is missing, or its length
 isn't the one the compiler wrote, it stops with
 `overlay file i/o failed` and returns to BASIC. To give the program to
-someone else, give them the `.ovl` file with it (and `runtime4`, unless
+someone else, give them the `.ovl` file with it (and `runtime5`, unless
 it uses `$StaticRuntime`).
 
 When the IDE runs a program, its overlay file is `zzprg.ovl` on the work

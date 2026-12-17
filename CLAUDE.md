@@ -25,7 +25,8 @@ The ca65 linker configuration files used for the programs and overlays enforce t
 |Overlay space|$4000 - $8FFF  |20k |
 |Editor ovl.  |$3B00 - $8FFF  |21k |
 |Asmlib       |$9000 - $BFFF  |12k |
-|Memory heap  |$12000 - $1cffa|43k |
+|Memory heap  |$12000 - $1F6FF|53k |
+|Reserved     |$1F700 - $1F7FF|    |
 |Memory heap  |$42000 - $5EFFF|115k|
 |Runtime stack|$5F000 - $5FFFF|4k  |
 
@@ -105,7 +106,7 @@ as the compiler does.
 
 Each suite calls `testMemCheck` right after `initMemHeap`. It frees a block twice. If asmlib was built without the checks, that doesn't execute BRK, and the suite fails with "asmlib has no memory checks". New suites must do the same.
 
-Each suite except memtest calls `testLeakCheck` after its tests. It walks the heap's MAT, and if any block is still allocated it prints the count and size and returns with the carry set. The suite then fails. Blocks the size of the compile-time error message buffer (`initCompilerErrors`) are skipped, because that buffer is never freed. New suites must do the same.
+Each suite except memtest calls `testLeakCheck` after its tests. It walks the heap's MAT, and if any block is still allocated it prints the count and size and returns with the carry set. The suite then fails. Blocks the size of the compile-time error message buffer (`initCompilerErrors`, which holds the constants' shared types too) are skipped, because that buffer is never freed. New suites must do the same.
 
 A test that expects a BRK (memtest's bad-free tests do) sets `brkCatch` to its own handler. The trap jumps there, with the code in `brkCode`, instead of failing.
 
@@ -615,6 +616,13 @@ since the first paste moves the lines. `TESTSEL` works as in icodetest.
 Once every test passes, `main` clears the screen before the result:
 twelve tests' lines filled it, and `-prgexit` then missed the return.
 
+Each test, once its source and units are parsed or loaded, checks that
+every constant has its kind's shared type (`checkconst.s`, see "Constants'
+types"). Test 16 has constants of every kind (its `INT` count has one type
+record a kind), and test 17 uses them from its TPU and Sound from
+`files/oldsound.hdr`, a header written before the types were shared,
+whose constants each have a type record.
+
 In icode, `isRead` 0 asks an expression for the address of what it
 names, to write to or pass by reference, and 1 for its value. A
 function's result in its own body is `PSH RET`, the result's address, so
@@ -661,6 +669,34 @@ reading a whole record never reads memory (`MEM`).
 ### Heap Tests
 
 `memtest` checks block addresses and exact MAT entries. When you change `memheap.s`, run `make TARGET=mega65 coverage` in `src/apps/memtest`. It runs the tests against a copy of `memheap.s` with a probe at every basic block (`cov/mkcov.py`) and lists the lines that never ran.
+
+asmlib's heap (`plans/compilermem.md` phase 3) takes the first free
+block large enough, from a hint at or before the first free entry
+(`hintPtr`), and walks only if the request is no larger than `maxFree`,
+an upper bound on the largest free block that a walk finding none makes
+exact. A larger block is split: the rest goes into the spare entry
+($00 $80) after it, or a new entry the rest of the MAT moves down for
+(`insertEntry`, which moves the checkpoints after it back an entry), or,
+if the MAT has no room or the rest is under `MIN_SPLIT`, stays with the
+caller's block. `heapFree` merges a block with the free blocks on either
+side (`mergeFree`): the first takes the run and the rest become spares,
+so two free blocks are never next to each other unless they add up to
+$8000 or more. Splitting such a block leaves its rest next to the other,
+so the rest is merged too (`mergeRest`): without that, `verifyHeap` found
+the pair in set 5's compile of screentest2 (memtest 12 checks it). A walk
+of the MAT must skip spare entries (`testLeakCheck` does). With `__DEBUG__`, `verifyHeap` checks the hint, `maxFree` and the
+merging too. The heap once reused only a free block of exactly the size
+asked for, and merged and split only after a defrag when it was full.
+
+The heap keeps statistics in every build (`plans/compilermem.md`): the
+bytes and blocks allocated, the span (each bank's blocks up to its last,
+free or not, and its MAT) and the peak of each since `clearMemHeap` or
+`resetHeapPeak`. `getHeapStats` gives their address (`HEAPSTATS` in
+`heapstats.inc`). `heapAlloc`, `heapFree` and `trimFreeBlocks` keep them.
+A compile runs out of memory when the span reaches the capacity (173806
+bytes) and no free block is as large as the request. memtest 23 checks
+them. asmlib's debug build is within 10 bytes of its 12K (it was 3 over
+at `3856bbb4`; `heapFree`'s check now reloads the block from ptr2).
 
 ### Membuf Tests
 
@@ -746,6 +782,28 @@ A program the compiler must refuse goes in `errorTests` in `compiletests.s` inst
 The Pascal units the tests use aren't listed. `runCompiler` makes them as `compilerasm` does (see "Make"): the first program that uses a unit compiles it on its own to its TPU (unit mode, `compileUnit` in `runcompiler.s`), so every program that uses it is built with it loaded from its TPU. Each disk holds the `tpu` overlay and the TPUs. The PRGs are the same as when the units were parsed from source, so the checksums didn't change. Linking each module from its own object (`plans/objcode.md` Phase 3) changed only the unit-using programs' checksums: a unit's literals and data follow its own code.
 
 The make tests (`makeTests` in `compiletests.s`, sets 1 and 4, run after `compileOnlyTests`) are steps: a DOS command (`MKDOS`, to scratch a file or copy one over another with `C:`) or a compile that must compile exactly the units named, in order (`MKCOMPILE`). `runCompiler` lists the units it compiled in `madeUnits`, and a mismatch prints both lists and fails the compile step. `mkprog` uses MkB and MkC, MkB uses MkA in its interface and MkC uses MkB in its implementation. The harness copies `mka1.pas`, `mka2.pas` (a new implementation) and `mka3.pas` (a new interface) to `mka.pas`, and `mkstale.tpu`, which the Makefile writes (`TP`, TPU version 1, icode version 0), over `mkc.tpu`. A compile step also names the units whose code must be generated (`genUnits`, from `getCodeGenUnits` right after `objCodeGen`): a TPU compiled again from the same source and units has the key its object has, so the stale and missing TPU steps generate nothing, and a step that scratches `mkb.obj` generates MkB alone. The last step rebuilds (`MKREBUILD`: `makeRebuild` makes `runCompiler` call `tpuClean` first) and must compile all three. `mkcycle` is an error test: CycA and CycB use each other. A TPU unit's routine symbols name the interface's declarations, which have no code and no level (no body sets them); `@` of one was read as a constant and given level 0 until `unitrefs` differed (tputest 10).
+
+Set 9 (`MEMSET`) isn't in `TESTSETS`: `make TARGET=mega65 memstats`
+compiles its `compileOnlyTests` with `MEMSTATS` and prints the heap's
+statistics after each stage of each compile (`plans/compilermem.md`).
+`memstats.s` writes each compile's record to a file of its own (`ms00`
+on; a file appended to with `,a` was left unclosed) and `memstats.py`
+reads them from the D81 and writes `bin/mega65/memstats.txt`. Its
+programs are `memnone` (no library), one using each library alone
+(`memscreen` and on, measured against `memnone`), the largest examples
+and `hangone`, the single-file Hangman, which compiles since phase 3
+with about 4K left. A compile that runs out of memory ends the run with
+an entry `!` (`memFail`, from `onExit`). It needs
+asmlib built with `MEMCHECK=1`.
+
+Every other set checks each compile's memory (`memmargin.s`):
+`runCompiler` resets the heap's peaks as a compile (a unit's too) begins
+and, after each stage, fails the compile step if the peak span leaves
+less than `MEMMARGIN` (8192) bytes of the heap's capacity, printing the
+stage and the bytes left. A change that costs the compiler memory is
+caught there, not when a large program stops compiling. telnet leaves
+the least (about 37K). `make TARGET=mega65 test MEMMARGIN=n` checks
+another margin.
 
 A program that only has to compile and link, without an error or warning, goes in `compileOnlyTests`. It isn't run. `examples/fivedice.pas` is there, with the Screen library on the D81, to check the runtime leaves it room.
 
@@ -845,6 +903,26 @@ variable's type, widened if the constant is wider
 type's: `setLiteralSize` once knew only literal nodes, so with `Big =
 $FF80000`, `Big + w` (w a Word) was a Word and lost its upper bytes
 (icodetest 50, typechecktest 22).
+
+### Constants' types
+
+Every constant of one kind shares one type (`getConstType`,
+`src/shared/hdr/consttype.s`; `plans/compilermem.md` phase 4). The parser
+gives it to each constant (`parseConstant`), and the header loader
+(`shareConstType` in `hdrload.s`) puts it in place of a constant's type
+record, so a `.hdr` or TPU written before still loads. The types, one for
+each kind a constant can have (`CONST_TYPE_COUNT` in `error.inc`), are in
+the block `initCompilerErrors` allocates, after the messages
+(`CONST_TYPE_SLOTS`), which is never freed and which `clearMemHeap` keeps.
+asmlib's `parserErrors` points to it, in its jump table segment
+(`ASMBASE + 296`) so the overlays and apps can read it. `freeDecl` never
+frees a `DECL_CONST`'s type. A shared type never changes: it has the size
+`getTypeSize` gives its kind, which `resolveDeclaration` writes again, so
+the `.hdr` and TPU records, which hold the size, don't depend on what was
+compiled before. A type with `TYPE_FLAG_ISCONST` of another kind (a
+subrange limit's, an enumeration value's) belongs to its owner. The parser
+overlay links `consttype.s` too, which parsertest's coverage doesn't
+instrument. tputest checks this (see "TPU Tests").
 
 ### Subranges
 
@@ -1053,6 +1131,35 @@ the generated code is the `JSR` and the bytes: reading a variable or its
 address (with a short form for a global), an assignment, a
 comparison, `+` and `-`, a conversion, a constant, a branch and a call.
 
+Code generation holds a comparison back (`pendingComp` in
+`processIcodeInstructions.s`, set by `genComp`) and writes it with what
+follows (`plans/codesize.md` phase 2). A `BIF` or `BIT` merges it into
+one call, `compBranchFalse` or `compBranchTrue`: `compInline`'s three
+bytes, then the target. An `And` or `Or` sets `RT_COMP_AND` or
+`RT_COMP_OR` in its comparison byte, and the runtime (`compLogic` in
+`callframe.s`) And's or Or's the result with the Boolean under the
+operands; such a comparison can still merge into a branch. Any other
+instruction, and the end of the file, writes it as `compInline`
+(`flushComp`). This raised `RT_ABI_VERSION` to 5.
+
+Phase 3 holds three more things back, each written by the next
+instruction unless it takes it (`flushHeld`). The address of a variable
+at level 1 or 2 (`vdwOper`, `pendingAddr` in `pshOper.s`) merges into a
+`SET` right after: `assignGlobal` or `assignVar2` (offset, the
+variable's type, the value's type) or `assignStrGlobal` or
+`assignStrVar2` (offset, the value's type); a global's offset has the
+frame relocation `pushGlobalAddr`'s has. Byte literal pushes
+(`byteOper`, `heldBytes`, up to two) become loads of the width and
+precision when an `OUT` follows (`outOper`, `popWidth`), and otherwise
+`pushZero`, `pushOne` or `pushByteInline`. A `JSR` to `pushEax` is held
+by `genThreeAddr` (`pendingPush` in `codegen.s`, only while
+`processIcodeInstructions` runs) and dropped with a `popEax` right after
+it; any other byte written, and any instruction but `CCT`, `NEG` and
+`NOT` (whose code starts with `popEax`), writes it first, since a label
+or relocation reads `codeOffset`. Level 2 reads and addresses have
+their own forms, `pushVarInline2` (offset, type) and `pushVarAddr2`
+(offset).
+
 A call is `PUF`: `pushFrameCall` (or `pushFrameCall2` for a routine at
 level 2) pushes the frame with no return address; then the arguments;
 then `ASF` and `JSR` together: `callRoutine` (or `callLibRoutine`, and
@@ -1064,6 +1171,22 @@ a function). Code generation holds `ASF` and the `POP`s back for this
 (`pendingAsf`, `pendingPops` in `processIcodeInstructions.s`); any other
 instruction writes the held `POP`s first. A call through a routine
 pointer (`PPF`, `JRP`) still uses `pushFrame` with the return address.
+
+Phase 4 folds `popFrameN` into the call (`plans/codesize.md`, "Phase 4
+design"). Code generation holds the `JSR` too (`pendingCall`,
+`callLevel`), with its address's relocation already recorded; `LOC` and
+`POP` keep it held, and `POF` writes `callRoutineN`, `callRoutine2N` or
+`callLibRoutine2N` with `popFrameN`'s byte plus `RT_CALL_POPS` ($40)
+after the address. Any other instruction (a String argument's `DEL`), 64
+parameters or more, or a library routine at another level writes the
+old form and `popFrameN` (`flushCall`). The call keeps the count byte in
+the third byte of the frame's return address slot (`stackP - 8`), which
+a frame made any other way has 0 in. `returnFromRoutine` (`rtstack.s`),
+where a Pascal routine ends and where `callLibRoutine2N` makes a library
+routine's `RTS` go, sends a nonzero byte to `popReturn` (`callframe.s`),
+which pops the parameters and frame and returns past the call's bytes.
+Overlay calls, thunks, library callbacks and routine pointers make
+frames the old way and keep the old forms.
 
 A new jump table entry grows `RT_JMPTBL_SIZE` and needs a new
 `RT_ABI_VERSION` once the old one has been released.

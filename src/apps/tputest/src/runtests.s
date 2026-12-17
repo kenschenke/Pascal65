@@ -26,12 +26,18 @@
 ;   13: An overlay unit that calls another and its own routines
 ;   14: A resident unit that calls overlay units
 ;   15: @ of overlay routines in an overlay unit
+;   16: Constants of every kind share one type a kind
+;   17: A program that uses constants loaded from a TPU (test 16's) and
+;       an old header (files/oldsound.hdr as sound.hdr)
+;
+; Every test checks that each constant has its kind's shared type
+; (checkconst.s).
 
 .export runTests
 
 .import runTest, clearCrcs
 
-NUM_TESTS = 15
+NUM_TESTS = 17
 
 ; Only some of the tests can be run:
 ; make test TESTSEL="-D FIRST_TEST=n -D LAST_TEST=m"

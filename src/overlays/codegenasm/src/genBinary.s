@@ -20,7 +20,8 @@
 
 .import genOneInstruction, genTwoInstruction, genThreeAddr
 .import operand1, operand2, strbuf
-.import pendingPops
+.import pendingPops, pendingComp, pendingTypes, pendingAddr, writeHeldOffset
+.import pendingCall, writeCall, flushCall
 
 .bss
 
@@ -200,14 +201,15 @@ enum2:
     lda #TYPE_WORD
     sta operand2+1
 
-L2: ; The two types and the comparison follow the JSR
-    genThree OC_JSR, RT_COMPINLINE
+L2: ; Held back, to merge with a branch, And or Or after it. The two
+    ; types and the comparison follow the JSR (writeComp).
     lda operand1+1
-    jsr genOneInstruction
+    sta pendingTypes
     lda operand2+1
-    jsr genOneInstruction
+    sta pendingTypes+1
     pla
-    jmp genOneInstruction
+    sta pendingComp
+    rts
 .endproc
 
 .proc cctOper
@@ -240,12 +242,31 @@ L2: ; The two types and the comparison follow the JSR
 
 ; Pops the parameters (the POPs before this) and removes the stack frame,
 ; leaving a function's value. popFrameN takes the number of parameters,
-; plus $80 for a function, from the byte after the JSR.
+; plus $80 for a function, from the byte after the JSR. A call held
+; right before (pendingCall) takes the byte after its address instead,
+; plus RT_CALL_POPS, and the routine's return pops them (callRoutine2N
+; and the like), unless there are too many parameters for the byte or
+; the routine is a library's not at level 2.
 .proc pofOper
-    genThree OC_JSR, RT_POPFRAMEN
-    lda operand1+1
+    lda pendingCall
+    beq OL
+    lda pendingPops
+    cmp #RT_CALL_POPS
+    bcs FL
+    lda pendingCall
+    and #3
+    cmp #1                  ; a library routine not at level 2
+    beq FL
+    lda #4
+    jsr writeCall
+    lda #RT_CALL_POPS
+    bra CT
+FL: jsr flushCall
+OL: genThree OC_JSR, RT_POPFRAMEN
+    lda #0
+CT: ldx operand1+1
     beq :+
-    lda #$80
+    ora #$80
 :   ora pendingPops
     jsr genOneInstruction
     lda #0
@@ -283,8 +304,38 @@ L1: genTwoAbsolute OC_LDX_IMMEDIATE, operand2+1
 :   rts
 .endproc
 
+; A variable's address held back right before (pendingAddr, at level 1 or
+; 2) merges into the assignment: assignGlobal or assignVar2 with the
+; offset and the two types, or assignStrGlobal or assignStrVar2 with the
+; offset and the value's type.
 .proc setOper
+    lda pendingAddr
+    beq NA
     lda operand1+1
+    cmp #TYPE_STRING_VAR
+    beq SV
+    lda pendingAddr
+    cmp #1
+    bne :+
+    genThree OC_JSR, RT_ASSIGNGLOBAL
+    bra :++
+:   genThree OC_JSR, RT_ASSIGNVAR2
+:   jsr writeHeldOffset
+    lda operand1+1
+    jsr genOneInstruction
+    lda operand2+1
+    jmp genOneInstruction
+SV: lda pendingAddr
+    cmp #1
+    bne :+
+    genThree OC_JSR, RT_ASSIGNSTRGLOBAL
+    bra :++
+:   genThree OC_JSR, RT_ASSIGNSTRVAR2
+:   jsr writeHeldOffset
+    lda operand2+1
+    jmp genOneInstruction
+
+NA: lda operand1+1
     cmp #TYPE_STRING_VAR
     beq :+
 

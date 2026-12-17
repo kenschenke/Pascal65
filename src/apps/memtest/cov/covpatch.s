@@ -22,6 +22,7 @@
 
 .import cov_initMemHeap, cov_heapAlloc, cov_heapFree
 .import cov_getMemHeapForBank, cov_clearMemHeap
+.import cov_getHeapStats, cov_resetHeapPeak
 .import covMap, covSize
 
 ; Replaces the address of the JMP at entry with target
@@ -45,6 +46,8 @@ fnameEnd:
     PATCH heapFree, cov_heapFree
     PATCH getMemHeapForBank, cov_getMemHeapForBank
     PATCH clearMemHeap, cov_clearMemHeap
+    PATCH getHeapStats, cov_getHeapStats
+    PATCH resetHeapPeak, cov_resetHeapPeak
 
     ; Clear the coverage map
     lda #<covMap

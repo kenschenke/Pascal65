@@ -51,7 +51,8 @@
 .export testLeakCheck, brkCatch, brkCode
 
 ; The size of the block initCompilerErrors allocates for the error messages
-ERROR_BUFFER_SIZE = numParserErrors * (MAX_ERROR_LENGTH + 1)
+; and the constants' shared types (error.inc)
+ERROR_BUFFER_SIZE = (numParserErrors + CONST_TYPE_SLOTS) * (MAX_ERROR_LENGTH + 1)
 
 CH_HOME = $13
 CH_DOWN = $11
@@ -307,8 +308,11 @@ L1: ldz #0
     bpl NX                  ; Branch if the block is free
     and #$7f
     sta leakEntry+1
+    ora leakEntry
+    beq NX                  ; A spare entry ($00 $80) has no block
 
     ; The error message buffers are never freed
+    lda leakEntry+1
     cmp #>ERROR_BUFFER_SIZE
     bne LK
     lda leakEntry

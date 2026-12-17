@@ -7,7 +7,8 @@
 ; license that can be found in the LICENSE file or at
 ; https://opensource.org/licenses/MIT
 ;
-; Parse a constant value
+; Parse a constant value. A constant's type is the one every constant of
+; its kind shares (getConstType, src/shared/hdr/consttype.s).
 
 .include "ast.inc"
 .include "asmlib.inc"
@@ -20,7 +21,7 @@
 
 .import tokenIn, getToken, parserValue, parserString, parserToken, parserType
 .import copyQuotedString, parserError
-.import tlUnaryOps
+.import tlUnaryOps, getConstType
 
 .bss
 
@@ -120,12 +121,7 @@ exprKind: .res 1
     bra L1
 :   jsr setDwordInfo
 L1: lda typeKind
-    jsr pushA
-    lda #1
-    jsr pushA
-    jsr pushQZero
-    jsr pushQZero
-    jsr typeCreate
+    jsr getConstType
     jsr setTypePtr
     lda parserType
     cmp #tyReal
@@ -211,12 +207,7 @@ L2: sta typeKind
     jsr exprCreate
     stq expr
     lda #TYPE_ADDRESS
-    jsr pushA
-    lda #1
-    jsr pushA
-    jsr pushQZero
-    jsr pushQZero
-    jsr typeCreate
+    jsr getConstType
     jsr setTypePtr
     jsr getToken
     ldq expr
@@ -244,12 +235,7 @@ L2: sta typeKind
     jsr exprCreate
     stq expr
     lda #TYPE_BOOLEAN
-    jsr pushA
-    lda #1
-    jsr pushA
-    jsr pushQZero
-    jsr pushQZero
-    jsr typeCreate
+    jsr getConstType
     jsr setTypePtr
     jsr getToken
     ldq expr
@@ -281,12 +267,7 @@ L2: sta typeKind
     sta parserValue+2
     sta parserValue+3
     lda #TYPE_CHARACTER
-    jsr pushA
-    lda #1
-    jsr pushA
-    jsr pushQZero
-    jsr pushQZero
-    jsr typeCreate
+    jsr getConstType
     jsr setTypePtr
     lda #EXPR_CHARACTER_LITERAL
     jsr pushA
@@ -302,12 +283,7 @@ L2: sta typeKind
 L1: ; String
     jsr copyQuotedString
     lda #TYPE_STRING_VAR
-    jsr pushA
-    lda #1
-    jsr pushA
-    jsr pushQZero
-    jsr pushQZero
-    jsr typeCreate
+    jsr getConstType
     jsr setTypePtr
     lda #EXPR_STRING_LITERAL
     jsr pushA

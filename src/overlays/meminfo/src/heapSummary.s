@@ -87,6 +87,8 @@ L2: ldz #1
     nop
     lda (ptr1),z
     sta intOp1
+    ora intOp1+1
+    beq L4                  ; A spare entry ($00 $80) has no block
     ldq totalAlloc
     clc
     adcq intOp1

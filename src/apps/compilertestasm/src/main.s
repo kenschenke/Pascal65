@@ -24,6 +24,9 @@ CH_LOWERCASE = 14
 .import backupZeroPage, restoreZeroPage
 .import testInit, testPass, testFail, testMemCheck, testRestoreBrk
 .import testLeakCheck
+.ifdef MEMSTATS
+.import memFail
+.endif
 
 .export failTests
 
@@ -106,6 +109,9 @@ main:
 
 ; Called when a runtime error ends the compiler
 onExit:
+.ifdef MEMSTATS
+    jsr memFail                 ; such as running out of memory
+.endif
     lda #13
     jsr CHROUT
     ; Fall through to failTests

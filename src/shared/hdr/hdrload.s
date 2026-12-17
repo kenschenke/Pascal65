@@ -23,6 +23,7 @@ HDR_FILENUM = 3
 .export loadHeader, hdrReadOpen
 
 .import hdrRecSize, hdrFieldFirst, hdrFieldNext, hdrTbl, hdrEntryPtr
+.import getConstType
 
 .data
 
@@ -275,6 +276,8 @@ HaveSize:
     cmp recSize
     bne :-
 
+    jsr shareConstType
+
     inc cur
     bne :+
     inc cur+1
@@ -290,6 +293,44 @@ Done:
 Bad:
     clc
     rts
+.endproc
+
+; If the record just read (cur, at newAddr and in ptr1) is a constant's
+; type, free it and make the index table name the type every constant of
+; its kind shares (getConstType), so the decls that point to it share it.
+; A constant's type has TYPE_FLAG_ISCONST and isn't a clone. Other types
+; with the flag (a subrange limit's, an enumeration value's) have kinds
+; getConstType refuses.
+.proc shareConstType
+    lda recKind
+    cmp #HDR_REC_TYPE
+    bne DN
+    ldz #type::flags
+    nop
+    lda (ptr1),z
+    and #TYPE_FLAG_ISCONST | TYPE_FLAG_ISCLONED
+    cmp #TYPE_FLAG_ISCONST
+    bne DN
+    ldz #type::kind
+    nop
+    lda (ptr1),z
+    jsr getConstType
+    bcc DN
+    ldq newAddr
+    jsr heapFree
+    lda cur
+    ldx cur+1
+    jsr hdrEntryPtr
+    ldx #0
+    ldz #0
+:   lda ptr4,x
+    nop
+    sta (ptr3),z
+    inz
+    inx
+    cpx #4
+    bne :-
+DN: rts
 .endproc
 
 ; Replace each record index with the record's address.

@@ -42,6 +42,11 @@
          Also adds fonts, screenblocks, and textmode libraries.
     FIX: Fix Var record field and array element passing to library routines
     NEW: The compiler and editor now support lines up to 120 characters long
+    NEW: Compiled programs are smaller: comparisons merge into the branch
+         that follows, assignments, local variables, small literals and
+         Write's widths take shorter forms, and a call pops its own
+         parameters on return. Programs have that much more room for
+         their heap. The runtime is now runtime5
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing

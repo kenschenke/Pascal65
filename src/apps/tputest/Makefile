@@ -54,7 +54,7 @@ SOURCES := $(wildcard $(SRCDIR)/*.s)
 OBJECTS := $(addsuffix .o,$(basename $(addprefix $(OBJTARGETDIR)/,$(notdir $(SOURCES)))))
 OBJECTS += $(addprefix $(OBJTARGETDIR)/,$(addsuffix .o,$(SHARED)))
 OBJECTS += $(OBJTARGETDIR)/inittpu.o $(OBJTARGETDIR)/tokenizeAndParseUnits.o
-OBJECTS += $(OBJTARGETDIR)/hdrload.o $(OBJTARGETDIR)/hdrtables.o
+OBJECTS += $(OBJTARGETDIR)/hdrload.o $(OBJTARGETDIR)/hdrtables.o $(OBJTARGETDIR)/consttype.o
 OBJECTS += $(OBJTARGETDIR)/testresult.o
 DEPENDS := $(OBJECTS:.o=.d)
 DEPFLAGS = --create-dep $(@:.o=.dep)
@@ -156,9 +156,14 @@ $(PRGFILE): $(OBJECTS)
 
 FORCE:
 
+# Sound's header from before constants shared their types (commit 3d0fc53e,
+# plans/compilermem.md phase 4): each constant has a type record of its
+# own. Test 17 loads it as sound.hdr.
+OLDSOUNDHDR = files/oldsound.hdr
+
 # Every .pas file in tests goes on the disk. The tests write their TPUs
 # to it, so it is made fresh for each run.
-$(D81FILE): $(BINFILES) $(TXTFILES)
+$(D81FILE): $(BINFILES) $(TXTFILES) $(OLDSOUNDHDR)
 	$(RM) $(D81FILE)
 	c1541 -format $(PROGRAM),8a d81 $(D81FILE) \
 	-write $(PRGFILE) tputest,prg \
@@ -173,7 +178,8 @@ $(D81FILE): $(BINFILES) $(TXTFILES)
 	$(foreach f,$(notdir $(TESTS)), \
 	-write $(PETSCIIDIR)/$(f) $(f)$(comma)seq) \
 	-write errormsgs.petscii errormsgs.txt,seq \
-	-write system.petscii system.pas,seq
+	-write system.petscii system.pas,seq \
+	-write $(OLDSOUNDHDR) sound.hdr
 
 clean:
 	$(RM) $(TXTFILES)

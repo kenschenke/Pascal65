@@ -17,8 +17,35 @@
 .export outOper
 
 .import operand1, genOneInstruction, genTwoInstruction, genThreeAddr
+.import heldCount, heldBytes, flushBytes
+
+.bss
+
+; Set if the width and precision are byte literals held back by pshOper
+; (heldBytes): the code loads them in place of popping them.
+heldWP: .res 1
+
+.code
 
 .proc outOper
+    ; Two byte literals held back right before are the width and the
+    ; precision, except for TYPE_SCALAR_BYTES and TYPE_HEAP_BYTES, which
+    ; have neither.
+    lda #0
+    sta heldWP
+    lda operand1+1
+    cmp #TYPE_SCALAR_BYTES
+    beq FL
+    cmp #TYPE_HEAP_BYTES
+    beq FL
+    lda heldCount
+    cmp #2
+    bne FL
+    sta heldWP
+    lda #0
+    sta heldCount
+FL: jsr flushBytes
+
     lda operand1+1
     cmp #TYPE_SCALAR_BYTES
     bne :+
@@ -49,8 +76,7 @@
     jsr outArray
     rts
 
-:   genThree OC_JSR, RT_POPEAX                  ; precision - ignore
-    genThree OC_JSR, RT_POPEAX                  ; width
+:   jsr popWidth
     lda operand1+1
     cmp #TYPE_STRING_LITERAL
     bne :+
@@ -63,8 +89,7 @@
 .endproc
 
 .proc outArray
-    genThree OC_JSR, RT_POPEAX                  ; precision - ignore
-    genThree OC_JSR, RT_POPEAX                  ; width
+    jsr popWidth
     genTwoImmediate OC_STA_ZEROPAGE, ZP_TMP1
     genThree OC_JSR, RT_POPEAX
     genOne OC_PHA
@@ -80,9 +105,13 @@
 .endproc
 
 .proc outReal
-    genThree OC_JSR, RT_POPEAX                  ; precision
-    genTwoImmediate OC_STA_ZEROPAGE, ZP_TMP1    ; store precision in tmp1
-    genThree OC_JSR, RT_POPEAX                  ; width
+    lda heldWP
+    beq :+
+    genTwoAbsolute OC_LDA_IMMEDIATE, heldBytes+1    ; precision
+    bra :++
+:   genThree OC_JSR, RT_POPEAX                  ; precision
+:   genTwoImmediate OC_STA_ZEROPAGE, ZP_TMP1    ; store precision in tmp1
+    jsr popWidth2
     genOne OC_PHA                               ; store width on CPU stack
     genThree OC_JSR, RT_POPTOREAL               ; put value in FPACC
     genTwoImmediate OC_LDA_ZEROPAGE, ZP_TMP1    ; load precision from tmp1
@@ -98,8 +127,7 @@
 .endproc
 
 .proc outString
-    genThree OC_JSR, RT_POPEAX                  ; precision - ignore
-    genThree OC_JSR, RT_POPEAX                  ; width
+    jsr popWidth
     genOne OC_TAX                               ; transfer width to X
     genTwoAbsolute OC_LDA_IMMEDIATE, operand1+1
     genThree OC_JSR, RT_WRITEVALUE
@@ -120,5 +148,24 @@
     genOne OC_PLA
     genThree OC_JSR, RT_PUSHEAX
     genThree OC_JSR, RT_WRITEBYTES
+    rts
+.endproc
+
+; This routine writes the code that leaves the width in A, past the
+; precision, which is ignored (popWidth), or popped already (popWidth2):
+; two pops, or a load of the width held back (heldWP).
+.proc popWidth
+    lda heldWP
+    bne popWidth2
+    genThree OC_JSR, RT_POPEAX                  ; precision - ignore
+    ; Fall through to popWidth2
+.endproc
+
+.proc popWidth2
+    lda heldWP
+    beq :+
+    genTwoAbsolute OC_LDA_IMMEDIATE, heldBytes  ; width
+    rts
+:   genThree OC_JSR, RT_POPEAX                  ; width
     rts
 .endproc

@@ -110,9 +110,9 @@ and its other variables are slots in the program's stack frame, so those
 entries are never named. No other label has a period.
 
 Every other label is local to its file: two files can use the same one
-without meaning the same place. Code generation reads a program's files
-into one object, so it gives each unit's file's local labels a scope of
-their own.
+without meaning the same place. Code generation writes each file's code
+to an object file of its own, so a label is never seen outside its
+file.
 
 ## Operands
 
@@ -246,4 +246,29 @@ The following instructions take three operands.
 |[MUL](../mne/mul)    |83       |1000 0011   |Multiply two numbers                      |
 |[PRP](../mne/prp)    |8a       |1000 1010   |Push a routine pointer                    |
 |[SUB](../mne/sub)    |82       |1000 0010   |Subtract two numbers                      |
+
+## Code Generation
+
+Code generation turns most instructions into a call to the runtime, with
+the call's operands in the bytes after the `JSR`. To keep the program
+short, it holds some instructions back and writes them together with the
+next one when the two can be one call:
+
+  - A comparison ([EQU](../mne/equ) to [GTE](../mne/gte)) followed by
+    [BIF](../mne/bif) or [BIT](../mne/bit) compares and branches without
+    pushing the Boolean. A comparison followed by [AND](../mne/and) or
+    [ORA](../mne/ora) combines its result with the Boolean under its
+    operands, and can still merge into a branch after that.
+  - A push of the address of a global variable or a routine's own
+    variable, followed by [SET](../mne/set), assigns to the variable
+    directly.
+  - The width and precision an argument to `Write` pushes, when both are
+    byte literals, are loaded by [OUT](../mne/out) rather than pushed and
+    popped.
+  - A call's [JSR](../mne/jsr), followed only by its return label, the
+    parameters' [POP](../mne/pop)s and [POF](../mne/pof), is one call
+    whose routine pops the parameters and frame when it returns.
+
+Any other instruction writes what is held first, so the program does the
+same thing either way.
 

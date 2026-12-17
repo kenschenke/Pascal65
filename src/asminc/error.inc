@@ -121,6 +121,14 @@ errPointerCopy = 88             ; a record or array assigned from and to
 errSourceLineTooLong = 89       ; more than MAX_LINE_LENGTH (linelen.inc)
 numParserErrors = 90
 
+; The block initCompilerErrors allocates holds the messages, then the
+; constants' shared types (getConstType, src/shared/hdr/consttype.s):
+; CONST_TYPE_COUNT types of 35 bytes (.sizeof(type), which consttype.s
+; checks) in CONST_TYPE_SLOTS more message slots.
+CONST_TYPE_COUNT = 11
+CONST_TYPE_SLOTS = (CONST_TYPE_COUNT * 35 + MAX_ERROR_LENGTH) / (MAX_ERROR_LENGTH + 1)
+CONST_TYPES_OFFSET = numParserErrors * (MAX_ERROR_LENGTH + 1)
+
 rteNone = 0
 rteStackOverflow = 1
 rteValueOutOfRange = 2

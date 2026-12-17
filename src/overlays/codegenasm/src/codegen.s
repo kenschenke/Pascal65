@@ -10,6 +10,7 @@
 ; genObjCode routine
 
 .include "c64.inc"
+.include "asm.inc"
 .include "asmlib.inc"
 .include "zeropage.inc"
 .include "4510macros.inc"
@@ -20,6 +21,7 @@
 .export genObjCode, deleteIfExists
 .export genThreeAddr, runtimeStackSize
 .export genOneInstruction, genTwoInstruction, incCodeOffset, calcNamePtr
+.export holdPush, flushPush
 
 .import writePrgHeader, processIcodeInstructions, prgCleanup
 .import initStringLiterals, writeStringLiterals, freeStringLiterals
@@ -53,6 +55,10 @@ codeFn2:
 .bss
 
 runtimeStackSize: .res 2
+; Set while processIcodeInstructions runs: a JSR to pushEax is held back
+; (genThreeAddr) only then
+holdPush: .res 1
+pendingPush: .res 1         ; a JSR to pushEax is held back
 delName: .res 2             ; for deleteIfExists
 unitIdx: .res 1             ; the unit whose icode file is read
 unitFn: .res 24             ; its name, then ",s,r"
@@ -77,6 +83,8 @@ objName: .res 17           ; a unit's object file: its name, then ".obj"
     lda #0
     sta unitCount               ; for badIcode, until the imports are read
     sta keyValid                ; the program's object has no key
+    sta holdPush
+    sta pendingPush
 
     ; Delete the object file and the code file if they exist
     lda #<objFilename
@@ -526,6 +534,7 @@ L1: lda unitIdx
 .endproc
 
 .proc genOneInstruction
+    jsr flushPush
     pha
     ldx #1
     jsr CHKOUT
@@ -536,6 +545,7 @@ L1: lda unitIdx
 .endproc
 
 .proc genTwoInstruction
+    jsr flushPush
     phx
     pha
     ldx #1
@@ -549,7 +559,42 @@ L1: lda unitIdx
     jmp incCodeOffset
 .endproc
 
+; A JSR to pushEax is held back while holdPush is set (in
+; processIcodeInstructions), and a JSR to popEax right after it writes
+; neither: A, X and sreg are the same without the pair. Every other byte
+; written, and processIcodeInstructions before any instruction but one
+; whose code starts with popEax (flushHeld), writes it first (flushPush).
 .proc genThreeAddr
+    pha
+    cmp #OC_JSR
+    bne NH
+    lda holdPush
+    beq NH
+    cpy #>RT_PUSHEAX
+    bne PP
+    cpx #<RT_PUSHEAX
+    bne PP
+    jsr flushPush           ; One held already
+    pla
+    lda #1
+    sta pendingPush
+    rts
+PP: cpy #>RT_POPEAX
+    bne NH
+    cpx #<RT_POPEAX
+    bne NH
+    lda pendingPush
+    beq NH
+    pla
+    lda #0
+    sta pendingPush
+    rts
+NH: jsr flushPush
+    pla
+    ; Fall through to writeThree
+.endproc
+
+.proc writeThree
     phy
     phx
     pha
@@ -564,6 +609,26 @@ L1: lda unitIdx
 
     lda #3
     jmp incCodeOffset
+.endproc
+
+; This routine writes a JSR to pushEax held back by genThreeAddr. A, X
+; and Y are kept.
+.proc flushPush
+    pha
+    lda pendingPush
+    beq DN
+    lda #0
+    sta pendingPush
+    phx
+    phy
+    lda #OC_JSR
+    ldx #<RT_PUSHEAX
+    ldy #>RT_PUSHEAX
+    jsr writeThree
+    ply
+    plx
+DN: pla
+    rts
 .endproc
 
 .proc incCodeOffset
