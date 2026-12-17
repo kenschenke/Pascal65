@@ -125,18 +125,52 @@ Begin
     DrawKeys;
 End;
 
-// Asks whether to quit and sets Quit if the answer is yes.
-Procedure AskQuit;
+// Waits for Y or N and returns True for Y. Other keys are ignored.
+Function YesNo : Boolean;
 Var
     ch : Char;
 Begin
-    ShowMessage('quit? (y/n)', ColorNote);
     Repeat
         ch := WaitKey;
     Until (ch = 'y') Or (ch = 'Y') Or (ch = 'n') Or (ch = 'N');
-    Quit := (ch = 'y') Or (ch = 'Y');
-    ShowMessage('', ColorNote);
+    YesNo := (ch = 'y') Or (ch = 'Y');
+End;
+
+// Draws the table afresh for a betting turn.
+Procedure ShowTable;
+Begin
+    DrawBoard;
+    ShowMessage('place your bets', ColorNote);
     Warned := False;
+End;
+
+// Asks in a box whether to quit, and sets Quit if the answer is yes.
+// Otherwise the table is drawn again in place of the box, with the
+// bets as they were.
+Procedure AskQuit;
+Begin
+    ShowBox('quit this game?', '', 'y: quit   n: keep playing', ColorWarn);
+    Quit := YesNo;
+    If Quit Then StopTune Else ShowTable;
+End;
+
+// Shows the game's end in a box, with the session's best bankroll,
+// and returns True to play again.
+Function PlayAgain : Boolean;
+Var
+    title : String;
+    color : Byte;
+Begin
+    If Bankroll = 0 Then Begin
+        title := 'you are broke!';
+        color := ColorWarn;
+    End Else Begin
+        title := 'game over';
+        color := ColorNote;
+    End;
+    ShowBox(title, 'best bankroll this session: ' + WriteStr(Best),
+        'play again? (y/n)', color);
+    PlayAgain := YesNo;
 End;
 
 // Plays betting turns and rolls until the player is broke or quits.
@@ -146,9 +180,7 @@ Var
 Begin
     NewGame;
     Quit := False;
-    Warned := False;
-    DrawBoard;
-    ShowMessage('place your bets', ColorNote);
+    ShowTable;
     TuneLater;
     While (Not Quit) And (Bankroll > 0) Do Begin
         ch := WaitKey;
@@ -178,16 +210,13 @@ Begin
             'q', 'Q': AskQuit;
         End;
     End;
-
-    If Bankroll = 0 Then Begin
-        ShowMessage('you are broke!  best bankroll ' + WriteStr(Best) +
-            '.  press a key', ColorWarn);
-        ch := WaitKey;
-    End;
 End;
 
 Begin
     SetUpScreen;
-    PlayGame;
+    Repeat
+        PlayGame;
+    Until Not PlayAgain;
+    StopTune;
     RestoreScreen;
 End.

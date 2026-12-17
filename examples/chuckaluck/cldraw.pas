@@ -29,6 +29,7 @@ Procedure DrawRollBets;
 Procedure DrawResult;
 Procedure DrawKeys;
 Procedure ShowMessage(msg : String; color : Byte);
+Procedure ShowBox(line1, line2, line3 : String; color : Byte);
 Procedure TumbleDice;
 Procedure SetUpScreen;
 Procedure RestoreScreen;
@@ -86,6 +87,15 @@ Const
     KeysCol = 4;
     KeysRow = 25;
 
+    // The box over the table for the quit question and the game's end.
+    // It covers the four middle number bets whole, and leaves the dice,
+    // the status and the message line in view.
+    BoxCol = 19;
+    BoxRow = 11;
+    BoxWidth = 43;
+    BoxHeight = 7;
+    BoxTextCol = 22;
+
     // Colors
     ColorTitle = 7;         // yellow
     ColorDice = 1;          // white
@@ -113,6 +123,8 @@ Const
 
     // Half the message line's width in spaces, to clear it
     HalfBlank = '                                     ';
+    // The inside of the box's width in spaces, to clear it
+    BoxBlank = '                                         ';
 
     // How long the dice tumble, in frames: each changes face every
     // TumbleStep frames, and they land at these frames, left to right
@@ -177,6 +189,24 @@ Begin
     ClearMessage;
     SetTextColor(color);
     DrawText(MessageCol, MessageRow, msg);
+End;
+
+// Draws a box over the table with three lines of text in it, the
+// first in color and the others in ColorValue. Nothing under the box
+// is kept: DrawBoard draws the table again once it goes.
+Procedure ShowBox(line1, line2, line3 : String; color : Byte);
+Var
+    row : Byte;
+Begin
+    SetAttributes(0);
+    DrawBox(BoxCol, BoxRow, BoxWidth, BoxHeight, ColorTitle);
+    For row := BoxRow + 1 To BoxRow + BoxHeight - 2 Do
+        DrawText(BoxCol + 1, row, BoxBlank);
+    SetTextColor(color);
+    DrawText(BoxTextCol, BoxRow + 2, line1);
+    SetTextColor(ColorValue);
+    DrawText(BoxTextCol, BoxRow + 3, line2);
+    DrawText(BoxTextCol, BoxRow + 4, line3);
 End;
 
 // Draws a pip at col and row.
