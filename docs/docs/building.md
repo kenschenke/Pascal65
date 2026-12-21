@@ -78,6 +78,7 @@ to disk images in `bin/mega65`:
 |------|----------|
 | `pascal65.d81` | The IDE, compiler, overlays, runtime, libraries, examples and help |
 | `hangman.d81` | The Hangman example game on its own bootable disk |
+| `chuckaluck.d81` | The Chuck-a-luck example game on its own bootable disk |
 
 ### Building One Component
 

@@ -17,6 +17,12 @@ HANGMANPRG := $(HANGMANDIR)/hangman.prg
 # The game's program and units, on the disk to compile it again
 HANGMANSRC := hangman hmgame hmsound hmdraw
 HANGMANTXT := $(addsuffix .petscii,$(HANGMANSRC))
+# The Chuck-a-luck game's own disk (see the chuckaluck target)
+CHUCKALUCKD81 := $(BINTARGETDIR)/chuckaluck.d81
+CHUCKALUCKDIR := examples/chuckaluck
+CHUCKALUCKPRG := $(CHUCKALUCKDIR)/chuckaluck.prg
+CHUCKALUCKSRC := chuckaluck clgame clsound cldraw
+CHUCKALUCKTXT := $(addsuffix .petscii,$(CHUCKALUCKSRC))
 # The disks the run and runwork targets mount on unit 9: a blank one, and
 # a work disk with its marker (see mkmarker.py)
 BLANKD81 := $(BINTARGETDIR)/blank.d81
@@ -125,7 +131,7 @@ BINFILES += $(MKHDR)
 
 TXTFILES := help.petscii title.petscii abortmsgs.petscii errormsgs.petscii runtimemsgs.petscii system.petscii screen.petscii screenblocks.petscii fonts.petscii textmode.petscii time.petscii screendemo.petscii fivedice.petscii license.petscii bubbles.petscii sprites.petscii spritemove.petscii sound.petscii sfxdemo.petscii tunedemo.petscii stereodemo.petscii net.petscii telnet.petscii
 
-all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(SCREENBLOCKSLIB) $(FONTSLIB) $(TEXTMODELIB) $(TIMELIB) $(SOUNDLIB) $(NETLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81)
+all: $(RUNTIME) editorapp compiler $(SCREENLIB) $(SCREENBLOCKSLIB) $(FONTSLIB) $(TEXTMODELIB) $(TIMELIB) $(SOUNDLIB) $(NETLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(SYSTEMLIB) $(ASMLIB) $(BINTARGETDIR) $(D81FILE) $(HANGMAND81) $(CHUCKALUCKD81)
 
 help.petscii: src/shared/help.txt
 	dos2unix < src/shared/help.txt | petcat -w2 -text -o help.petscii
@@ -392,6 +398,29 @@ $(HANGMAND81): $(HANGMANPRG) hangman-autoboot.prg $(HANGMANTXT) \
 	-write $(SOUNDLIB) sound.lib,prg \
 	$(RTWRITE)
 
+# The Chuck-a-luck game's disk, made as Hangman's is: the intro, the game
+# (compiled in the emulator and copied to examples/chuckaluck) and what
+# compiling it again needs.
+chuckaluck: $(CHUCKALUCKD81)
+
+.PHONY: chuckaluck
+
+chuckaluck-autoboot.prg: $(CHUCKALUCKDIR)/chuckaluck-autoboot.bas
+	dos2unix < $< | petcat -w65 -o chuckaluck-autoboot.prg
+
+$(CHUCKALUCKTXT): %.petscii: $(CHUCKALUCKDIR)/%.pas
+	dos2unix < $< | petcat -w2 -text -o $@
+
+$(CHUCKALUCKD81): $(CHUCKALUCKPRG) chuckaluck-autoboot.prg \
+		$(CHUCKALUCKTXT) $(SCREENLIB) $(SOUNDLIB) $(RUNTIME) | $(BINTARGETDIR)
+	c1541 -format chuckaluck,8a d81 $(CHUCKALUCKD81) \
+	-write chuckaluck-autoboot.prg autoboot.c65,prg \
+	-write $(CHUCKALUCKPRG) chuckaluck,prg \
+	$(foreach t,$(CHUCKALUCKSRC),-write $(t).petscii $(t).pas,seq) \
+	-write $(SCREENLIB) screen.lib,prg \
+	-write $(SOUNDLIB) sound.lib,prg \
+	$(RTWRITE)
+
 # Builds just mkhdr and its standalone disk image. mkhdr is also on the main
 # disk, which holds the tokenizer, parser, and library sources it needs. Run it
 # on the emulator for each library unit, then copy the .hdr files to src/lib/hdr.
@@ -409,6 +438,7 @@ clean:
 	$(RM) $(D81FILE)
 	$(RM) $(BLANKD81) $(WORKD81) $(WORKMARKER)
 	$(RM) $(HANGMAND81) hangman-autoboot.prg $(HANGMANTXT) words.petscii
+	$(RM) $(CHUCKALUCKD81) chuckaluck-autoboot.prg $(CHUCKALUCKTXT)
 
 RUNDEPS = $(RUNTIME) editorapp compiler $(SYSTEMLIB) $(SCREENLIB) $(ASMLIB) $(SPRITESLIB) $(SPRITEMOVELIB) $(BINTARGETDIR) $(D81FILE)
 

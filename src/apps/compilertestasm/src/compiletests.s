@@ -117,6 +117,7 @@ strSfxDemo: .asciiz "sfxdemo"
 strTuneDemo: .asciiz "tunedemo"
 strStereoDemo: .asciiz "stereodemo"
 strHangman: .asciiz "hangman"
+strChuckALuck: .asciiz "chuckaluck"
 strManyConsts: .asciiz "manyconsts"
 strUnitConsts: .asciiz "unitconsts"
 strLongLine: .asciiz "longline"
@@ -504,6 +505,11 @@ compileOnlyTests:
     ; and three units, which runCompiler compiles to TPUs first. Set 3's
     ; disk has no room for them.
     .byte .lobyte(strHangman), .hibyte(strHangman)
+.endif
+.if TESTSET = 0 || TESTSET = 8
+    ; The Chuck-a-luck game, with the Screen and Sound libraries: a
+    ; program and three units, as Hangman is
+    .byte .lobyte(strChuckALuck), .hibyte(strChuckALuck)
 .endif
 .if TESTSET = 5
     ; The telnet example, with the Net library

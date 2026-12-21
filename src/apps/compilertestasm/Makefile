@@ -233,7 +233,7 @@ endif
 SRCWRITE =$(foreach t,$(COMMONPAS), \
 	-write $(PETSCIIDIR)/$(t).pas $(t).pas$(comma)seq) \
 	$(SET1WRITE) $(SET3WRITE) $(OVLWRITE) $(ASSIGNWRITE) \
-	$(HANGMANWRITE) $(CONSTWRITE) $(MEMWRITE)
+	$(HANGMANWRITE) $(CHUCKALUCKWRITE) $(CONSTWRITE) $(MEMWRITE)
 # A work set's sources are on the work disk, with wdsearch's unit, and
 # the system disk has the other wdunit.pas, which must not be found
 ifdef WORKSET
@@ -282,6 +282,10 @@ FONTWRITE = -write $(FONTSLIB) fonts.lib,prg \
 	-write $(PETSCIIDIR)/tmodetest2.pas tmodetest2.pas,seq \
 	-write $(PETSCIIDIR)/tmodeclean.pas tmodeclean.pas,seq
 FONTFILES = $(FONTSLIB) $(TEXTMODELIB) $(SCREENBLOCKSLIB)
+# Chuck-a-luck (a program and three units) is compiled in set 8, whose
+# disk has room for its TPUs and objects
+CHUCKALUCKWRITE = $(foreach t,$(CHUCKALUCKSRC), \
+	-write $(t).petscii $(t).pas$(comma)seq)
 endif
 DEMOLIB = ../../lib/demolib/bin/$(TARGET)/demolib
 DEMOLIB2 = ../../lib/demolib/bin/$(TARGET)/demolib2
@@ -316,6 +320,10 @@ STEREODEMOPAS = ../../../examples/stereodemo.pas
 HANGMANDIR = ../../../examples/hangman
 HANGMANSRC = hangman hmgame hmsound hmdraw
 HANGMANTXT = $(addsuffix .petscii,$(HANGMANSRC))
+# The Chuck-a-luck game: its program and the units it uses
+CHUCKALUCKDIR = ../../../examples/chuckaluck
+CHUCKALUCKSRC = chuckaluck clgame clsound cldraw
+CHUCKALUCKTXT = $(addsuffix .petscii,$(CHUCKALUCKSRC))
 
 BINFILES += $(TOKENIZER)
 BINFILES += $(PARSER)
@@ -389,6 +397,7 @@ TXTFILES += sfxdemo.petscii
 TXTFILES += tunedemo.petscii
 TXTFILES += stereodemo.petscii
 TXTFILES += $(HANGMANTXT)
+TXTFILES += $(CHUCKALUCKTXT)
 TXTFILES += sound.petscii
 
 TESTS := $(wildcard $(TESTSDIR)/*.pas)
@@ -435,6 +444,9 @@ stereodemo.petscii: $(STEREODEMOPAS)
 # Compiled, but not run, to check the game still fits with Screen and
 # Sound. Its units are compiled to TPUs first, as a program's are.
 $(HANGMANTXT): %.petscii: $(HANGMANDIR)/%.pas
+	dos2unix < $< | petcat -w2 -text -o $@
+
+$(CHUCKALUCKTXT): %.petscii: $(CHUCKALUCKDIR)/%.pas
 	dos2unix < $< | petcat -w2 -text -o $@
 
 $(BINDIR):
