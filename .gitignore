@@ -4,4 +4,5 @@ xref1/*
 .vscode/*
 *.petscii
 /hangman-autoboot.prg
+/chuckaluck-autoboot.prg
 plans/*
