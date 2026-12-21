@@ -86,7 +86,8 @@ CH_DELETE_SOL = $80
 CH_DELETE_EOL = $82
 CH_25_ROWS = $83
 CH_50_ROWS = $84
-CH_ESC_LAST = $84
+CH_40_COLS = $85
+CH_ESC_LAST = $85
 
 ; In an editortest key script, BLINK_FRAMES frames pass while editorWaitKey
 ; waits (keybuf.s). The test build only; no test types the key it is.

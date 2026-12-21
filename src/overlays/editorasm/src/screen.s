@@ -61,6 +61,7 @@ cursorHL: .res 1            ; Non-zero if the cursor is on it
     sta pagerows
     dec screenrows
 
+    ldx screencols
     jsr setupScreenCols
 
     ; Initialize rowPtrs
@@ -478,16 +479,30 @@ L1: nop
 ; line itself is stale until the buffer is closed. When colOff changes,
 ; the buffer is closed and every row is drawn again from the file. The
 ; next key that edits the line opens the buffer again.
+;
+; A colOff past the most it can be (a line scrolled at 40 columns, then
+; the screen made 80 wide) is taken as that most, so it is brought back.
 .proc editorHScroll
+    ; The most colOff can be in tmp4
+    lda #MAX_LINE_LENGTH+1
+    sec
+    sbc screencols
+    bcs :+
+    lda #0
+:   sta tmp4
     ldz #EDITFILE::colOff
     nop
     lda (currentFile),z
     sta tmp2                        ; colOff in tmp2
+    cmp tmp4
+    bcc :+
+    lda tmp4                        ; At most tmp4
+:   sta tmp1                        ; The colOff to scroll from in tmp1
     ldz #EDITFILE::cx
     nop
     lda (currentFile),z
     sta tmp3                        ; cx in tmp3
-    cmp tmp2
+    cmp tmp1
     bcs RT                          ; Branch if cx >= colOff
     ; Left of the screen: colOff = cx - HSCROLL_STEP, or 0
     sec
@@ -495,20 +510,16 @@ L1: nop
     bcs ST
     lda #0
     bra ST
-RT: lda tmp2
+RT: lda tmp1
     clc
     adc screencols
     cmp tmp3
     beq :+                          ; Branch if cx = colOff + screencols
-    bcs DN                          ; Branch if cx < colOff + screencols
-    ; Right of the screen: the most colOff can be
-:   lda #MAX_LINE_LENGTH+1
-    sec
-    sbc screencols
-    bcs :+
-    lda #0
-:   sta tmp4
-    ; colOff = cx - screencols + 1 + HSCROLL_STEP, but at most tmp4.
+    bcc :+                          ; Branch if cx > colOff + screencols
+    lda tmp1                        ; On the screen: colOff, kept in range
+    bra ST
+    ; Right of the screen
+:   ; colOff = cx - screencols + 1 + HSCROLL_STEP, but at most tmp4.
     ; cx is at least screencols here, so this doesn't go below 0.
     lda tmp3
     clc
@@ -1229,9 +1240,14 @@ L4: tax
     rts
 .endproc
 
-; rows in Y
+; Columns in X, rows in Y. Sends the KERNAL editor the Esc command for the
+; mode: Esc 4 for 40 by 25, Esc 8 for 80 by 25 and Esc 5 for 80 by 50.
 .proc setupScreenCols
-    cpy #25
+    cpx #40
+    bne :+
+    ldx #'4'            ; 40 columns
+    bra L2
+:   cpy #25
     beq L1
     ldx #'5'            ; 50 rows
     bra L2

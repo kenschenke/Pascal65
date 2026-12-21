@@ -59,8 +59,6 @@ PHASE_EDIT = 0              ; Running the editor
 PHASE_CHECK = 1             ; Checking the file
 PHASE_CLEANUP = 2           ; Freeing the files (editorTestCleanup)
 
-SCREEN_COLS = 80
-
 .bss
 
 testNum: .res 1
@@ -131,7 +129,7 @@ msgCompileFn: .asciiz "compile filename"
 msgBuildPtr: .asciiz "build result pointer"
 msgBuild: .asciiz "build result byte"
 msgBadCheck: .asciiz "unknown check"
-msgLoads: .asciiz "edscreens loads"
+msgState: .asciiz "editor state"
 strRead: .asciiz ",s,r"
 
 ; The checks after a test's lines (see CHK_* in tests.inc)
@@ -139,6 +137,7 @@ checkProcs:
     .addr checkByte, checkWord, checkHL, checkName, checkFiles
     .addr checkScreen, checkDisk, checkNotOnDisk, checkLoop
     .addr checkCompileFn, checkLine, checkBuild, checkAttr, checkLoads
+    .addr checkCols
 
 .segment "ENTRY"
 
@@ -994,38 +993,27 @@ FL: lda #<msgAttr
 
 ; Reads a row and column from the checks. Points ptr4 at that place on the
 ; screen, which the VIC has at $0800 with 25 rows and $40800 with 50 (see
-; calcRowPtrs), and leaves row * 80 + column in tmp3/tmp4 and the column
-; in attrCol.
+; calcRowPtrs), and leaves row * width + column in tmp3/tmp4 and the column
+; in attrCol. The width is the VIC's line step ($D058), 80 or 40 (Esc 4),
+; so the checks read the screen as it is shown.
 .proc screenAddr
-    ; ptr4 = row * 80 (64 + 16) + column
-    jsr getChk
-    sta ptr4
+    ; ptr4 = row * width + column
     lda #0
-    sta ptr4+1
-    asl ptr4                ; * 16
-    rol ptr4+1
-    asl ptr4
-    rol ptr4+1
-    asl ptr4
-    rol ptr4+1
-    asl ptr4
-    rol ptr4+1
-    lda ptr4                ; Keep row * 16
-    sta tmp1
-    lda ptr4+1
-    sta tmp2
-    asl ptr4                ; * 64
-    rol ptr4+1
-    asl ptr4
-    rol ptr4+1
-    clc
-    lda ptr4
-    adc tmp1
     sta ptr4
-    lda ptr4+1
-    adc tmp2
     sta ptr4+1
     jsr getChk
+    tax
+    beq C
+:   clc
+    lda ptr4
+    adc $d058
+    sta ptr4
+    lda ptr4+1
+    adc $d059
+    sta ptr4+1
+    dex
+    bne :-
+C:  jsr getChk
     sta attrCol
     clc
     adc ptr4
@@ -1175,11 +1163,24 @@ OK: clc
 ; CHK_LOADS: the times the overlay loaded edscreens (the fifth address in
 ; its state table)
 .proc checkLoads
+    ldy #8
+    bra checkStateByte
+.endproc
+
+; CHK_COLS: the number of screen columns (screencols, the sixth address
+; in the overlay's state table)
+.proc checkCols
+    ldy #10
+    ; Fall through to checkStateByte
+.endproc
+
+; Checks the byte at the address at offset Y in the overlay's state table
+; against the check's byte. A failure names the check by its number.
+.proc checkStateByte
     jsr zeroFail
     jsr editorTestState
     sta ptr4
     stx ptr4+1
-    ldy #8
     lda (ptr4),y
     tax
     iny
@@ -1193,8 +1194,8 @@ OK: clc
     sta failExp
     jsr cmpFail
     beq OK
-    lda #<msgLoads
-    ldx #>msgLoads
+    lda #<msgState
+    ldx #>msgState
     jmp failValue
 OK: clc
     rts

@@ -78,7 +78,8 @@ CHK_LINE = 11               ; .byte line, .asciiz text
 CHK_BUILD = 12              ; .word offset in BUILDRESULT, .byte value
 CHK_ATTR = 13               ; .byte row, column, count, reversed, color
 CHK_LOADS = 14              ; .byte times edscreens was loaded (edscreens.s)
-CHK_LAST = 14
+CHK_COLS = 15               ; .byte the number of screen columns (screencols)
+CHK_LAST = 15
 
 ; The colors of the theme the tests give the editor (ctx in main.s)
 COLOR_KEYWORD = 1           ; SYNTAXHL_KEYWORD
@@ -241,6 +242,11 @@ nm: .asciiz name
 ; overlay) into its window since this test's editorRun began
 .macro CHKLOADS count
     .byte CHK_LOADS, count
+.endmacro
+
+; The number of columns the editor's screen has (Esc 4 makes it 40)
+.macro CHKCOLS count
+    .byte CHK_COLS, count
 .endmacro
 
 ; A byte of the build result the overlay was given

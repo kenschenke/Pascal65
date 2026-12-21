@@ -255,6 +255,9 @@ L2: ldz #EDITFILE::nextFile
 :   cmp #CH_50_ROWS
     bne :+
     jmp editorHandle50Rows
+:   cmp #CH_40_COLS
+    bne :+
+    jmp editorHandle40Cols
     ; Stepping through the build's errors works with no file open too
 :   cmp #CH_F11
     bne :+
@@ -679,13 +682,28 @@ L2: lda loopCode
     bra editorChangeScreenSize
 .endproc
 
+; The KERNAL has no 40 by 50 mode, so 40 columns is always 25 rows
+.proc editorHandle40Cols
+    ldx #40
+    ldy #25
+    bra editorChangeScreenSize
+.endproc
+
 .proc editorHandle50Rows
     ldx #DEFAULT_COLS
     ldy #50
     ; Fall through to editorChangeScreenSize
 .endproc
 
+; Columns in X, rows in Y. The edit buffer is closed, so every row is drawn
+; from the file. A colOff past the new width's limit is brought back by
+; the next editorScroll (editorHScroll).
 .proc editorChangeScreenSize
+    phx
+    phy
+    jsr closeEditBuf        ; Does nothing if no buffer is open
+    ply
+    plx
     jsr setupScreen
     jsr clearScreen
     jsr editorSetAllRowsDirty

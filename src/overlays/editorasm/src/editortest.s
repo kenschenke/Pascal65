@@ -34,7 +34,7 @@
 .export editorTestSP, editorTestPascal, editorTestState
 
 .import closeEditBuf, fileFree, firstFile, titleScreen, clipboard
-.import fixAlphaCase, screenrows, buildResultPtr, screensLoads
+.import fixAlphaCase, screenrows, buildResultPtr, screensLoads, screencols
 
 INPUTBUFLEN = 20            ; As getline has it
 
@@ -53,6 +53,7 @@ stateTable:
     .addr screenrows        ; .byte: the number of text rows
     .addr buildResultPtr    ; .word: the build result editorRun was given
     .addr screensLoads      ; .byte: edscreens loads since editorRun
+    .addr screencols        ; .byte: the number of screen columns
 
 .code
 

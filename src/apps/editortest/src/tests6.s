@@ -23,7 +23,7 @@
 tests:
     .addr noBuild, success, failed, longEntry, noLine, noFile
     .addr noBuild50, failed50, entry50, back25, fileScreen, dirScreen
-    .addr longMsg, scroll50
+    .addr longMsg, scroll50, to40Scrolled, to80Scrolled, select40
     .addr 0
 
 ; The key scripts
@@ -63,6 +63,24 @@ keysDirScreen:
 keysScroll50:
     OPENFILE 7
     .byte ESC, "5", CTRL_K, BS, BS, 0
+
+; Scrolled at 80 columns (colOff 41), then 40 (Esc 4): colOff moves to 81,
+; the most it can be at 40 (121 - 40)
+keysTo40Scrolled:
+    OPENFILE 7
+    .byte CTRL_K, ESC, "4", 0
+
+; Scrolled at 40 columns (colOff 81), then 80: colOff comes back to 41
+; (editorHScroll)
+keysTo80Scrolled:
+    OPENFILE 7
+    .byte ESC, "4", CTRL_K, ESC, "8", 0
+
+; A selection at 40 columns reverses the characters from colOff to the
+; line's end (tests2.s does the same at 80)
+keysSelect40:
+    OPENFILE 7
+    .byte ESC, "4", DOWN, SELECT, LEFT, 0
 
 ; The tests
 
@@ -181,6 +199,32 @@ scroll50:
     CHKSCREEN 0, 70, "1234567   "
     CHKATTR 0, 77, 1, 1, COLOR_CURSOR
     CHKSCREEN 1, 0, "    "
+    ENDTEST
+
+; Characters 81 to 119 are in columns 0 to 38, and the cursor in 39
+to40Scrolled:
+    TEST "80 to 40 scrolled", keysTo40Scrolled, F_SKIPLINES, 120, 0, 2, 0
+    CHKCOLS 40
+    CHKBYTE EDITFILE::colOff, 81
+    CHKSCREEN 0, 0, "1234567890"
+    CHKATTR 0, 39, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+to80Scrolled:
+    TEST "40 to 80 scrolled", keysTo80Scrolled, F_SKIPLINES, 120, 0, 2, 0
+    CHKCOLS 80
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 0, "1234567890"
+    CHKATTR 0, 79, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+select40:
+    TEST "selection at 40", keysSelect40, F_SKIPLINES, 120, 0, 2, 0
+    CHKBYTE EDITFILE::inSelection, 1
+    CHKBYTE EDITFILE::colOff, 81
+    CHKATTR 0, 0, 39, 1, COLOR_UI
+    CHKATTR 0, 39, 1, 1, COLOR_CURSOR
+    CHKATTR 1, 0, 40, 0, COLOR_UI
     ENDTEST
 
 ; The build results

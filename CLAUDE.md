@@ -216,11 +216,17 @@ line's first column on the screen. `editorHScroll` (`screen.s`, from
 `editorScroll`) moves it when the cursor leaves the screen,
 `HSCROLL_STEP` (`editor.inc`) past the edge, but never past
 `MAX_LINE_LENGTH + 1 - screencols`, the most the cursor needs (41 at 80
-columns): from 0 it steps to 17, 34, then 41. When it moves, the edit
+columns, 81 at 40): from 0 it steps to 17, 34, then 41. A `colOff` past
+that (scrolled at 40 columns, then Esc 8 or Esc 5) is taken as the most,
+so it comes back. Esc 4 (`CH_40_COLS`) is 40 by 25
+(`plans/editor40col.md`); a mode change closes the edit buffer. The
+screen checks step rows by the VIC's line step ($D058, `screenAddr` in
+`main.s`), so they read a 40-column screen as shown, and `CHK_COLS`
+checks `screencols`, the state table's sixth entry. When it moves, the edit
 buffer is closed and every row drawn again from the file. Every drawing
 routine (`editorDrawRows`, `renderBuffer`, `editorHighlightSelection`,
 `renderCursor`) starts at `colOff`. The tests (`tests2.s`, `tests4.s`,
-`tests6.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s first line
+`tests5.s`, `tests6.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s first line
 (`OPENFILE 7`), 130 characters cut to a full 120. `editBuf` has a byte
 for a full line's zero. The test programs are near $3B00: a full line
 in a key script and again in a test's lines is 240 bytes, so `typeLong`
