@@ -32,6 +32,7 @@ STATUSROW = 22              ; The status bar, with 25 rows
 
 tests:
     .addr work40, sys40, work40to80, msg40, cut40
+    .addr dir40, dirSys40
     .addr workOpen, sysOpen, sysNoEdit, sysNoScratch, dirBack, helpNoBuild
     .addr sysBuild, sysBuildRestore, sysSaveAs, sysState, sysStateRestore
     .addr wdSwitch, wdKeep, wdDrop, wdNoFile, wdDir, wdDirNoFile
@@ -60,10 +61,19 @@ keysWork40To80:
 keysMsg40:
     .byte ESC, "4", 0
 
-; The file screen's prompt is cut at the screen's width
+; The file screen's prompt has its 40-column form
 keysCut40:
     NEWFILE
     .byte "a", ESC, "4", BACK, 0
+
+; The directory screen at 40 columns (see tests10.s) with a work disk: its
+; one file, and D in the prompts. The script ends in it, and
+; editorTestCleanup frees its list.
+keysDir40:
+    .byte ESC, "4", F1, 0
+
+keysDirSys40:
+    .byte ESC, "4", F1, "d", 0
 
 keysWorkOpen:
     OPENFILE 0
@@ -193,9 +203,26 @@ msg40:
     ENDTEST
 
 cut40:
-    TEST "message cut at 40", keysCut40, F_TWODISK, 1, 0, 0, 1
+    TEST "file screen prompt at 40", keysCut40, F_TWODISK, 1, 0, 0, 1
     .asciiz "a"
-    CHKSCREEN 24, 0, "O=Open, S=Save, A=Save As, N=New, C=Clos"
+    CHKSCREEN 24, 0, "O:Open S:Save A:As N:New C:Close "
+    CHKSCREEN 24, 34, ":Back      "
+    ENDTEST
+
+dir40:
+    TEST "dir screen at 40", keysDir40, F_TWODISK|F_NOFILE, 0, 0, 0, 0
+    CHKSCREEN 1, 11, "hello.txt         seq    "
+    CHKBOX 19, 2
+    .byte BX_V, "  1 file found on the work disk  ", BX_V, 0
+    CHKSCREEN 23, 0, "    Q:SEQ only *:All D:System disk      "
+    ENDTEST
+
+; D lists the system disk, and its prompt is D:Work disk
+dirSys40:
+    TEST "system dir at 40", keysDirSys40, F_TWODISK|F_NOFILE, 0, 0, 0, 0
+    CHKBOX 19, 2
+    .byte BX_V, "48 files found on the system disk", BX_V, 0
+    CHKSCREEN 23, 0, "    Q:SEQ only *:All D:Work disk        "
     ENDTEST
 
 workOpen:

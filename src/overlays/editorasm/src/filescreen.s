@@ -16,14 +16,15 @@
 
 FILES_PER_PAGE = 9
 
-.export showFileScreen
+.export showFileScreen, setScrLayout
+.export dsLeft, dsRight, dsWidth, dsCentre, dsPanes
 
 .import editorSetStatusMsg, editorRefreshScreen, editorReadKey, editorSetDefaultStatusMessage
-.import showDirScreen, editorNewFile, drawHorizLine, rowPtrs, clearScreen, renderCursor
+.import showDirScreen, editorNewFile, clearScreen, renderCursor, drawPromptText
 .import petsciiToScreenCode, firstFile, editorSetAllRowsDirty, setScreenColorToForeground
 .import updateStatusBarFilename, anyDirtyRows, fileClose, editorHandleFileSave
 .import editorHandleFileSaveAs, calcScreenPtr, pagerows, clearRowColor
-.import closeEditBuf, editorHandleWorkDisk
+.import closeEditBuf, editorHandleWorkDisk, screencols
 
 .bss
 
@@ -32,15 +33,40 @@ fileRangeLow: .res 1
 fileRangeHigh: .res 1
 intBuf: .res 7
 
+; The two screens' columns at this width (setScrLayout): one entry of
+; scrLayout. The file screen's box and the directory screen's panes are
+; narrower at 40 columns, and the directory screen has one pane.
+fsLeft: .res 1              ; The box's left edge
+fsRight: .res 1             ; Its right edge
+fsWidth: .res 1             ; The columns between them
+fsList: .res 1              ; A file's "*", then its number two after it
+fsHeader: .res 1            ; The header's column
+fsCount: .res 1             ; "n files open"
+dsLeft: .res 1              ; The left pane's left edge
+dsRight: .res 1             ; The right edge of the last pane
+dsWidth: .res 1             ; The columns between them
+dsCentre: .res 1            ; The status row's centre
+dsPanes: .res 1             ; The panes: 2, or 1 at 40 columns
+LAYOUT_SIZE = 11
+
 .segment "SCRDATA"
 
 fileScreenPrompt: .byte "O=Open, S=Save, A=Save As, N=New, C=Close, M=Active, $=Dir, "
     .byte "W=Work disk, ", $5f, "=Back", $0
 .assert * - fileScreenPrompt <= DEFAULT_COLS, error, "statusmsg holds 79"
+; The rest are in the help file
+fileScreenPrompt40: .byte "O:Open S:Save A:As N:New C:Close ", $5f, ":Back", $0
+.assert * - fileScreenPrompt40 <= 41, error, "the prompt is wider than 40"
+; In the order of the BSS from fsLeft, at 80 columns and then 40
+scrLayout:
+    .byte 4, 74, 69, 7, 24, 32, 4, 72, 67, 38, 2
+    .byte 2, 37, 34, 3, 5, 13, 2, 36, 33, 19, 1
+.assert * - scrLayout = LAYOUT_SIZE * 2, error, "scrLayout's entries"
 fileScreenHeader: .asciiz "Open Files (* = Current File)"
 footerPrompt1: .asciiz "Type number to switch to file"
 footerPrompt2: .byte $5f, "  Return to Editor", $0
 filePrompt: .asciiz "file"
+sOpenPrompt: .byte "s"      ; "s open", or " open" for one file
 openPrompt: .asciiz " open"
 noFilesOpen: .asciiz "No files open"
 noFilename: .asciiz "No filename"
@@ -53,9 +79,15 @@ modifiedStr: .asciiz " (modified)"
 
 .proc showFileScreen
     jsr closeEditBuf        ; The current file may change
+    jsr setScrLayout
     lda #<fileScreenPrompt
     ldx #>fileScreenPrompt
-    jsr editorSetStatusMsg
+    ldy dsPanes
+    dey
+    bne :+                  ; Branch at 80 columns
+    lda #<fileScreenPrompt40
+    ldx #>fileScreenPrompt40
+:   jsr editorSetStatusMsg
     jsr editorRefreshScreen
 L1: jsr editorReadKey
     cmp #CH_BACKARROW
@@ -98,98 +130,51 @@ L1: jsr editorReadKey
 .proc showActiveFiles
     jsr renderFileScreenOutline
     jsr countActiveFiles
-    sta fileCount               ; Save count for later
-    lda fileCount
-    sta intOp1
-    lda #0
-    sta intOp1+1
-    lda #<intBuf
-    ldx #>intBuf
-    jsr writeInt16              ; Convert count to PETSCII
     ; Set the low and high file for the first page
     lda #1
     sta fileRangeLow
     lda #FILES_PER_PAGE
-    sta fileRangeHigh
     cmp fileCount
     bcc :+
     lda fileCount
-    sta fileRangeHigh
-:   lda pagerows
+:   sta fileRangeHigh
+    ; "n files open" in the box's last row
+    lda pagerows
     sec
     sbc #9
     tay
-    jsr calcScreenPtr
+    ldz fsCount
     lda fileCount               ; Any files open?
     bne L0                      ; Branch if so
-    ldx #0
-    ldz #32
-:   lda noFilesOpen,x
-    beq L1
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr4),z
+    jsr calcScreenPtr
+    lda #<noFilesOpen
+    ldx #>noFilesOpen
+    jsr drawPromptText
+    bra L1
+L0: jsr fsNumAt
     inz
-    inx
-    bne :-
-L0: ldz #32                     ; Write count to screen
-    ldx #0
-:   lda intBuf,x
-    beq :+                      ; Branch if end of count string
-    nop
-    sta (ptr4),z
-    inx
-    inz
-    bne :-
-:   inz
-    ; Write the word "file"
-    ldx #0
-:   lda filePrompt,x
-    beq :+
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr4),z
-    inx
-    inz
-    bne :-
-    ; Add an "s" if count is != 1
-:   lda fileCount
-    cmp #1
-    beq :+                      ; Branch if count != 1
-    lda #'s'
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr4),z
-    inz
-:   ldx #0
-:   lda openPrompt,x
-    beq :+
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr4),z
-    inx
-    inz
-    bne :-
+    lda #<filePrompt
+    ldx #>filePrompt
+    jsr drawPromptText
+    lda #<openPrompt
+    ldx #>openPrompt
+    ldy fileCount
+    dey
+    beq :+                      ; Branch if one file
+    lda #<sOpenPrompt
+    ldx #>sOpenPrompt
+:   jsr drawPromptText
     ; If there are more files than will fit on the one page,
     ; show pagination prompts as well
-:   lda fileCount
+    lda fileCount
     cmp #FILES_PER_PAGE+1
     bcc L1
     lda pagerows
     sec
     sbc #4
-    tay
-    jsr calcScreenPtr
-    ldx #0
-    ldz #3
-:   lda arrowsPrompt,x
-    beq L1
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr4),z
-    inx
-    inz
-    bne :-
+    ldx #<arrowsPrompt
+    ldy #>arrowsPrompt
+    jsr fsFooter
 L1: jsr showFilePage
 L2: jsr editorReadKey
     cmp #CH_CURS_RIGHT
@@ -303,25 +288,23 @@ L1: ldq ptr1
     rts
 .endproc
 
-; This routine clears the file area
+; This routine clears the file area: the box's rows from the 4th
 .proc clearFileArea
-    lda #4                      ; Start clearing at the 4th row
-    sta tmp1                    ; tmp1 is row number
-    tax
-    lda #FILES_PER_PAGE
-    sta tmp2                    ; tmp2 counts the number of rows to clear
-L1: ldy tmp1
+    ldy #4
+L1: phy
     jsr calcScreenPtr
-    ldx #30                     ; clear 30 columns
-    ldz #5                      ; start in 5th column
+    ldx fsWidth                 ; clear inside the box
+    ldz fsLeft
+    inz
     lda #' '
 L2: nop
     sta (ptr4),z
     inz
     dex
     bne L2
-    inc tmp1
-    dec tmp2
+    ply
+    iny
+    cpy #4+FILES_PER_PAGE
     bne L1
     rts
 .endproc
@@ -331,77 +314,25 @@ L2: nop
     jsr clearFileArea
     lda fileCount
     cmp #FILES_PER_PAGE+1
-    bcs :+                      ; Branch if count <= FILES_PER_PAGE
-    jmp L0
-:   lda pagerows
+    bcc L0                      ; Branch if count <= FILES_PER_PAGE
+    ; "Showing files 1 - 9"
+    lda pagerows
     sec
     sbc #5
-    tay
-    jsr calcScreenPtr
-    ldx #0
-    ldz #3
-:   lda showingFilesPrompt,x
-    beq :+
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr4),z
-    inx
-    inz
-    bne :-
-:   ; Show low and high file numbers
-    phz                         ; Save the Y index on the stack
+    sta tmp4                    ; tmp4 is the row (writeInt16 keeps it)
+    ldx #<showingFilesPrompt
+    ldy #>showingFilesPrompt
+    jsr fsFooter
     lda fileRangeLow
-    sta intOp1
-    lda #0
-    sta intOp1+1
-    lda #<intBuf
-    ldx #>intBuf
-    jsr writeInt16
-    lda pagerows
-    sec
-    sbc #5
-    tay
-    jsr calcScreenPtr
-    ldx #0
-    plz
-:   lda intBuf,x
-    beq :+
-    nop
-    sta (ptr4),z
-    inz
-    inx
-    bne :-
-:   ldx #0
-:   lda dashPrompt,x
-    beq :+
-    nop
-    sta (ptr4),z
-    inx
-    inz
-    bne :-
-:   lda fileRangeHigh
-    sta intOp1
-    lda #0
-    sta intOp1+1
-    phz
-    lda #<intBuf
-    ldx #>intBuf
-    jsr writeInt16
-    lda pagerows
-    sec
-    sbc #5
-    tay
-    jsr calcScreenPtr
-    ldx #0
-    plz
-:   lda intBuf,x
-    beq :+
-    nop
-    sta (ptr4),z
-    inz
-    inx
-    bne :-
-:   ; Clear a few extra spaces on the row
+    ldy tmp4
+    jsr fsNumAt
+    lda #<dashPrompt
+    ldx #>dashPrompt
+    jsr drawPromptText
+    lda fileRangeHigh
+    ldy tmp4
+    jsr fsNumAt
+    ; Clear a few extra spaces on the row
     ldx #5
     lda #' '
 :   nop
@@ -412,40 +343,34 @@ L2: nop
 
 L0: ; Set ptr1 to the first file on the current page
     jsr getFirstFileForPage
-    lda #16                      ; Start at 4th row of screen
-    sta tmp2                    ; tmp2 is index into rowPtrs
+    lda #4                      ; Start at 4th row of screen
+    sta tmp2                    ; tmp2 is the row
     lda #1
     sta tmp1                    ; tmp1 is file counter for current page
 L1: ldq ptr1
     jsr isQZero
-    bne :+
-    jmp DN
-:   ldx tmp2
-    lda rowPtrs,x
-    sta ptr2                    ; ptr2 is pointer to current row in screen RAM
-    lda rowPtrs+1,x
-    sta ptr2+1
-    lda rowPtrs+2,x
-    sta ptr2+2
-    lda rowPtrs+3,x
-    sta ptr2+3
+    lbeq DN
+    ldy tmp2
+    jsr calcScreenPtr           ; ptr4 is the row in screen RAM
     ldq currentFile
     cpq ptr1
     bne L2
-    ldz #7
+    ldz fsList
     lda #'*'
     nop
-    sta (ptr2),z
-L2: ldz #9
+    sta (ptr4),z
+L2: ldz fsList
+    inz
+    inz
     lda tmp1
     clc
     adc #'0'
     nop
-    sta (ptr2),z
+    sta (ptr4),z
     inz
     lda #':'
     nop
-    sta (ptr2),z
+    sta (ptr4),z
     inz
     inz
     stz tmp4                ; screen column index in tmp4
@@ -456,16 +381,11 @@ L2: ldz #9
     lda (ptr1),z
     bne L3                  ; Branch if filename is not empty
     ldz tmp4
-    ldx #0
-:   lda noFilename,x
-    beq L4
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr2),z
-    inx
-    inz
-    inc tmp4
-    bne :-
+    lda #<noFilename
+    ldx #>noFilename
+    jsr drawPromptText
+    stz tmp4
+    bra L4
 L3: ldz tmp3
     nop
     lda (ptr1),z
@@ -473,7 +393,7 @@ L3: ldz tmp3
     jsr petsciiToScreenCode
     ldz tmp4
     nop
-    sta (ptr2),z
+    sta (ptr4),z
     inc tmp3
     inc tmp4
     bne L3
@@ -482,15 +402,9 @@ L4: ldz #EDITFILE::dirty
     lda (ptr1),z
     beq L5
     ldz tmp4
-    ldx #0
-:   lda modifiedStr,x
-    beq L5
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr2),z
-    inz
-    inx
-    bne :-
+    lda #<modifiedStr
+    ldx #>modifiedStr
+    jsr drawPromptText
 L5: inc tmp1
     lda tmp1
     cmp #FILES_PER_PAGE+1
@@ -501,12 +415,41 @@ L5: inc tmp1
     nop
     lda (ptr1),z
     stq ptr1
-    lda tmp2
-    clc
-    adc #4
-    sta tmp2
-    jmp L1
+    inc tmp2
+    lbra L1
 DN: rts
+.endproc
+
+; This routine draws the number in A at row Y and column Z, and leaves Z
+; after it
+.proc fsNumAt
+    phy
+    phz
+    sta intOp1
+    lda #0
+    sta intOp1+1
+    lda #<intBuf
+    ldx #>intBuf
+    jsr writeInt16
+    plz
+    ply
+    jsr calcScreenPtr
+    lda #<intBuf
+    ldx #>intBuf
+    jmp drawPromptText
+.endproc
+
+; This routine draws the string in X/Y at row A, column 3, and leaves Z
+; after it
+.proc fsFooter
+    phy
+    phx
+    tay
+    jsr calcScreenPtr
+    pla
+    plx
+    ldz #3
+    jmp drawPromptText
 .endproc
 
 ; This routine locates the pointer to the EDITFILE structure
@@ -565,174 +508,114 @@ L2: lda tmp1
     jsr clearScreen
     jsr setScreenColorToForeground
 
-    ; Draw the first row
-    ldq rowPtrs
-    stq ptr1
-    lda #CH_UL_CORNER
-    ldz #4
-    nop
-    sta (ptr1),z
-    inz
-    ldx #69
-    jsr drawHorizLine
-    lda #CH_UR_CORNER
-    nop
-    sta (ptr1),z
-    inz
-
-    ; Draw the header row
-    ldq rowPtrs+4
-    stq ptr1
-    lda #CH_VERT_LINE
-    ldz #4
-    nop
-    sta (ptr1),z
-    ldz #74
-    nop
-    sta (ptr1),z
-    ldz #24
-    ldx #0
-:   lda fileScreenHeader,x
-    beq :+
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr1),z
-    inz
-    inx
-    bne :-
-
-    ; Draw the header divider row
-:   ldq rowPtrs+8
-    stq ptr1
-    lda #CH_LEFT_TEE
-    ldz #4
-    nop
-    sta (ptr1),z
-    inz
-    ldx #69
-    jsr drawHorizLine
-    lda #CH_RIGHT_TEE
-    nop
-    sta (ptr1),z
-
-    ; Draw rows with side borders
-    lda pagerows
-    sec
-    sbc #13
-    sta tmp1                ; Use tmp1 as a counter
-    lda #12
-    sta tmp2                ; Use tmp2 as an offset into rowPtrs
-:   ldx tmp2
-    lda rowPtrs,x
-    sta ptr1
-    lda rowPtrs+1,x
-    sta ptr1+1
-    lda rowPtrs+2,x
-    sta ptr1+2
-    lda rowPtrs+3,x
-    sta ptr1+3
-    lda #CH_VERT_LINE
-    ldz #4
-    nop
-    sta (ptr1),z
-    ldz #74
-    nop
-    sta (ptr1),z
-    inc tmp2
-    inc tmp2
-    inc tmp2
-    inc tmp2
-    dec tmp1
-    bne :-
-
-    ; Draw another divider row
-    lda pagerows
-    sec
-    sbc #10
-    tay
-    jsr calcScreenPtr
-    ldq ptr4
-    stq ptr1
-    lda #CH_LEFT_TEE
-    ldz #4
-    nop
-    sta (ptr1),z
-    inz
-    ldx #69
-    jsr drawHorizLine
-    lda #CH_RIGHT_TEE
-    nop
-    sta (ptr1),z
-
-    ; Draw a blank line
-    lda pagerows
-    sec
-    sbc #9
-    tay
-    jsr calcScreenPtr
-    ldq ptr4
-    stq ptr1
-    lda #CH_VERT_LINE
-    ldz #4
-    nop
-    sta (ptr1),z
-    ldz #74
-    nop
-    sta (ptr1),z
-
-    ; Draw the bottom border
+    ; The sides of every row to the bottom border, then the borders and
+    ; dividers over them
     lda pagerows
     sec
     sbc #8
-    tay
-    jsr calcScreenPtr
-    ldq ptr4
-    stq ptr1
+    sta tmp2                ; tmp2 is the bottom border's row
+    ldy #0
+:   phy
+    jsr fsSides
+    ply
+    iny
+    cpy tmp2
+    bne :-
+    ldy #0
+    lda #CH_UL_CORNER
+    ldx #CH_UR_CORNER
+    jsr fsHoriz
+    ldy #2                  ; Under the header
+    jsr fsDivider
+    ldy tmp2                ; Above the last row
+    dey
+    dey
+    jsr fsDivider
+    ldy tmp2
     lda #CH_LL_CORNER
-    ldz #4
-    nop
-    sta (ptr1),z
-    inz
-    ldx #69
-    jsr drawHorizLine
-    lda #CH_LR_CORNER
-    nop
-    sta (ptr1),z
+    ldx #CH_LR_CORNER
+    jsr fsHoriz
 
-    ; Draw the footer prompts
+    ; The header
+    ldy #1
+    jsr calcScreenPtr
+    ldz fsHeader
+    lda #<fileScreenHeader
+    ldx #>fileScreenHeader
+    jsr drawPromptText
+
+    ; The footer prompts
     lda pagerows
     sec
     sbc #6
-    tay
-    jsr calcScreenPtr
-    ldq ptr4
-    stq ptr1
-    ldz #3
-    ldx #0
-:   lda footerPrompt1,x
-    beq :+
-    jsr petsciiToScreenCode
-    nop
-    sta (ptr1),z
-    inz
-    inx
-    bne :-
-:   lda pagerows
+    ldx #<footerPrompt1
+    ldy #>footerPrompt1
+    jsr fsFooter
+    lda pagerows
     sec
     sbc #2
-    tay
+    ldx #<footerPrompt2
+    ldy #>footerPrompt2
+    jmp fsFooter
+.endproc
+
+; This routine draws the box's sides on row Y
+.proc fsSides
     jsr calcScreenPtr
-    ldq ptr4
-    stq ptr1
-    ldz #3
-    ldx #0
-:   lda footerPrompt2,x
-    beq :+
-    jsr petsciiToScreenCode
+    lda #CH_VERT_LINE
+    ldz fsLeft
     nop
-    sta (ptr1),z
+    sta (ptr4),z
+    ldz fsRight
+    nop
+    sta (ptr4),z
+    rts
+.endproc
+
+; This routine draws a divider across the box on row Y
+.proc fsDivider
+    lda #CH_LEFT_TEE
+    ldx #CH_RIGHT_TEE
+    ; Fall through
+.endproc
+
+; This routine draws a line across the box on row Y, with A at its left
+; edge and X at its right
+.proc fsHoriz
+    phx
+    pha
+    jsr calcScreenPtr
+    ldz fsLeft
+    pla
+    nop
+    sta (ptr4),z
     inz
-    inx
+    ldx fsWidth
+    lda #CH_HORIZ_LINE
+:   nop
+    sta (ptr4),z
+    inz
+    dex
     bne :-
-:   rts
+    pla
+    nop
+    sta (ptr4),z
+    rts
+.endproc
+
+; This routine sets fsLeft to dsPanes from scrLayout for screencols.
+.proc setScrLayout
+    ldx #0
+    lda screencols
+    cmp #DEFAULT_COLS
+    beq :+
+    ldx #LAYOUT_SIZE
+:   ldy #0
+:   lda scrLayout,x
+    sta fsLeft,y
+    inx
+    iny
+    cpy #LAYOUT_SIZE
+    bne :-
+    rts
 .endproc

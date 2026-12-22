@@ -174,8 +174,10 @@ it would un-reverse a selected character. In a script, `CH_TEST_BLINK`
 (`BLINK` in `tests.inc`) stands for the period passing, and the end of the
 script leaves the cursor as it was, so a check can see it erased
 (`tests8.s`).
-`editorTestCleanup` frees everything without prompts before the leak check.
-A script that ends in the directory screen leaks its list, so it leaves it.
+`editorTestCleanup` frees everything without prompts before the leak check,
+the directory screen's list too (`allFiles`), so a script can end in that
+screen and a test check what it shows. `CHKBOX` checks box characters
+(`BX_*` in `tests.inc`, as `screenToPetscii` reads them).
 
 The tests don't fit in one program. Program N (`TESTPROGS`) runs
 `src/testsN.s` from its own disk, made fresh for each run because the tests
@@ -185,7 +187,11 @@ file that is on the disk moves it to the end of the directory. The
 programs are near $3B00, so new tests may need a new program: program 10
 (`tests10.s`) has the build line at 40 columns, where an entry is
 `E 12: msg, file` (`narrowHead` in `buildline.s`), the file left out when
-it is the current file's.
+it is the current file's, and the file screen and directory screen at 40.
+At 40 columns the file screen's box is columns 2 to 37, and the directory
+screen has one pane (`dsPanes`), columns 3 to 35, whose Left and Right
+move a page; `setScrLayout` (`filescreen.s`) picks each screen's columns
+by `screencols` (`scrLayout`).
 
 Program 9 (`TWODISKPROG`) also gets a work disk on unit 9, `work.d81`,
 with `files/workhello.txt` as its `hello.txt`. Its tests have `F_TWODISK`,

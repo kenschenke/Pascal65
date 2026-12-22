@@ -15,7 +15,8 @@
 .include "4510macros.inc"
 .include "asmlib.inc"
 
-.export showDirScreen, showAllFiles, drawHorizLine, dirDevice
+.export showDirScreen, showAllFiles, drawHorizLine, dirDevice, allFiles
+.export drawPromptText
 
 .import renderCursor, clearScreen, rowPtrs, petsciiToScreenCode, screencols
 .import editorReadKey, readDiskDir
@@ -23,7 +24,8 @@
 .import editorDrawMessageBar, statusmsg, statusmsg_dirty
 .import inputBufUsed, pagerows, calcScreenPtr, setScreenColorToForeground
 .import editorSetAllRowsDirty, editorSetDefaultStatusMessage, anyDirtyRows
-.import closeEditBuf, editorHandleWorkDisk
+.import closeEditBuf, editorHandleWorkDisk, setScrLayout
+.import dsLeft, dsRight, dsWidth, dsCentre, dsPanes
 
 PROMPT_ROW = 22
 
@@ -39,6 +41,7 @@ statusRow: .res 40          ; contents of status row
 inRightCol: .res 1          ; non-zero if the selection is in the second column
 showAllFiles: .res 1        ; non-zero if all files are being shown
 dirRows: .res 1             ; number of rows to show on directory screen
+dirPage: .res 1             ; the entries on a page: dirRows for each pane
 ; The disk listed: the work disk, or the system disk (D). A file opened
 ; from the system disk is read-only, and its files can't be renamed or
 ; scratched. In single-disk mode the two are the same and D does nothing.
@@ -52,12 +55,35 @@ prompt2: .asciiz "Q: Hide non-SEQ files  *: Show all files"
 prompt2Sys: .asciiz "  D: Switch to System disk"
 prompt2Work: .asciiz "  D: Switch to Work disk"
 prompt3: .byte $5f, ": Return to editor  W: Work disk setup", $0
+; At 40 columns
+prompt1n: .asciiz "RETURN:Open R:Rename S:Scratch"
+prompt2n: .asciiz "Q:SEQ only *:All"
+prompt2Sysn: .asciiz " D:System disk"
+prompt2Workn: .asciiz " D:Work disk"
+prompt3n: .byte $5f, ":Back W:Work disk setup", $0
+; The prompts by their number (promptAddr), at 80 columns and then 40
+PROMPT_1 = 0
+PROMPT_2 = 2
+PROMPT_2SYS = 4
+PROMPT_2WORK = 6
+PROMPT_3 = 8
+promptTbl: .addr prompt1, prompt2, prompt2Sys, prompt2Work, prompt3
+    .addr prompt1n, prompt2n, prompt2Sysn, prompt2Workn, prompt3n
+; A border row's left corner, the tee between the panes and its right
+; corner (drawBorderRow)
+BORDER_TOP = 0
+BORDER_MID = 3
+BORDER_BOTTOM = 6
+borderChars:
+    .byte CH_UL_CORNER, CH_UPPER_TEE, CH_UR_CORNER
+    .byte CH_LEFT_TEE, CH_BOTTOM_TEE, CH_RIGHT_TEE
+    .byte CH_LL_CORNER, CH_HORIZ_LINE, CH_LR_CORNER
 fileStr: .asciiz " file"
 foundStr: .asciiz " found"
 onWorkStr: .asciiz " on the work disk"
 onSysStr: .asciiz " on the system disk"
 deletePrompt1: .asciiz "    Delete "
-deletePrompt2: .asciiz ". Are you sure Y/N?"
+deletePrompt2: .asciiz ". Sure? Y/N"
 renamePrompt: .asciiz "    New filename: "
 renamePromptLength:
 
@@ -175,7 +201,8 @@ L1: lda #' '
     jsr calcScreenPtr
     ldq ptr4
     stq ptr2
-    ldz tmp2
+    lda tmp2
+    sta tmp4                    ; The screen column
 
     ; Is the file selected?
     lda #0
@@ -189,106 +216,57 @@ L1: lda #' '
     lda #$80
     sta tmp3                    ; turn on highlight
 
-    ; Draw the first two spaces
-:   lda #' '
-    jsr petsciiToScreenCode
-    ora tmp3
-    nop
-    sta (ptr2),z
-    inz
-    nop
-    sta (ptr2),z
-    inz
-    stz tmp4
-
-    ; Render the blocks
-    ldz #DIRENT::blocks
-    ldx #0
-:   nop
-    lda (ptr1),z
-    jsr petsciiToScreenCode
-    ora tmp3                    ; highlight if selected
-    phz
-    ldz tmp4
-    nop
-    sta (ptr2),z
-    plz
-    inx
-    inc tmp4
-    inz
-    cpx #3
-    bne :-
-    ; Pad with 3 more spaces
-    lda #' '
-    jsr petsciiToScreenCode
-    ora tmp3                    ; highlight if selected
-    ldz tmp4
-    nop
-    sta (ptr2),z
-    inz
-    nop
-    sta (ptr2),z
-    inz
-    nop
-    sta (ptr2),z
-    inz
-    stz tmp4
-    ldz #DIRENT::filename
-:   nop
-    lda (ptr1),z
-    jsr petsciiToScreenCode
-    ora tmp3                    ; highlight if selected
-    phz
-    ldz tmp4
-    nop
-    sta (ptr2),z
-    plz
-    inz
-    inc tmp4
-    cpz #16
-    bne :-
-    ; Draw two spaces
-    lda #' '
-    jsr petsciiToScreenCode
-    ora tmp3                    ; highlight if selected
-    ldz tmp4
-    nop
-    sta (ptr2),z
-    inz
-    nop
-    sta (ptr2),z
-    inz
-    stz tmp4
-    ; Draw the file type
-    ldz #DIRENT::type
+    ; Two spaces, the blocks, three spaces, the filename, two spaces, the
+    ; file type and four spaces: 33 columns
+:   ldx #2
+    jsr entrySpaces
+    ldy #DIRENT::blocks
+    ldx #3
+    jsr entryField
+    ldx #3
+    jsr entrySpaces
+    ldy #DIRENT::filename
+    ldx #16
+    jsr entryField
     ldx #2
-:   nop
-    lda (ptr1),z
-    jsr petsciiToScreenCode
-    ora tmp3                    ; highlight if selected
-    phz
-    ldz tmp4
-    nop
-    sta (ptr2),z
-    inz
-    stz tmp4
-    plz
-    inz
-    dex
-    bpl :-
-
-    ; Render four more spaces
+    jsr entrySpaces
+    ldy #DIRENT::type
+    ldx #3
+    jsr entryField
     ldx #4
-    lda #' '
-    jsr petsciiToScreenCode
-    ora tmp3
+    ; Fall through
+.endproc
+
+; This routine draws X spaces of a directory entry (see drawEntry)
+.proc entrySpaces
+    lda #' '                    ; The same in PETSCII and screen codes
+    ora tmp3                    ; highlight if selected
     ldz tmp4
 :   nop
     sta (ptr2),z
     inz
     dex
     bne :-
-    
+    stz tmp4
+    rts
+.endproc
+
+; This routine draws X characters of a directory entry from its offset Y
+; in the DIRENT (see drawEntry)
+.proc entryField
+:   tya
+    taz
+    nop
+    lda (ptr1),z
+    jsr petsciiToScreenCode
+    ora tmp3                    ; highlight if selected
+    ldz tmp4
+    nop
+    sta (ptr2),z
+    inc tmp4
+    iny
+    dex
+    bne :-
     rts
 .endproc
 
@@ -312,36 +290,75 @@ L1: lda #' '
     ldy pagerows
     dey
     jsr calcScreenPtr
-    lda #<prompt1
-    ldx #>prompt1
+    ldy #PROMPT_1
+    jsr promptAddr
     jsr drawPromptRow
 
     ldy pagerows
     jsr calcScreenPtr
-    lda #<prompt2
-    ldx #>prompt2
+    ldy #PROMPT_2
+    jsr promptAddr
     jsr drawPromptRow
     ; With a work disk, D switches to the other disk
     lda workDevice
     cmp sysDevice
     beq :+
-    lda #<prompt2Sys
-    ldx #>prompt2Sys
-    ldy dirDevice
-    cpy workDevice
+    ldy #PROMPT_2SYS
+    cmp dirDevice
     beq P2
-    lda #<prompt2Work
-    ldx #>prompt2Work
-P2: jsr drawPromptText
+    ldy #PROMPT_2WORK
+P2: jsr promptAddr
+    jsr drawPromptText
 
 :   ldy pagerows
     iny
     jsr calcScreenPtr
-    sta ptr1+1
-    lda #<prompt3
-    ldx #>prompt3
+    ldy #PROMPT_3
+    jsr promptAddr
     jsr drawPromptRow
 
+    rts
+.endproc
+
+; This routine returns the address of prompt Y (PROMPT_*) in A/X, for
+; the screen's width
+.proc promptAddr
+    lda dsPanes
+    lsr a
+    bcc :+                  ; Branch with two panes (80 columns)
+    tya
+    adc #PROMPT_3+1         ; The carry is set
+    tay
+:   lda promptTbl,y
+    ldx promptTbl+1,y
+    rts
+.endproc
+
+; This routine draws a border row of the panes at ptr1: X is BORDER_*
+.proc drawBorderRow
+    ldz dsLeft
+    lda borderChars,x
+    nop
+    sta (ptr1),z
+    inz
+    phx
+    ldx #33
+    jsr drawHorizLine
+    plx
+    lda dsPanes
+    lsr a
+    bcs :+                  ; Branch with one pane
+    lda borderChars+1,x
+    nop
+    sta (ptr1),z
+    inz
+    phx
+    ldx #33
+    jsr drawHorizLine
+    plx
+:   lda borderChars+2,x
+    nop
+    sta (ptr1),z
     rts
 .endproc
 
@@ -507,15 +524,17 @@ L1: ; Is selectedFile+1 >= numFiles?
     beq L2
     rts
 
-L2: ; Is the cursor in the right column?
+L2: ; Is the cursor in the right column, or is there one pane?
     lda inRightCol
-    beq L4
-    ; If the selection is at the bottom and there are more rows,
+    bne L3
+    lda dsPanes
+    lsr a
+    bcc L4                  ; Branch with two panes
+L3: ; If the selection is at the bottom and there are more rows,
     ; scroll the list up
-    ; Calculate fileInTopRow + dirRows*2 - 1
+    ; Calculate fileInTopRow + dirPage - 1
     ; and store it in intOp1
-    lda dirRows
-    asl a
+    lda dirPage
     sta tmp1
     dec tmp1
     lda fileInTopRow
@@ -587,7 +606,10 @@ L9:
     ora intOp2+1
     bne :+
     rts
-:   lda inRightCol
+:   lda dsPanes
+    lsr a
+    bcs pageUp              ; Branch with one pane
+    lda inRightCol
     bne :+
     rts
 :   lda selectedFile
@@ -607,7 +629,10 @@ L9:
     ora intOp2+1
     bne :+
     rts
-:   lda inRightCol
+:   lda dsPanes
+    lsr a
+    bcs pageDown            ; Branch with one pane
+    lda inRightCol
     beq :+
     rts
 :   lda selectedFile
@@ -627,6 +652,67 @@ L9:
     lda #1
     sta inRightCol
     jmp showDirectory
+.endproc
+
+; With one pane, Left moves the list and the selection up a page, or to
+; the first file from the first page
+.proc pageUp
+    lda fileInTopRow
+    sec
+    sbc dirRows
+    tax
+    lda fileInTopRow+1
+    sbc #0
+    bcc FT                  ; Branch if the first page
+    sta fileInTopRow+1
+    stx fileInTopRow
+    lda selectedFile
+    sec
+    sbc dirRows
+    sta selectedFile
+    bcs :+
+    dec selectedFile+1
+:   jmp showDirectory
+FT: jsr resetSelection
+    jmp showDirectory
+.endproc
+
+; With one pane, Right moves the list and the selection down a page (but
+; not past the last file), or to the last file from the last page.
+; intOp2 is the number of files.
+.proc pageDown
+    lda fileInTopRow
+    clc
+    adc dirRows
+    sta intOp1
+    lda fileInTopRow+1
+    adc #0
+    sta intOp1+1
+    jsr geInt16             ; Is the next page past the last file?
+    bne LF                  ; Branch if so
+    lda intOp1
+    sta fileInTopRow
+    lda intOp1+1
+    sta fileInTopRow+1
+    lda selectedFile
+    clc
+    adc dirRows
+    sta selectedFile
+    sta intOp1
+    lda selectedFile+1
+    adc #0
+    sta selectedFile+1
+    sta intOp1+1
+    jsr geInt16             ; Is the selection past the last file?
+    beq DN                  ; Branch if not
+LF: lda intOp2              ; Select the last file
+    sec
+    sbc #1
+    sta selectedFile
+    lda intOp2+1
+    sbc #0
+    sta selectedFile+1
+DN: jmp showDirectory
 .endproc
 
 .proc processCursorUp
@@ -944,15 +1030,19 @@ DN: rts
     sta intOp1
     lda fileInTopRow+1
     sta intOp1+1
-    lda #5
-    sta tmp2
+    ldx dsLeft
+    inx
+    stx tmp2
     ldq dirPtr
     stq ptr1
     jsr showDirectorySide
+    lda dsPanes
+    lsr a
+    bcs :+                  ; Branch with one pane
     lda #39
     sta tmp2
     jsr showDirectorySide
-    rts
+:   rts
 .endproc
 
 ; This routine shows a directory in either the left or right pane.
@@ -992,12 +1082,18 @@ DN: rts
     jsr renderCursor        ; Clear the cursor
     jsr clearScreen
     jsr setScreenColorToForeground
+    jsr setScrLayout
 
     ; Calculate the number of directory rows to show on the screen
     lda pagerows
     sec
     sbc #6
     sta dirRows
+    ldx dsPanes
+    dex
+    beq :+                  ; Branch with one pane
+    asl a
+:   sta dirPage
 
     ; The work disk is listed first
     lda workDevice
@@ -1006,78 +1102,52 @@ DN: rts
     ; Draw the first row
     ldq rowPtrs
     stq ptr1
-    lda #CH_UL_CORNER
-    ldz #4
-    nop
-    sta (ptr1),z
-    inz
-    ldx #33
-    jsr drawHorizLine
-    lda #CH_UPPER_TEE
-    nop
-    sta (ptr1),z
-    inz
-    ldx #33
-    jsr drawHorizLine
-    lda #CH_UR_CORNER
-    nop
-    sta (ptr1),z
-    inz
+    ldx #BORDER_TOP
+    jsr drawBorderRow
 
     ; Draw vertical lines
     lda dirRows
     sta tmp1                    ; Use tmp1 as a counter
     lda #1
     sta tmp2                    ; Use tmp2 as a row number
-:   ldy tmp2
+VL: ldy tmp2
     jsr calcScreenPtr
     ldq ptr4
     stq ptr1
     lda #CH_VERT_LINE
-    ldz #4
+    ldz dsLeft
     nop
     sta (ptr1),z
+    ldz dsRight
+    nop
+    sta (ptr1),z
+    ldx dsPanes
+    dex
+    beq :+                  ; Branch with one pane
     ldz #38
     nop
     sta (ptr1),z
-    ldz #72
-    nop
-    sta (ptr1),z
-    inc tmp2
+:   inc tmp2
     dec tmp1
-    bne :-
+    bne VL
 
     ; Draw a horizontal line
     ldy tmp2
     jsr calcScreenPtr
     ldq ptr4
     stq ptr1
-    lda #CH_LEFT_TEE
-    ldz #4
-    nop
-    sta (ptr1),z
-    inz
-    ldx #33
-    jsr drawHorizLine
-    lda #CH_BOTTOM_TEE
-    nop
-    sta (ptr1),z
-    inz
-    ldx #33
-    jsr drawHorizLine
-    lda #CH_RIGHT_TEE
-    nop
-    sta (ptr1),z
+    ldx #BORDER_MID
+    jsr drawBorderRow
     inc tmp2
 
     ; Draw an empty line with size borders
     ldy tmp2
     jsr calcScreenPtr
-    ldz #4
+    ldz dsLeft
     lda #CH_VERT_LINE
     nop
     sta (ptr4),z
-    ldz #72
+    ldz dsRight
     nop
     sta (ptr4),z
     inc tmp2
@@ -1087,16 +1157,8 @@ DN: rts
     jsr calcScreenPtr
     ldq ptr4
     stq ptr1
-    ldz #4
-    lda #CH_LL_CORNER
-    nop
-    sta (ptr1),z
-    inz
-    ldx #67
-    jsr drawHorizLine
-    lda #CH_LR_CORNER
-    nop
-    sta (ptr1),z
+    ldx #BORDER_BOTTOM
+    jsr drawBorderRow
     inc tmp2
 
     jsr drawPromptArea
@@ -1118,6 +1180,11 @@ DN: rts
 
     ldq allFiles
     jsr freeDirEnts
+    lda #0                  ; For the editor tests' cleanup
+    tax
+    tay
+    taz
+    stq allFiles
 
     jsr editorSetDefaultStatusMessage
     jsr editorSetAllRowsDirty
@@ -1223,9 +1290,9 @@ L4: lda #0
     tya                 ; Number of characters
     lsr a               ; Divide by 2 to center
     sta tmp1
-    lda #38
+    lda dsCentre
     sec
-    sbc tmp1            ; Subtract from 38 (center of status area)
+    sbc tmp1            ; Subtract from the center of the status area
     sta tmp1            ; Save starting column in tmp1
 
     lda dirRows
@@ -1237,11 +1304,9 @@ L4: lda #0
     stq ptr1
 
     ; Clear the status row first
-    lda screencols
-    sec
-    sbc #13
-    tax
-    ldz #5
+    ldx dsWidth
+    ldz dsLeft
+    inz
     lda #' '
     jsr petsciiToScreenCode
 :   nop

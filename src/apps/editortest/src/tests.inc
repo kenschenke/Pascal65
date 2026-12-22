@@ -186,6 +186,22 @@ nm: .asciiz name
     .asciiz text
 .endmacro
 
+; The box characters as CHK_SCREEN reads them (screenToPetscii in main.s)
+BX_H = $c0                  ; CH_HORIZ_LINE
+BX_V = $dd                  ; CH_VERT_LINE
+BX_UL = $b0                 ; CH_UL_CORNER
+BX_UR = $ae                 ; CH_UR_CORNER
+BX_LL = $ad                 ; CH_LL_CORNER
+BX_LR = $bd                 ; CH_LR_CORNER
+BX_LT = $ab                 ; CH_LEFT_TEE
+BX_RT = $b3                 ; CH_RIGHT_TEE
+
+; A CHK_SCREEN of box characters at row r, column c: the text follows,
+; as .byte, ended by a zero
+.macro CHKBOX r, c
+    .byte CHK_SCREEN, r, c
+.endmacro
+
 ; The contents follow, ended by a zero
 .macro CHKDISK name
     .byte CHK_DISK
