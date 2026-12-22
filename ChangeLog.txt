@@ -54,6 +54,7 @@
          Write's widths take shorter forms, and a call pops its own
          parameters on return. Programs have that much more room for
          their heap. The runtime is now runtime5
+    NEW: IDE and editor now support 40 column display with Esc+4
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing

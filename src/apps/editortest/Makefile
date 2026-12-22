@@ -10,7 +10,7 @@ OBJTARGETDIR := $(OBJDIR)/$(TARGET)
 
 # The tests don't fit in one program. Program N runs the tests in
 # src/testsN.s, from its own disk: bin/$(TARGET)/editortestN.prg and .d81.
-TESTPROGS := 1 2 3 4 5 6 7 8 9 10
+TESTPROGS := 1 2 3 4 5 6 7 8 9 10 11
 # Program 9's tests have a work disk on unit 9 (F_TWODISK in
 # src/tests.inc). It is made fresh for each run, with workhello.txt as
 # hello.txt, so the two disks each have a hello.txt.
@@ -99,16 +99,18 @@ FIXDEP = sed -e 's/ [A-Za-z]:[^ :]*//g' $(@:.o=.dep) > $(@:.o=.d)
 #
 # The probes make the overlay much bigger, and they don't all fit at once.
 # Each set instruments some of the files and every test program runs once
-# for each set. A set's map is COVSIZE bytes at COVMAP ($8F00), at the top
+# for each set. A set's map is COVSIZE bytes at COVMAP ($8F60), at the top
 # of the overlay space. The screens window (edscreens) ends at the map and
 # the overlay at the window, wherever the set's probes put it (see
 # $(COVEDITOR)). A probe takes 5 bytes and a byte of the map, so a set has
 # at most COVSIZE probes (mkcov.py checks). About 150 fit in the overlay
 # (mkcov.py prints each set's count), or more in a set that instruments
-# only the window's files. The sets hold about 130 (one of the window's
-# files 164), to leave room for the editor to grow.
-COVMAP := 36608
-COVSIZE := 256
+# only the window's files. The sets hold about 130, at most 151,
+# to leave room for the editor to grow. The map is 160 bytes,
+# not a page, since no set has more probes: phase 5 of plans/editor40col.md
+# grew the overlay, and with a 256-byte map twelve sets no longer fit.
+COVMAP := 36704
+COVSIZE := 160
 # The overlay's load address, as its own Makefile reads it
 BASEINC := ../../asminc/editoroverlay.inc
 EDITOR_BASE := $(shell sed -n \

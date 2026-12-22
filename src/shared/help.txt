@@ -38,5 +38,5 @@ Previous Error or Warning     F9
 Syntax Highlighting Colors    F4
 Exit                          Ctrl+X
 
-A program run with F5 starts in the
-screen mode the editor was in.
+The screen mode lasts until changed,
+and a program run with F5 starts in it.

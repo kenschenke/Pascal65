@@ -32,8 +32,9 @@ choose: **Esc 4** for 40 columns by 25 rows, **Esc 5** for 80 by 50 and **Esc 8*
 80 by 25, the mode the IDE starts in. A line longer than the screen scrolls sideways.
 At 40 columns the status bar, the key help and the build line are shorter, the
 directory screen shows one column of files, and Left and Right move a page. The theme
-screen (**F4**) is always 80 by 25. A program run with **F5** starts in the mode the
-editor was in.
+screen (**F4**) is always 80 by 25. The mode lasts until you change it: the editor
+comes back in it after a compile, the theme screen, the work disk dialog and a program
+run with **F5**, which starts in the mode the editor was in.
 
 ## Compiling in the IDE
 

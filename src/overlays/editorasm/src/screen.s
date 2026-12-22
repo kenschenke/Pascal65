@@ -19,7 +19,7 @@
 .export petsciiToScreenCode, currentEditorRow, clearScreen
 .export editorDrawMessageBar, calcScreenPtr, initScreen, setupScreen
 .export resetScreenSettings, calcColorPtr, clearRowColor, setScreenColorToForeground
-.export drawRow, highlightRow, isCursorOnHL, statusCols
+.export drawRow, highlightRow, isCursorOnHL, statusCols, setScreenMode
 
 .import anyDirtyRows, titleScreen, rowPtrs, pagerows
 .import editorDrawBuildLine, buildDirty
@@ -27,6 +27,7 @@
 .import screenrows, screencols, statusmsg, statusmsg_dirty, statusbar
 .import editorSetAllRowsDirty, colorPtrs, editorHighlightSelection
 .import isEditBufActive, getEditBufSyntaxColor, themeColors, closeEditBuf
+.import screenMode, ctxPtr
 
 .data
 
@@ -37,6 +38,13 @@ statusColSets:
     .byte 6, 0
     .byte STATUSCOL40_RO, STATUSCOL40_DISK, STATUSCOL40_X_LABEL
     .byte STATUSCOL40_Y_LABEL, 3, 18
+
+; The columns and rows of each mode, indexed by SCREENMODE_*
+screenModes:
+    .byte DEFAULT_COLS, DEFAULT_ROWS    ; SCREENMODE_80X25
+    .byte DEFAULT_COLS, 50              ; SCREENMODE_80X50
+    .byte 40, DEFAULT_ROWS              ; SCREENMODE_40X25
+.assert * - screenModes = (SCREENMODE_LAST + 1) * 2, error, "a mode is missing"
 
 .bss
 
@@ -50,11 +58,33 @@ cursorHL: .res 1            ; Non-zero if the cursor is on it
 
 .code
 
+; Sets up the mode editorRun's EDITORCTX gave (copyThemeColors)
 .proc initScreen
-    ldx #DEFAULT_COLS
-    ldy #DEFAULT_ROWS
-    jsr setupScreen
-    rts
+    lda screenMode
+    ; Fall through to setScreenMode
+.endproc
+
+; Sets up the screen for the mode in A (SCREENMODE_*). An unknown mode, from
+; a damaged context or state file, is 80 by 25. The mode is kept in
+; screenMode and written to the EDITORCTX, so the app has it for the next
+; editorRun, whatever way this one returns.
+.proc setScreenMode
+    cmp #SCREENMODE_LAST+1
+    bcc :+
+    lda #SCREENMODE_80X25
+:   sta screenMode
+    ldx ctxPtr
+    stx ptr1
+    ldx ctxPtr+1
+    stx ptr1+1
+    ldy #EDITORCTX::screenMode
+    sta (ptr1),y
+    asl a
+    tay
+    ldx screenModes,y
+    lda screenModes+1,y
+    tay
+    ; Fall through to setupScreen
 .endproc
 
 ; Number of columns in X, number of rows in Y

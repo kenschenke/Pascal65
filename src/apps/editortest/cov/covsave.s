@@ -31,6 +31,7 @@
 .assert __BSS_RUN__ + __BSS_SIZE__ <= EDITOR_BASE, error, "program too big"
 .assert COVMAP >= EDITOR_BASE, error, "COVMAP is below the overlay"
 .assert COVMAP + COVSIZE <= $9000, error, "COVMAP overlaps asmlib"
+.assert COVSIZE <= 256, error, "covInit fills at most a page"
 
 .data
 
@@ -42,11 +43,9 @@ fnameEnd:
 .proc covInit
     lda #$80
     ldx #0
-L1:
-.repeat ::COVSIZE / 256, i
-    sta ::COVMAP + i * 256,x
-.endrep
+L1: sta ::COVMAP,x
     inx
+    cpx #<::COVSIZE         ; 0 for a full page
     bne L1
     rts
 .endproc

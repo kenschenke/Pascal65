@@ -27,6 +27,20 @@ EDITOR_LOOP_WORKDISK = 7        ; the work disk dialog (wdDialog)
 
 DEFAULT_COLS = 80
 DEFAULT_ROWS = 25
+; The screen modes (setScreenMode in screen.s; screenModes there gives each
+; one's columns and rows). The mode lasts from one editorRun to the next in
+; EDITORCTX::screenMode, and across a run in the state file (editorstate.s).
+; 0 is the default, so a zeroed context is 80 by 25. The KERNAL has no 40
+; by 50 mode.
+SCREENMODE_80X25 = 0
+SCREENMODE_80X50 = 1
+SCREENMODE_40X25 = 2
+SCREENMODE_LAST = 2
+
+; The state file's first byte (zzstate, editorstate.s): version 1. The file
+; before it began with the number of open files, which never reaches $81,
+; so an old file isn't taken for this version.
+STATE_VERSION = $81
 ; The status bar: the filename and "*" in columns 0 to 17, then "R/O", the
 ; disk the file is from (with a work disk), "C:" and the column, three
 ; digits and a space, then "R:" and the row, up to five digits. These are
@@ -140,10 +154,13 @@ THEME_BUFSIZE = THEME_COLORS + 1
 
 ; What the editor app passes to editorRun in A/X. The overlay copies the
 ; theme colors and keeps the pointer to the build result (BUILDRESULT in
-; buildresult.inc), which lives in the app and outlasts the overlay.
+; buildresult.inc), which lives in the app and outlasts the overlay. The
+; editor starts in screenMode and writes each change of mode back to it
+; (setScreenMode), so the next editorRun starts in the mode this one left.
 .struct EDITORCTX
     themeColors .res ::THEME_BUFSIZE    ; indexed by SYNTAXHL_*
     buildResult .word               ; pointer to BUILDRESULT
+    screenMode .byte                ; SCREENMODE_*
 .endstruct
 
 ; The theme file (themefile.s). Version 1 starts with the marker, the

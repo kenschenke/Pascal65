@@ -56,6 +56,14 @@ F_PASCAL = 1                ; New files are Pascal files
 F_NOFILE = 2                ; No file is open at the end
 F_SKIPLINES = 4             ; Only the lines CHK_LINE names are checked
 F_TWODISK = 8               ; The work disk is on WORK_UNIT (program 9)
+; The screen mode editorRun is given (EDITORCTX::screenMode), in bits 4 and
+; 5: SCREENMODE_* shifted. A test with none starts in 80 by 25.
+F_MODESHIFT = 4
+F_MODEMASK = 3 << F_MODESHIFT
+F_MODE50 = SCREENMODE_80X50 << F_MODESHIFT
+F_MODE40 = SCREENMODE_40X25 << F_MODESHIFT
+F_MODEBAD = 3 << F_MODESHIFT ; A mode that doesn't exist
+.assert SCREENMODE_LAST < 3, error, "F_MODEBAD must not be a mode"
 
 ; The work disk's unit in a test with F_TWODISK. The system disk, the
 ; one the program runs from, is unit 8. CHK_DISK and CHK_NOTONDISK look
@@ -79,7 +87,10 @@ CHK_BUILD = 12              ; .word offset in BUILDRESULT, .byte value
 CHK_ATTR = 13               ; .byte row, column, count, reversed, color
 CHK_LOADS = 14              ; .byte times edscreens was loaded (edscreens.s)
 CHK_COLS = 15               ; .byte the number of screen columns (screencols)
-CHK_LAST = 15
+CHK_ROWS = 16               ; .byte the number of text rows (screenrows)
+CHK_MODE = 17               ; .byte the mode left in EDITORCTX (SCREENMODE_*)
+CHK_DISKBIN = 18            ; .asciiz filename, .byte count, the bytes
+CHK_LAST = 18
 
 ; The colors of the theme the tests give the editor (ctx in main.s)
 COLOR_KEYWORD = 1           ; SYNTAXHL_KEYWORD
@@ -208,6 +219,13 @@ BX_RT = $b3                 ; CH_RIGHT_TEE
     .asciiz name
 .endmacro
 
+; A binary file, which may hold zeros: count bytes follow
+.macro CHKDISKBIN name, count
+    .byte CHK_DISKBIN
+    .asciiz name
+    .byte count
+.endmacro
+
 .macro CHKNOTONDISK name
     .byte CHK_NOTONDISK
     .asciiz name
@@ -263,6 +281,16 @@ BX_RT = $b3                 ; CH_RIGHT_TEE
 ; The number of columns the editor's screen has (Esc 4 makes it 40)
 .macro CHKCOLS count
     .byte CHK_COLS, count
+.endmacro
+
+; The number of text rows (screenrows): 22 at 25 rows, 47 at 50
+.macro CHKROWS count
+    .byte CHK_ROWS, count
+.endmacro
+
+; The screen mode the editor left in its EDITORCTX (SCREENMODE_*)
+.macro CHKMODE mode
+    .byte CHK_MODE, mode
 .endmacro
 
 ; A byte of the build result the overlay was given

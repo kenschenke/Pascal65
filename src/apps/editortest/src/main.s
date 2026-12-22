@@ -88,10 +88,13 @@ BUILD_SIZE = .sizeof(BUILDRESULT)
 .data
 
 ; What editorRun is given (EDITORCTX): the theme colors it copies (see
-; copyThemeColors), indexed by SYNTAXHL_*, and the build result
+; copyThemeColors), indexed by SYNTAXHL_*, the build result and the screen
+; mode, which runTest sets from the test's flags (F_MODE*)
 ctx: .byte 0, 0, 1, 7, 3, 5, 13, 14, 15, 10, 2, 8
 .assert * - ctx = EDITORCTX::buildResult, error, "theme is the wrong size"
     .addr testBuild
+.assert * - ctx = EDITORCTX::screenMode, error, "ctx is the wrong size"
+    .byte SCREENMODE_80X25
 .assert * - ctx = .sizeof(EDITORCTX), error, "ctx is the wrong size"
 
 strTest: .asciiz "test "
@@ -106,29 +109,29 @@ strRuntime: .byte 13, "runtime error", 13, 0
 strBrk: .asciiz "brk code $"
 strPhase: .addr phaseEdit, phaseCheck, phaseCleanup
 phaseEdit: .byte " in the editor", 13, 0
-phaseCheck: .byte " checking the file", 13, 0
-phaseCleanup: .byte " in editortestcleanup", 13, 0
-msgNoFile: .asciiz "no file is open"
-msgAFile: .asciiz "a file is open"
+phaseCheck: .byte " in the checks", 13, 0
+phaseCleanup: .byte " in the cleanup", 13, 0
+msgNoFile: .asciiz "no file open"
+msgAFile: .asciiz "a file open"
 msgCX: .asciiz "cursor x"
 msgCY: .asciiz "cursor y"
 msgNumLines: .asciiz "numlines"
-msgTooFew: .asciiz "number of lines"
-msgTooMany: .asciiz "more lines than expected"
-msgByte: .asciiz "editfile byte"
-msgWord: .asciiz "editfile word"
+msgTooFew: .asciiz "too few lines"
+msgTooMany: .asciiz "too many lines"
+msgByte: .asciiz "file byte"
+msgWord: .asciiz "file word"
 msgNoLine: .asciiz "no such line"
 msgName: .asciiz "filename"
 msgFiles: .asciiz "open files"
 msgScreen: .asciiz "screen"
-msgAttr: .asciiz "screen attribute"
+msgAttr: .asciiz "attribute"
 msgDisk: .asciiz "file on disk"
 msgOnDisk: .asciiz "file exists"
-msgLoop: .asciiz "editorrun returned"
-msgCompileFn: .asciiz "compile filename"
-msgBuildPtr: .asciiz "build result pointer"
-msgBuild: .asciiz "build result byte"
-msgBadCheck: .asciiz "unknown check"
+msgLoop: .asciiz "loop code"
+msgCompileFn: .asciiz "compile name"
+msgBuildPtr: .asciiz "build pointer"
+msgBuild: .asciiz "build byte"
+msgBadCheck: .asciiz "bad check"
 msgState: .asciiz "editor state"
 strRead: .asciiz ",s,r"
 
@@ -137,7 +140,7 @@ checkProcs:
     .addr checkByte, checkWord, checkHL, checkName, checkFiles
     .addr checkScreen, checkDisk, checkNotOnDisk, checkLoop
     .addr checkCompileFn, checkLine, checkBuild, checkAttr, checkLoads
-    .addr checkCols
+    .addr checkCols, checkRows, checkMode, checkDiskBin
 
 .segment "ENTRY"
 
@@ -223,7 +226,13 @@ L2:
     beq :+
     lda #WORK_UNIT
     sta workDevice
-:   ldy #REC_KEYS+1
+:   lda (ptr3),y            ; The mode the editor starts in (F_MODE*)
+    and #F_MODEMASK
+    .repeat ::F_MODESHIFT
+        lsr a
+    .endrep
+    sta ctx+EDITORCTX::screenMode
+    ldy #REC_KEYS+1
     lda (ptr3),y
     tax
     dey
@@ -1088,6 +1097,44 @@ DN: tya
 
 ; CHK_DISK: the contents of a file on the disk
 .proc checkDisk
+    jsr readDiskFile
+    jsr cmpLine
+    lbcc skipTextOK
+    lda #<msgDisk
+    ldx #>msgDisk
+    jmp failStr
+.endproc
+
+; CHK_DISKBIN: the bytes of a file on the disk, which may hold zeros: the
+; count (not 0), then the bytes. A failure gives the lengths, which are the
+; same if a byte differs.
+.proc checkDiskBin
+    jsr readDiskFile
+    jsr zeroFail
+    jsr getChk
+    sta failExp
+    tax
+    lda actualLen
+    sta failAct
+    cpx actualLen
+    bne NE
+    ldy #0
+L1: lda (ptr2),y
+    cmp actualBuf,y
+    bne NE
+    iny
+    dex
+    bne L1
+    dey                     ; skipText moves past Y+1 bytes
+    jmp skipTextOK
+NE: lda #<msgDisk
+    ldx #>msgDisk
+    jmp failValue
+.endproc
+
+; Reads the file named at ptr2 from the work disk into actualBuf, its
+; length in actualLen, and moves ptr2 past the name
+.proc readDiskFile
     sec
     jsr setFileName
     lda #2
@@ -1118,12 +1165,7 @@ L1: phx
 L2: stx actualLen
     lda #2
     jsr CLOSE
-    jsr CLRCHN
-    jsr cmpLine
-    lbcc skipTextOK
-    lda #<msgDisk
-    ldx #>msgDisk
-    jmp failStr
+    jmp CLRCHN
 .endproc
 
 ; CHK_NOTONDISK: a file that must not be on the disk
@@ -1160,6 +1202,13 @@ OK: clc
     rts
 .endproc
 
+; CHK_ROWS: the number of text rows (screenrows, the third address in the
+; overlay's state table)
+.proc checkRows
+    ldy #4
+    bra checkStateByte
+.endproc
+
 ; CHK_LOADS: the times the overlay loaded edscreens (the fifth address in
 ; its state table)
 .proc checkLoads
@@ -1187,6 +1236,22 @@ OK: clc
     lda (ptr4),y
     stx ptr4
     sta ptr4+1
+    bra checkPtr4Byte
+.endproc
+
+; CHK_MODE: the screen mode the editor left in ctx
+.proc checkMode
+    jsr zeroFail
+    lda #<(ctx+EDITORCTX::screenMode)
+    sta ptr4
+    lda #>(ctx+EDITORCTX::screenMode)
+    sta ptr4+1
+    ; Fall through to checkPtr4Byte
+.endproc
+
+; Checks the byte at ptr4 against the check's byte. failExp and failAct
+; must be zero.
+.proc checkPtr4Byte
     ldy #0
     lda (ptr4),y
     sta failAct

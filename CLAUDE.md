@@ -193,6 +193,23 @@ screen has one pane (`dsPanes`), columns 3 to 35, whose Left and Right
 move a page; `setScrLayout` (`filescreen.s`) picks each screen's columns
 by `screencols` (`scrLayout`).
 
+The editor starts in the mode its `EDITORCTX` gives (`screenMode`,
+`SCREENMODE_*` in `editor.inc`) and writes each change back there
+(`setScreenMode` in `screen.s`, which `initScreen` and the Esc keys
+call), so the app's next `editorRun`, after a compile, the theme screen
+or the work disk dialog, comes back in it. The app zeros it once
+(`editorloop.s`). A run loses the app's BSS, so the state file `zzstate`
+(`editorstate.s`) begins with `STATE_VERSION` ($81: the older file began
+with its count of files, which never gets that high) and the mode, and
+is written when a file is open or the mode isn't 80 by 25. One of
+another version is deleted unread. A test's flags give the context's
+mode (`F_MODE40`, `F_MODE50`, `F_MODEBAD`); `CHK_MODE` checks what the
+editor left there, `CHK_ROWS` checks `screenrows` and `CHK_DISKBIN` a
+file's bytes, zeros and all. These tests are program 11 (`tests11.s`),
+where each test that writes `zzstate` comes right before the one that
+reads it. Program 7 ends 4 bytes below $3B00, so a harness change that
+adds code needs room made first.
+
 Program 9 (`TWODISKPROG`) also gets a work disk on unit 9, `work.d81`,
 with `files/workhello.txt` as its `hello.txt`. Its tests have `F_TWODISK`,
 which sets `workDevice` to 9 for the test; `CHK_DISK` and `CHK_NOTONDISK`
@@ -210,15 +227,17 @@ against copies of the overlay with probes in them (`cov/mkcov.py`) and lists
 the lines that never ran in `bin/mega65/coverage.txt`. The probes don't all
 fit in the overlay at once, so the files are instrumented in sets
 (`COVFILESn`). A set that no longer fits fails to link and must be split.
-The probe counters (`COVMAP`, `COVSIZE` 256 bytes) are at $8F00, the top
+The probe counters (`COVMAP`, `COVSIZE` 160 bytes) are at $8F60, the top
 of the overlay space. The instrumented screens don't fit the real window,
 so each set is linked twice: the first link measures the screens, and the
 second puts the window right below the map and ends the overlay at it
 (`cov/editorcov.cfg`). `edscreens` loads at its own address, so the
-window can move. A set has at most 256 probes (`mkcov` checks, and prints
-each set's count), and about 150 fit in the overlay and the window
-together (the overlay has grown: 152 and 153 no longer fit). The 22 sets
-hold at most 151, most under 140, so the editor can grow; editor.s, editbuf.s, screen.s,
+window can move. A set has at most 160 probes (`mkcov` checks, and prints
+each set's count): the map was a page until the editor grew and twelve
+sets stopped fitting, and the 96 bytes it gave back are room for about
+18 probes. About 150 fit in the overlay and the window together; set 6,
+with 151, has 7 bytes to spare. The 22 sets hold at most 151, most under
+140; editor.s, editbuf.s, screen.s,
 dirscreen.s, clipboard.s and filescreen.s are split at procs.
 Like `test`, it needs asmlib built with `MEMCHECK=1`.
 

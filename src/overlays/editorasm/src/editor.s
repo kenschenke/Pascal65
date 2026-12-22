@@ -22,7 +22,7 @@
 .export colorPtrs, editorAllocLine, editorFreeLine, editorSetStatusMsg
 .export editorNewFile, firstFile, addCurrentFile, editorHandleFileSave
 .export editorHandleFileSaveAs, themeColors, checkCursorEOL, buildResultPtr
-.export editorHandleWorkDisk
+.export editorHandleWorkDisk, screenMode, ctxPtr
 
 .import readTitleFile, editorRefreshScreen, openHelpFile, clearKeyBuf
 .import renderCursor, currentEditorRow, editBufKey, initEditBuf, closeEditBuf
@@ -30,7 +30,7 @@
 .import showDirScreenStub, showFileScreenStub, initScreensWindow
 .import saveToExisting, fileSaveAs, editorDrawMessageBar, editorCloseAllFiles
 .import startTextSelection, editorCalcSelection, editorClearSelection, editorCopySelection
-.import editorDeleteSelection, editorPasteClipboard, initScreen, setupScreen
+.import editorDeleteSelection, editorPasteClipboard, initScreen, setScreenMode
 .import statusCols, buildDirty
 .import editorSaveState, editorRestoreState, editorHasState, fnBuf
 .import editorBuildNext, editorBuildPrev, hlLine, isHelpBuffer
@@ -82,6 +82,8 @@ loopCode: .res 1
 compileFn: .res 17
 themeColors: .res THEME_BUFSIZE
 buildResultPtr: .res 2      ; The app's BUILDRESULT (see EDITORCTX)
+ctxPtr: .res 2              ; The EDITORCTX editorRun was given
+screenMode: .res 1          ; SCREENMODE_* (see setScreenMode)
 
 rowPtrs: .res 200           ; 50 rows * 4 bytes -- pointers to screen memory for each row
 colorPtrs: .res 200         ; 50 rows * 4 bytes -- pointers to color RAM
@@ -133,10 +135,18 @@ freeLinePtr: .res 4         ; The line editorFreeLine is freeing
 .endproc
 
 ; A/X: the EDITORCTX editorRun was given. Copies its theme colors (see
-; loadDefaultTheme) and keeps its build result pointer.
+; loadDefaultTheme) and its screen mode, which initScreen sets up, and keeps
+; its build result pointer and its own address, so setScreenMode can write
+; the mode back.
 .proc copyThemeColors
     sta ptr1
     stx ptr1+1
+    sta ctxPtr
+    stx ctxPtr+1
+
+    ldy #EDITORCTX::screenMode
+    lda (ptr1),y
+    sta screenMode
 
     ldy #EDITORCTX::themeColors+1
 L1: lda (ptr1),y
@@ -677,36 +687,31 @@ L2: lda loopCode
 .endproc
 
 .proc editorHandle25Rows
-    ldx #DEFAULT_COLS
-    ldy #25
+    lda #SCREENMODE_80X25
     bra editorChangeScreenSize
 .endproc
 
 ; The KERNAL has no 40 by 50 mode, so 40 columns is always 25 rows
 .proc editorHandle40Cols
-    ldx #40
-    ldy #25
+    lda #SCREENMODE_40X25
     bra editorChangeScreenSize
 .endproc
 
 .proc editorHandle50Rows
-    ldx #DEFAULT_COLS
-    ldy #50
+    lda #SCREENMODE_80X50
     ; Fall through to editorChangeScreenSize
 .endproc
 
-; Columns in X, rows in Y. The edit buffer is closed, so every row is drawn
-; from the file. A colOff past the new width's limit is brought back by
-; the next editorScroll (editorHScroll). setupScreen blanks the status bar,
-; which is filled again in the new width's layout, and the message bar
+; The mode (SCREENMODE_*) in A. The edit buffer is closed, so every row is
+; drawn from the file. A colOff past the new width's limit is brought back
+; by the next editorScroll (editorHScroll). setupScreen blanks the status
+; bar, which is filled again in the new width's layout, and the message bar
 ; gets the default message for the width.
 .proc editorChangeScreenSize
-    phx
-    phy
+    pha
     jsr closeEditBuf        ; Does nothing if no buffer is open
-    ply
-    plx
-    jsr setupScreen
+    pla
+    jsr setScreenMode
     jsr updateStatusBarFilename
     jsr editorSetDefaultStatusMessage
     jsr clearScreen
