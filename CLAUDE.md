@@ -174,14 +174,41 @@ it would un-reverse a selected character. In a script, `CH_TEST_BLINK`
 (`BLINK` in `tests.inc`) stands for the period passing, and the end of the
 script leaves the cursor as it was, so a check can see it erased
 (`tests8.s`).
-`editorTestCleanup` frees everything without prompts before the leak check.
-A script that ends in the directory screen leaks its list, so it leaves it.
+`editorTestCleanup` frees everything without prompts before the leak check,
+the directory screen's list too (`allFiles`), so a script can end in that
+screen and a test check what it shows. `CHKBOX` checks box characters
+(`BX_*` in `tests.inc`, as `screenToPetscii` reads them).
 
 The tests don't fit in one program. Program N (`TESTPROGS`) runs
 `src/testsN.s` from its own disk, made fresh for each run because the tests
 change it. Each disk has the files in `files/`, in the order `FIXNAMES` in
 the Makefile gives, which is their order in the directory screen. Saving a
-file that is on the disk moves it to the end of the directory.
+file that is on the disk moves it to the end of the directory. The
+programs are near $3B00, so new tests may need a new program: program 10
+(`tests10.s`) has the build line at 40 columns, where an entry is
+`E 12: msg, file` (`narrowHead` in `buildline.s`), the file left out when
+it is the current file's, and the file screen and directory screen at 40.
+At 40 columns the file screen's box is columns 2 to 37, and the directory
+screen has one pane (`dsPanes`), columns 3 to 35, whose Left and Right
+move a page; `setScrLayout` (`filescreen.s`) picks each screen's columns
+by `screencols` (`scrLayout`).
+
+The editor starts in the mode its `EDITORCTX` gives (`screenMode`,
+`SCREENMODE_*` in `editor.inc`) and writes each change back there
+(`setScreenMode` in `screen.s`, which `initScreen` and the Esc keys
+call), so the app's next `editorRun`, after a compile, the theme screen
+or the work disk dialog, comes back in it. The app zeros it once
+(`editorloop.s`). A run loses the app's BSS, so the state file `zzstate`
+(`editorstate.s`) begins with `STATE_VERSION` ($81: the older file began
+with its count of files, which never gets that high) and the mode, and
+is written when a file is open or the mode isn't 80 by 25. One of
+another version is deleted unread. A test's flags give the context's
+mode (`F_MODE40`, `F_MODE50`, `F_MODEBAD`); `CHK_MODE` checks what the
+editor left there, `CHK_ROWS` checks `screenrows` and `CHK_DISKBIN` a
+file's bytes, zeros and all. These tests are program 11 (`tests11.s`),
+where each test that writes `zzstate` comes right before the one that
+reads it. Program 7 ends 4 bytes below $3B00, so a harness change that
+adds code needs room made first.
 
 Program 9 (`TWODISKPROG`) also gets a work disk on unit 9, `work.d81`,
 with `files/workhello.txt` as its `hello.txt`. Its tests have `F_TWODISK`,
@@ -200,15 +227,18 @@ against copies of the overlay with probes in them (`cov/mkcov.py`) and lists
 the lines that never ran in `bin/mega65/coverage.txt`. The probes don't all
 fit in the overlay at once, so the files are instrumented in sets
 (`COVFILESn`). A set that no longer fits fails to link and must be split.
-The probe counters (`COVMAP`, `COVSIZE` 256 bytes) are at $8F00, the top
+The probe counters (`COVMAP`, `COVSIZE` 160 bytes) are at $8F60, the top
 of the overlay space. The instrumented screens don't fit the real window,
 so each set is linked twice: the first link measures the screens, and the
 second puts the window right below the map and ends the overlay at it
 (`cov/editorcov.cfg`). `edscreens` loads at its own address, so the
-window can move. A set has at most 256 probes (`mkcov` checks, and prints
-each set's count), and about 220 fit in the overlay and the window
-together. The sets hold under 200, so the editor can grow; editor.s,
-editbuf.s, screen.s and dirscreen.s are split at procs.
+window can move. A set has at most 160 probes (`mkcov` checks, and prints
+each set's count): the map was a page until the editor grew and twelve
+sets stopped fitting, and the 96 bytes it gave back are room for about
+18 probes. About 150 fit in the overlay and the window together; set 6,
+with 151, has 7 bytes to spare. The 22 sets hold at most 151, most under
+140; editor.s, editbuf.s, screen.s,
+dirscreen.s, clipboard.s and filescreen.s are split at procs.
 Like `test`, it needs asmlib built with `MEMCHECK=1`.
 
 A line longer than the screen scrolls sideways: `EDITFILE::colOff` is the
@@ -216,11 +246,17 @@ line's first column on the screen. `editorHScroll` (`screen.s`, from
 `editorScroll`) moves it when the cursor leaves the screen,
 `HSCROLL_STEP` (`editor.inc`) past the edge, but never past
 `MAX_LINE_LENGTH + 1 - screencols`, the most the cursor needs (41 at 80
-columns): from 0 it steps to 17, 34, then 41. When it moves, the edit
+columns, 81 at 40): from 0 it steps to 17, 34, then 41. A `colOff` past
+that (scrolled at 40 columns, then Esc 8 or Esc 5) is taken as the most,
+so it comes back. Esc 4 (`CH_40_COLS`) is 40 by 25
+(`plans/editor40col.md`); a mode change closes the edit buffer. The
+screen checks step rows by the VIC's line step ($D058, `screenAddr` in
+`main.s`), so they read a 40-column screen as shown, and `CHK_COLS`
+checks `screencols`, the state table's sixth entry. When it moves, the edit
 buffer is closed and every row drawn again from the file. Every drawing
 routine (`editorDrawRows`, `renderBuffer`, `editorHighlightSelection`,
 `renderCursor`) starts at `colOff`. The tests (`tests2.s`, `tests4.s`,
-`tests6.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s first line
+`tests5.s`, `tests6.s`, `tests7.s`, `tests8.s`) scroll `long.txt`'s first line
 (`OPENFILE 7`), 130 characters cut to a full 120. `editBuf` has a byte
 for a full line's zero. The test programs are near $3B00: a full line
 in a key script and again in a test's lines is 240 bytes, so `typeLong`
@@ -245,6 +281,11 @@ keyboard sends it). The screen opens in the theme list and only returns
 on F1, so a script starts with Return and ends with F1. A script that
 runs out fails the test, except under `OP_SCREENOUT`, which expects it
 to, so a check can look at the screen while it waits.
+The theme screen draws 80 wide from $0800 (`getScreenRowPtr`), so its
+`initScreen` sends the KERNAL editor Esc 8 first: the editor may have
+left 40 columns or 50 rows. `OP_ESC` sends Esc and a character to set a
+mode first, and `CHK_VIC` checks the line step, character count and
+screen RAM's address (`after40`, `after50`).
 
 The fixtures are made by `mkthemes.py` from `files/*.txt`, with the
 options in `<name>_ARGS` in the Makefile (bad versions, truncated files,

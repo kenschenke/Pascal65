@@ -23,7 +23,7 @@
 tests:
     .addr noBuild, success, failed, longEntry, noLine, noFile
     .addr noBuild50, failed50, entry50, back25, fileScreen, dirScreen
-    .addr longMsg, scroll50
+    .addr longMsg, scroll50, to40Scrolled, to80Scrolled, select40
     .addr 0
 
 ; The key scripts
@@ -64,6 +64,24 @@ keysScroll50:
     OPENFILE 7
     .byte ESC, "5", CTRL_K, BS, BS, 0
 
+; Scrolled at 80 columns (colOff 41), then 40 (Esc 4): colOff moves to 81,
+; the most it can be at 40 (121 - 40)
+keysTo40Scrolled:
+    OPENFILE 7
+    .byte CTRL_K, ESC, "4", 0
+
+; Scrolled at 40 columns (colOff 81), then 80: colOff comes back to 41
+; (editorHScroll)
+keysTo80Scrolled:
+    OPENFILE 7
+    .byte ESC, "4", CTRL_K, ESC, "8", 0
+
+; A selection at 40 columns reverses the characters from colOff to the
+; line's end (tests2.s does the same at 80)
+keysSelect40:
+    OPENFILE 7
+    .byte ESC, "4", DOWN, SELECT, LEFT, 0
+
 ; The tests
 
 TEXT
@@ -80,7 +98,7 @@ success:
     .asciiz "a"
     CHKSCREEN 22, 0, "[No Name]"
     CHKSCREEN 22, STATUSCOL_X_LABEL, "C:2    R:1    "
-    CHKSCREEN 23, 0, "Build Success: Error(s): 0, Warning(s): 3     "
+    CHKSCREEN 23, 0, "Build Success: Errors: 0, Warnings: 3     "
     CHKSCREEN 24, 0, "F1:open"
     ENDTEST
 
@@ -88,7 +106,7 @@ success:
 failed:
     TEST "build failed", keysType, 0, 1, 0, 0, 1, buildFailed
     .asciiz "a"
-    CHKSCREEN 23, 0, "Build Failed: Error(s): 40, Warning(s): 65535   "
+    CHKSCREEN 23, 0, "Build Failed: Errors: 40, Warnings: 65535   "
     ENDTEST
 
 ; The longest entry the compiler can make: a 23-character message, a
@@ -128,7 +146,7 @@ failed50:
     TEST "build failed, 50 rows", keysType50, 0, 1, 0, 0, 1, buildFailed
     .asciiz "a"
     CHKSCREEN 47, 0, "[No Name]"
-    CHKSCREEN 48, 0, "Build Failed: Error(s): 40, Warning(s): 65535   "
+    CHKSCREEN 48, 0, "Build Failed: Errors: 40, Warnings: 65535   "
     CHKSCREEN 49, 0, "F1:open"
     ENDTEST
 
@@ -143,7 +161,7 @@ back25:
     TEST "back to 25 rows", keysBack25, 0, 1, 0, 0, 1, buildSuccess
     .asciiz "a"
     CHKSCREEN 22, 0, "[No Name]"
-    CHKSCREEN 23, 0, "Build Success: Error(s): 0, Warning(s): 3     "
+    CHKSCREEN 23, 0, "Build Success: Errors: 0, Warnings: 3     "
     CHKSCREEN 24, 0, "F1:open"
     ENDTEST
 
@@ -165,13 +183,13 @@ dirScreen:
     CHKSCREEN 24, 0, "F1:open"
     ENDTEST
 
-; A message longer than the compiler's is cut off at the end of the line,
-; and "Showing x of y" with it
+; A message longer than the room left is cut a space before "Showing x of
+; y", which ends in the last column
 longMsg:
     TEST "message too long", keysType, 0, 1, 0, 0, 1, buildLongMsg
     .asciiz "a"
     CHKSCREEN 23, 0, "Error xxxxxxxxxx"
-    CHKSCREEN 23, 70, "xxxxxx, li"
+    CHKSCREEN 23, 56, "xxxxxxxxx Showing 1 of 1"
     ENDTEST
 
 scroll50:
@@ -181,6 +199,32 @@ scroll50:
     CHKSCREEN 0, 70, "1234567   "
     CHKATTR 0, 77, 1, 1, COLOR_CURSOR
     CHKSCREEN 1, 0, "    "
+    ENDTEST
+
+; Characters 81 to 119 are in columns 0 to 38, and the cursor in 39
+to40Scrolled:
+    TEST "80 to 40 scrolled", keysTo40Scrolled, F_SKIPLINES, 120, 0, 2, 0
+    CHKCOLS 40
+    CHKBYTE EDITFILE::colOff, 81
+    CHKSCREEN 0, 0, "1234567890"
+    CHKATTR 0, 39, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+to80Scrolled:
+    TEST "40 to 80 scrolled", keysTo80Scrolled, F_SKIPLINES, 120, 0, 2, 0
+    CHKCOLS 80
+    CHKBYTE EDITFILE::colOff, 41
+    CHKSCREEN 0, 0, "1234567890"
+    CHKATTR 0, 79, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+select40:
+    TEST "selection at 40", keysSelect40, F_SKIPLINES, 120, 0, 2, 0
+    CHKBYTE EDITFILE::inSelection, 1
+    CHKBYTE EDITFILE::colOff, 81
+    CHKATTR 0, 0, 39, 1, COLOR_UI
+    CHKATTR 0, 39, 1, 1, COLOR_CURSOR
+    CHKATTR 1, 0, 40, 0, COLOR_UI
     ENDTEST
 
 ; The build results

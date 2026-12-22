@@ -26,7 +26,7 @@
 
 .bss
 
-; The theme colors and the build result, for editorRun
+; The theme colors, the build result and the screen mode, for editorRun
 ctx: .tag EDITORCTX
 
 .code
@@ -36,6 +36,10 @@ ctx: .tag EDITORCTX
     sta ctx+EDITORCTX::buildResult
     lda #>buildResult
     sta ctx+EDITORCTX::buildResult+1
+    ; 80 by 25 at the start. The editor keeps the mode it leaves in ctx
+    ; (and in its state file across a run, editorstate.s in the overlay).
+    lda #SCREENMODE_80X25
+    sta ctx+EDITORCTX::screenMode
 
     ; Load the default theme's colors into the buffer
     jsr initThemes

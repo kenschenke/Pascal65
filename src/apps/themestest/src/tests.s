@@ -32,7 +32,7 @@ tests:
     .addr version2, markerOnly, markerVersion, headerOnly, newColors
     .addr newColorsLoad
     .addr changeError, changeWarning, editErrorRgb, bgOnError, sampleScreen
-    .addr paletteHelp
+    .addr paletteHelp, after40, after50
     .addr 0
 
 ; The fixtures
@@ -581,4 +581,30 @@ paletteHelp:
     CHKCELL 20, 4, $20, 1
     CHKCELL 22, 3, $20, 1
     CHKCELL 23, 3, $20, 1
+    ENDTEST
+
+; The editor can leave the screen at 40 by 25 (Esc 4) or 80 by 50 (Esc
+; 5). The theme screen draws 80 wide from $0800, so it puts 80 by 25 back.
+after40:
+    TEST "after 40 columns", newcolors, NOFILE
+    DO_ESC '4'
+    .byte CHK_VIC, 40, 40, $00, $08, $00
+    DO_SCREEN keysSave
+    CHKVIC80
+    CHKCELL 8, 4, $5d, 1        ; The left border
+    CHKCELL 8, 39, $5d, 1
+    CHKCELL 17, 4, $43, 1       ; C:Comments
+    CHKCELL 23, 3, $4f, 1       ; On exit
+    ENDTEST
+
+after50:
+    TEST "after 50 rows", newcolors, NOFILE
+    DO_ESC '5'
+    .byte CHK_VIC, 80, 80, $00, $08, $04
+    DO_SCREEN keysSave
+    CHKVIC80
+    CHKCELL 8, 4, $5d, 1
+    CHKCELL 8, 39, $5d, 1
+    CHKCELL 17, 4, $43, 1
+    CHKCELL 23, 3, $4f, 1
     ENDTEST

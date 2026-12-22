@@ -25,6 +25,17 @@ When the IDE starts, it looks for a work disk, a disk of your own for your files
 from the Pascal65 disk. It may show the work disk dialog first. See
 [Work Disks](workdisks.md).
 
+## Screen modes
+
+The editor has three screen modes, which the same Escape keys as BASIC's screen editor
+choose: **Esc 4** for 40 columns by 25 rows, **Esc 5** for 80 by 50 and **Esc 8** for
+80 by 25, the mode the IDE starts in. A line longer than the screen scrolls sideways.
+At 40 columns the status bar, the key help and the build line are shorter, the
+directory screen shows one column of files, and Left and Right move a page. The theme
+screen (**F4**) is always 80 by 25. The mode lasts until you change it: the editor
+comes back in it after a compile, the theme screen, the work disk dialog and a program
+run with **F5**, which starts in the mode the editor was in.
+
 ## Compiling in the IDE
 
 **F7** compiles the current file and **F5** compiles and runs it. Both save every open
@@ -41,15 +52,23 @@ The line above the key help at the bottom of the screen shows the result of the 
 compile:
 
 ```
-Build Success: Error(s): 0, Warning(s): 3
-Build Failed: Error(s): 2, Warning(s): 0
+Build Success: Errors: 0, Warnings: 3
+Build Failed: Errors: 2, Warnings: 0
 ```
 
 **F11** steps to the next error or warning and **F9** to the previous one. The line then
-shows the message, its line and its file, and which entry it is:
+shows the message, its line and its file, and which entry it is. A message too long
+for the line is cut before "Showing":
 
 ```
 Error Incompatible assignment, line 16, hello.pas                   Showing 1 of 3
+```
+
+At 40 columns the entry is shorter: E or W, then the line, the message and the file,
+which is left out when it's the file you're editing:
+
+```
+E 16: Incompatible assignment Msg 1 of 3
 ```
 
 The editor switches to the file, opening it if it isn't open, puts the cursor on the

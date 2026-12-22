@@ -20,6 +20,7 @@
 .data
 
 tests:
+    .addr scroll40, end40
     .addr cutLast, cutFirst, cutAll, pasteTop, pasteMiddle, pasteEnd
     .addr selectUp, selectBs, selectCancel, pastePascal, typeLong
     .addr joinLong, atCaret, escKeys, noFileQuit
@@ -30,6 +31,23 @@ tests:
 ; The key scripts
 
 KEYS
+
+; At 40 columns (Esc 4) the text scrolls sideways at column 40: colOff
+; steps from 0 to 17, then 34, 51, 68 and 81, the most it can be (121 -
+; 40). long.txt (OPENFILE 7) is the digits 0 to 9 twelve times. tests6.s
+; switches the mode with the text scrolled.
+keysScroll40:
+    OPENFILE 7
+    .byte ESC, "4"
+    .repeat 40
+        .byte RIGHT
+    .endrep
+    .byte 0
+
+; Ctrl+K goes to column 120, after the line's last character
+keysEnd40:
+    OPENFILE 7
+    .byte ESC, "4", CTRL_K, 0
 
 ; Ctrl+Y starts a selection at the cursor's line and the cursor keys move
 ; its other end. X cuts the selected lines.
@@ -165,6 +183,26 @@ keysNoFileHelp:
 
 TEXT
 
+; Screen column c shows the line's character c + colOff. The cursor is in
+; column 23 (40 - 17).
+scroll40:
+    TEST "scroll at 40 columns", keysScroll40, F_SKIPLINES, 40, 0, 2, 0
+    CHKCOLS 40
+    CHKBYTE EDITFILE::colOff, 17
+    CHKSCREEN 0, 0, "7890123456"
+    CHKATTR 0, 23, 1, 1, COLOR_CURSOR
+    ENDTEST
+
+; Characters 81 to 119 are in columns 0 to 38, and the cursor in 39
+end40:
+    TEST "end of a line at 40", keysEnd40, F_SKIPLINES, 120, 0, 2, 0
+    CHKBYTE EDITFILE::colOff, 81
+    CHKSCREEN 0, 0, "1234567890"
+    CHKSCREEN 0, 30, "123456789 "
+    CHKATTR 0, 39, 1, 1, COLOR_CURSOR
+    CHKSCREEN 1, 0, "    "
+    ENDTEST
+
 cutLast:
     TEST "cut the last lines", keysCutLast, 0, 1, 0, 0, 1
     .asciiz "a"
@@ -275,13 +313,13 @@ noFileQuit:
     ENDTEST
 
 noFileHelp:
-    TEST "help with no file open", keysNoFileHelp, F_SKIPLINES, 0, 0, 36, 0
+    TEST "help with no file open", keysNoFileHelp, F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKFILES 1
     ENDTEST
 
 helpWithFile:
-    TEST "help with a file open", keysHelpWithFile, F_SKIPLINES, 0, 0, 36, 0
+    TEST "help with a file open", keysHelpWithFile, F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKFILES 2
     ENDTEST

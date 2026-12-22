@@ -7,8 +7,8 @@
 ; license that can be found in the LICENSE file or at
 ; https://opensource.org/licenses/MIT
 ;
-; Editor tests: the directory screen, closing files, the help file and the
-; editor state (see tests.inc)
+; Editor tests: 40 columns (Esc 4), the directory screen, closing files,
+; the help file and the editor state (see tests.inc)
 ;
 ; The tests open files by their row in the directory screen (see OPENFILE),
 ; so they don't save any. A test that runs or compiles saves the editor
@@ -25,6 +25,7 @@
 .data
 
 tests:
+    .addr cols40, page40, back80, back50, edit40
     .addr closeSecond, closeFirst, dirMove, dirScroll, dirAll, dirSeqOnly
     .addr dirRename, help, helpCopy, run, restoreRun, runScrolled
     .addr restoreScrolled, compile
@@ -36,6 +37,31 @@ tests:
 ; The key scripts
 
 KEYS
+
+; Esc 4 shows 40 columns by 25 rows. long.txt (OPENFILE 7) is the digits 0
+; to 9 twelve times, then "end". Each test's editorRun starts in 80 by 25.
+keysCols40:
+    OPENFILE 7
+    .byte ESC, "4", 0
+
+; A page is 22 lines, as at 80 by 25
+keysPage40:
+    OPENFILE 3
+    .byte ESC, "4", CTRL_N, 0
+
+; Esc 8 and Esc 5 go back to 80 columns, and every row is drawn again
+keysBack80:
+    OPENFILE 7
+    .byte ESC, "4", ESC, "8", 0
+
+keysBack50:
+    OPENFILE 7
+    .byte ESC, "4", ESC, "5", 0
+
+; Esc 4 closes the edit buffer, and the next key opens it again
+keysEdit40:
+    NEWFILE
+    .byte "ab", ESC, "4", "c", 0
 
 keysCloseSecond:
     OPENFILE 2
@@ -163,6 +189,45 @@ keysScreensMissing:
 
 TEXT
 
+; The checks read the screen by the VIC's line step (screenAddr in
+; main.s), so a row drawn 80 wide would show in the wrong place
+cols40:
+    TEST "40 columns", keysCols40, F_SKIPLINES, 0, 0, 2, 0
+    CHKCOLS 40
+    CHKSCREEN 0, 30, "0123456789"
+    CHKSCREEN 1, 0, "end "
+    CHKATTR 0, 0, 1, 1, COLOR_CURSOR
+    CHKATTR 0, 1, 39, 0, COLOR_UI
+    CHKATTR 1, 0, 40, 0, COLOR_UI
+    ENDTEST
+
+page40:
+    TEST "40 column page", keysPage40, F_SKIPLINES, 0, 22, 200, 0
+    CHKWORD EDITFILE::rowOff, 22
+    ENDTEST
+
+back80:
+    TEST "40 columns, then 80 by 25", keysBack80, F_SKIPLINES, 0, 0, 2, 0
+    CHKCOLS 80
+    CHKSCREEN 0, 70, "0123456789"
+    CHKSCREEN 1, 0, "end "
+    CHKATTR 0, 1, 79, 0, COLOR_UI
+    ENDTEST
+
+back50:
+    TEST "40 columns, then 80 by 50", keysBack50, F_SKIPLINES, 0, 0, 2, 0
+    CHKCOLS 80
+    CHKSCREEN 0, 70, "0123456789"
+    CHKSCREEN 1, 0, "end "
+    ENDTEST
+
+edit40:
+    TEST "edit across esc 4", keysEdit40, 0, 3, 0, 0, 1
+    .asciiz "abc"
+    CHKCOLS 40
+    CHKSCREEN 0, 0, "abc "
+    ENDTEST
+
 closeSecond:
     TEST "close the second file", keysCloseSecond, 0, 0, 0, 2, 2
     .asciiz "hello"
@@ -210,7 +275,7 @@ dirRename:
     ENDTEST
 
 help:
-    TEST "help file", keysHelp, F_SKIPLINES, 0, 0, 36, 0
+    TEST "help file", keysHelp, F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKBYTE EDITFILE::readOnly, 1
     CHKBYTE EDITFILE::dirty, 0
@@ -338,7 +403,7 @@ screensScratch:
     ENDTEST
 
 screensMissing:
-    TEST "no edscreens", keysScreensMissing, F_SKIPLINES, 0, 0, 36, 0
+    TEST "no edscreens", keysScreensMissing, F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKLOADS 0
     CHKSCREEN 24, 0, "Can't load edscreens"

@@ -153,7 +153,11 @@ L1:
     ; brk
     ldx tmp1                ; Was the last key esc?
     beq NE                  ; Branch if not
-    cmp #'5'
+    cmp #'4'
+    bne :+
+    lda #CH_40_COLS
+    rts
+:   cmp #'5'
     bne :+
     lda #CH_50_ROWS
     rts
@@ -213,11 +217,11 @@ NE: cmp #CH_ESC
     bne :+
     lda #1
     sta tmp1
-    bra L1
+    lbra L1
 :   cmp #CH_ESC_FIRST   ; Only an Esc command makes these codes
     bcc :+
     cmp #CH_ESC_LAST+1
-    bcc L1              ; Drop it
+    lbcc L1             ; Drop it
 :   cmp #$40            ; "@"
     bne :+
     rts

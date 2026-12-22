@@ -20,7 +20,8 @@
 
 .import helpTitle, firstFile
 .import initFile, fnBuf, openFileDev, openFileRODev, openHelpFile
-.import updateStatusBarFilename
+.import updateStatusBarFilename, screenMode, setScreenMode
+.import editorSetDefaultStatusMessage, clearScreen
 
 .data
 
@@ -38,6 +39,7 @@ tempOVL: .asciiz "zzprg.ovl"
 
 stateMemBuf: .res 4
 numFiles: .res 1
+stateMode: .res 1           ; The screen mode the state file holds
 chBuf: .res 2
 theCurrentFile: .res 4
 
@@ -64,7 +66,13 @@ theCurrentFile: .res 4
 ; The state file is on the work disk. A file read from the system disk is
 ; opened read-only from it again (openFileFromState).
 ;
+; The state file also keeps the screen mode, so a run from the IDE comes
+; back in it. It is written when a file is open or the mode isn't 80 by 25.
+; A file of another version (an older build's) is deleted unread.
+;
 ; State File Layout:
+;    <1 byte> STATE_VERSION ($81, version 1)
+;    <1 byte> Screen mode (SCREENMODE_* in editor.inc)
 ;    <1 byte> Number of open files
 ;
 ;    For each file:
@@ -195,7 +203,17 @@ L2: lda tmp1
     ldx #1
     jsr CHKIN
 
-    ; Read the number of files in the saved state
+    ; The version, then the mode and the number of files. A file of
+    ; another version opens nothing and keeps the mode.
+    lda #0
+    sta numFiles
+    lda screenMode
+    sta stateMode
+    jsr CHRIN
+    cmp #STATE_VERSION
+    bne L2
+    jsr CHRIN
+    sta stateMode
     jsr CHRIN
     sta numFiles
     beq L2
@@ -218,7 +236,16 @@ L2: lda #1
     jsr CLOSE
     jsr CLRCHN
 
-    lda numFiles
+    ; initEditor set up the context's mode. Another is set up as at a
+    ; start in it, before the files open (they fill the status bar).
+    lda stateMode
+    cmp screenMode
+    beq :+
+    jsr setScreenMode
+    jsr editorSetDefaultStatusMessage
+    jsr clearScreen
+
+:   lda numFiles
     beq :+
     jsr openFilesFromState
 
@@ -226,9 +253,13 @@ L2: lda #1
     jmp deleteTempPRG
 .endproc
 
+; Writes the state file if a file is open or the mode isn't 80 by 25
 .proc editorSaveState
     jsr countOpenFiles
     sta tmp1
+    bne :+
+    lda screenMode
+    .assert SCREENMODE_80X25 = 0, error, "see editorSaveState"
     bne :+
     rts
 
@@ -245,7 +276,11 @@ L2: lda #1
     ldx #1
     jsr CHKOUT
 
-    ; Write number of files
+    ; The version, the mode and the number of files
+    lda #STATE_VERSION
+    jsr CHROUT
+    lda screenMode
+    jsr CHROUT
     lda tmp1
     jsr CHROUT
 

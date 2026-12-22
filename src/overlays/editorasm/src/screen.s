@@ -19,7 +19,7 @@
 .export petsciiToScreenCode, currentEditorRow, clearScreen
 .export editorDrawMessageBar, calcScreenPtr, initScreen, setupScreen
 .export resetScreenSettings, calcColorPtr, clearRowColor, setScreenColorToForeground
-.export drawRow, highlightRow, isCursorOnHL
+.export drawRow, highlightRow, isCursorOnHL, statusCols, setScreenMode
 
 .import anyDirtyRows, titleScreen, rowPtrs, pagerows
 .import editorDrawBuildLine, buildDirty
@@ -27,9 +27,28 @@
 .import screenrows, screencols, statusmsg, statusmsg_dirty, statusbar
 .import editorSetAllRowsDirty, colorPtrs, editorHighlightSelection
 .import isEditBufActive, getEditBufSyntaxColor, themeColors, closeEditBuf
+.import screenMode, ctxPtr
+
+.data
+
+; The status bar's columns (STATUSCOLS) at 80, then at 40. The disk labels
+; are diskLabels in editor.s.
+statusColSets:
+    .byte STATUSCOL_RO, STATUSCOL_DISK, STATUSCOL_X_LABEL, STATUSCOL_Y_LABEL
+    .byte 6, 0
+    .byte STATUSCOL40_RO, STATUSCOL40_DISK, STATUSCOL40_X_LABEL
+    .byte STATUSCOL40_Y_LABEL, 3, 18
+
+; The columns and rows of each mode, indexed by SCREENMODE_*
+screenModes:
+    .byte DEFAULT_COLS, DEFAULT_ROWS    ; SCREENMODE_80X25
+    .byte DEFAULT_COLS, 50              ; SCREENMODE_80X50
+    .byte 40, DEFAULT_ROWS              ; SCREENMODE_40X25
+.assert * - screenModes = (SCREENMODE_LAST + 1) * 2, error, "a mode is missing"
 
 .bss
 
+statusCols: .tag STATUSCOLS ; The screen's set of statusColSets
 screenX: .res 1
 screenY: .res 1
 intBuf: .res 7
@@ -39,11 +58,33 @@ cursorHL: .res 1            ; Non-zero if the cursor is on it
 
 .code
 
+; Sets up the mode editorRun's EDITORCTX gave (copyThemeColors)
 .proc initScreen
-    ldx #DEFAULT_COLS
-    ldy #DEFAULT_ROWS
-    jsr setupScreen
-    rts
+    lda screenMode
+    ; Fall through to setScreenMode
+.endproc
+
+; Sets up the screen for the mode in A (SCREENMODE_*). An unknown mode, from
+; a damaged context or state file, is 80 by 25. The mode is kept in
+; screenMode and written to the EDITORCTX, so the app has it for the next
+; editorRun, whatever way this one returns.
+.proc setScreenMode
+    cmp #SCREENMODE_LAST+1
+    bcc :+
+    lda #SCREENMODE_80X25
+:   sta screenMode
+    ldx ctxPtr
+    stx ptr1
+    ldx ctxPtr+1
+    stx ptr1+1
+    ldy #EDITORCTX::screenMode
+    sta (ptr1),y
+    asl a
+    tay
+    ldx screenModes,y
+    lda screenModes+1,y
+    tay
+    ; Fall through to setupScreen
 .endproc
 
 ; Number of columns in X, number of rows in Y
@@ -61,7 +102,27 @@ cursorHL: .res 1            ; Non-zero if the cursor is on it
     sta pagerows
     dec screenrows
 
+    ldx screencols
     jsr setupScreenCols
+
+    ; The status bar's columns for the width, and a blank bar, since the
+    ; other width's layout puts things elsewhere
+    ldy #.sizeof(STATUSCOLS)-1
+    lda screencols
+    cmp #DEFAULT_COLS
+    beq :+
+    ldy #.sizeof(STATUSCOLS)*2-1
+:   ldx #.sizeof(STATUSCOLS)-1
+:   lda statusColSets,y
+    sta statusCols,x
+    dey
+    dex
+    bpl :-
+    ldx #DEFAULT_COLS-1
+    lda #' '
+:   sta statusbar,x
+    dex
+    bpl :-
 
     ; Initialize rowPtrs
     jsr calcRowPtrs
@@ -478,16 +539,30 @@ L1: nop
 ; line itself is stale until the buffer is closed. When colOff changes,
 ; the buffer is closed and every row is drawn again from the file. The
 ; next key that edits the line opens the buffer again.
+;
+; A colOff past the most it can be (a line scrolled at 40 columns, then
+; the screen made 80 wide) is taken as that most, so it is brought back.
 .proc editorHScroll
+    ; The most colOff can be in tmp4
+    lda #MAX_LINE_LENGTH+1
+    sec
+    sbc screencols
+    bcs :+
+    lda #0
+:   sta tmp4
     ldz #EDITFILE::colOff
     nop
     lda (currentFile),z
     sta tmp2                        ; colOff in tmp2
+    cmp tmp4
+    bcc :+
+    lda tmp4                        ; At most tmp4
+:   sta tmp1                        ; The colOff to scroll from in tmp1
     ldz #EDITFILE::cx
     nop
     lda (currentFile),z
     sta tmp3                        ; cx in tmp3
-    cmp tmp2
+    cmp tmp1
     bcs RT                          ; Branch if cx >= colOff
     ; Left of the screen: colOff = cx - HSCROLL_STEP, or 0
     sec
@@ -495,20 +570,16 @@ L1: nop
     bcs ST
     lda #0
     bra ST
-RT: lda tmp2
+RT: lda tmp1
     clc
     adc screencols
     cmp tmp3
     beq :+                          ; Branch if cx = colOff + screencols
-    bcs DN                          ; Branch if cx < colOff + screencols
-    ; Right of the screen: the most colOff can be
-:   lda #MAX_LINE_LENGTH+1
-    sec
-    sbc screencols
-    bcs :+
-    lda #0
-:   sta tmp4
-    ; colOff = cx - screencols + 1 + HSCROLL_STEP, but at most tmp4.
+    bcc :+                          ; Branch if cx > colOff + screencols
+    lda tmp1                        ; On the screen: colOff, kept in range
+    bra ST
+    ; Right of the screen
+:   ; colOff = cx - screencols + 1 + HSCROLL_STEP, but at most tmp4.
     ; cx is at least screencols here, so this doesn't go below 0.
     lda tmp3
     clc
@@ -546,7 +617,9 @@ DN: rts
     jsr writeInt16
 
     ; The column, padded to three digits and a space
-    ldx #STATUSCOL_X
+    ldx statusCols+STATUSCOLS::xLabel
+    inx
+    inx
     ldy #0
 :   lda intBuf,y
     beq :+
@@ -581,7 +654,9 @@ DN: rts
     jsr writeInt16
 
     ; The row, padded to five digits, the last column
-    ldx #STATUSCOL_Y
+    ldx statusCols+STATUSCOLS::yLabel
+    inx
+    inx
     ldy #0
 :   lda intBuf,y
     beq :+
@@ -629,11 +704,12 @@ L1: ; Set ptr2 to null
     tay
     taz
     stq ptr2
-    ; Calculate length of status message
+    ; The status message's length, cut at the screen's width
     ldx #0
 :   lda statusmsg,x
     beq :+
     inx
+    cpx screencols
     bne :-
 :   ldy screenrows          ; Draw the message bar at the bottom of the screen
     iny
@@ -647,10 +723,11 @@ L1: ; Set ptr2 to null
     sta ptr1+3
     txa                     ; Copy length to A
     pha                     ; Save length on CPU stack
+    beq :+                  ; drawRow would draw 256 for 0
     ldx #0
     clc
     jsr drawRow
-    lda #0
+:   lda #0
     sta statusmsg_dirty
 
     plx                     ; Pop length to X
@@ -1229,9 +1306,14 @@ L4: tax
     rts
 .endproc
 
-; rows in Y
+; Columns in X, rows in Y. Sends the KERNAL editor the Esc command for the
+; mode: Esc 4 for 40 by 25, Esc 8 for 80 by 25 and Esc 5 for 80 by 50.
 .proc setupScreenCols
-    cpy #25
+    cpx #40
+    bne :+
+    ldx #'4'            ; 40 columns
+    bra L2
+:   cpy #25
     beq L1
     ldx #'5'            ; 50 rows
     bra L2

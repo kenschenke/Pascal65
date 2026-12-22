@@ -1,4 +1,8 @@
 0.38-beta
+    NEW: The editor has a 40 column mode: Esc 4 switches to 40 by 25,
+         and Esc 5 and Esc 8 back to 80 by 50 and 80 by 25
+    FIX: The theme screen drew in the wrong place after the editor
+         switched to 50 rows
     NEW: Units are now compiled into TPU files: self contained files that
          contain the intermediate code and information needed for
          programs to use the unit.
@@ -50,6 +54,7 @@
          Write's widths take shorter forms, and a call pops its own
          parameters on return. Programs have that much more room for
          their heap. The runtime is now runtime5
+    NEW: IDE and editor now support 40 column display with Esc+4
 
 0.37-beta Nov 20 2026
     NEW: The IDE keeps a build's errors and warnings instead of printing

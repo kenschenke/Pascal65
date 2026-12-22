@@ -34,7 +34,8 @@
 .export editorTestSP, editorTestPascal, editorTestState
 
 .import closeEditBuf, fileFree, firstFile, titleScreen, clipboard
-.import fixAlphaCase, screenrows, buildResultPtr, screensLoads
+.import fixAlphaCase, screenrows, buildResultPtr, screensLoads, screencols
+.import allFiles, freeDirEnts
 
 INPUTBUFLEN = 20            ; As getline has it
 
@@ -53,6 +54,7 @@ stateTable:
     .addr screenrows        ; .byte: the number of text rows
     .addr buildResultPtr    ; .word: the build result editorRun was given
     .addr screensLoads      ; .byte: edscreens loads since editorRun
+    .addr screencols        ; .byte: the number of screen columns
 
 .code
 
@@ -107,6 +109,11 @@ PK: lda $ffff
     sta getline+1
     lda #>testGetline
     sta getline+2
+    lda #0                  ; The directory screen's list (see the cleanup)
+    tax
+    tay
+    taz
+    stq allFiles
     rts
 .endproc
 
@@ -185,7 +192,13 @@ L2: ldq titleScreen
     beq L3
     jsr fileFree
 
-L3: ldq clipboard
+    ; A script that ends in the directory screen leaves its list
+L3: ldq allFiles
+    jsr isQZero
+    beq :+
+    jsr freeDirEnts
+
+:   ldq clipboard
     jsr isQZero
     beq L4
     jsr freeMemBuf
@@ -198,6 +211,7 @@ L4: lda #0
     stq firstFile
     stq titleScreen
     stq clipboard
+    stq allFiles
     lda getlineAddr
     sta getline+1
     lda getlineAddr+1

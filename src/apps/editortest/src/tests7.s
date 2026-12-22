@@ -136,7 +136,7 @@ noEntriesSuccess:
     TEST "success, no entries", keysNoEntries, 0, 1, 0, 0, 1, buildEmpty
     .asciiz "a"
     CHKBUILD BUILDRESULT::current, BUILD_SUMMARY
-    CHKSCREEN 23, 0, "Build Success: Error(s): 0, Warning(s): 0  "
+    CHKSCREEN 23, 0, "Build Success: Errors: 0, Warnings: 0  "
     ENDTEST
 
 ; The file is opened, the cursor goes to line 100 and the line is in the

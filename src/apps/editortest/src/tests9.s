@@ -31,6 +31,8 @@ STATUSROW = 22              ; The status bar, with 25 rows
 .data
 
 tests:
+    .addr work40, sys40, work40to80, msg40, cut40
+    .addr dir40, dirSys40
     .addr workOpen, sysOpen, sysNoEdit, sysNoScratch, dirBack, helpNoBuild
     .addr sysBuild, sysBuildRestore, sysSaveAs, sysState, sysStateRestore
     .addr wdSwitch, wdKeep, wdDrop, wdNoFile, wdDir, wdDirNoFile
@@ -39,6 +41,39 @@ tests:
 ; The key scripts
 
 KEYS
+
+; At 40 columns (Esc 4) the status bar has the filename and "*" in columns
+; 0 to 17, R/O at 18, the disk ("Wrk" or "Sys") at 22, C: at 26 and R: at
+; 32 (STATUSCOL40_*). The build line is row 23 and the message bar 24.
+keysWork40:
+    OPENFILE 0
+    .byte ESC, "4", "x", 0
+
+keysSys40:
+    SYSFILE 2
+    .byte ESC, "4", 0
+
+; Back at 80 the status bar has nothing left of the 40-column layout
+keysWork40To80:
+    OPENFILE 0
+    .byte ESC, "4", ESC, "8", 0
+
+keysMsg40:
+    .byte ESC, "4", 0
+
+; The file screen's prompt has its 40-column form
+keysCut40:
+    NEWFILE
+    .byte "a", ESC, "4", BACK, 0
+
+; The directory screen at 40 columns (see tests10.s) with a work disk: its
+; one file, and D in the prompts. The script ends in it, and
+; editorTestCleanup frees its list.
+keysDir40:
+    .byte ESC, "4", F1, 0
+
+keysDirSys40:
+    .byte ESC, "4", F1, "d", 0
 
 keysWorkOpen:
     OPENFILE 0
@@ -133,6 +168,63 @@ dbg1:
     TEST "dbg1", keysDbg1, F_TWODISK|F_NOFILE, 0, 0, 0, 0
     ENDTEST
 
+work40:
+    TEST "status bar at 40", keysWork40, F_TWODISK, 1, 0, 1, 1
+    .asciiz "xfrom work"
+    CHKCOLS 40
+    CHKSCREEN STATUSROW, 0, "hello.txt*        "
+    CHKSCREEN STATUSROW, 18, "    Wrk C:2   R:1     "
+    ENDTEST
+
+sys40:
+    TEST "system file at 40", keysSys40, F_TWODISK, 0, 0, 2, 2
+    .asciiz "hello"
+    .asciiz "world"
+    CHKSCREEN STATUSROW, 0, "hello.txt         "
+    CHKSCREEN STATUSROW, 18, "R/O Sys C:1   R:1     "
+    ENDTEST
+
+; Columns 9 to 49 are blank, and so is 22, where "Wrk" was
+work40to80:
+    TEST "status bar 40 then 80", keysWork40To80, F_TWODISK, 0, 0, 1, 1
+    .asciiz "from work"
+    CHKCOLS 80
+    CHKSCREEN STATUSROW, 0, "hello.txt                "
+    CHKSCREEN STATUSROW, 25, "                         Work  "
+    CHKSCREEN STATUSROW, 56, "          C:1    R:1    "
+    ENDTEST
+
+; The default message's 40-column form ($5f is the back arrow)
+msg40:
+    TEST "message bar at 40", keysMsg40, F_TWODISK|F_NOFILE, 0, 0, 0, 0
+    CHKSCREEN 23, 0, "No build                                "
+    CHKSCREEN 24, 0, "F1:open F3:save F5:run F7:build "
+    CHKSCREEN 24, 33, ":files "
+    ENDTEST
+
+cut40:
+    TEST "file screen prompt at 40", keysCut40, F_TWODISK, 1, 0, 0, 1
+    .asciiz "a"
+    CHKSCREEN 24, 0, "O:Open S:Save A:As N:New C:Close "
+    CHKSCREEN 24, 34, ":Back      "
+    ENDTEST
+
+dir40:
+    TEST "dir screen at 40", keysDir40, F_TWODISK|F_NOFILE, 0, 0, 0, 0
+    CHKSCREEN 1, 11, "hello.txt         seq    "
+    CHKBOX 19, 2
+    .byte BX_V, "  1 file found on the work disk  ", BX_V, 0
+    CHKSCREEN 23, 0, "    Q:SEQ only *:All D:System disk      "
+    ENDTEST
+
+; D lists the system disk, and its prompt is D:Work disk
+dirSys40:
+    TEST "system dir at 40", keysDirSys40, F_TWODISK|F_NOFILE, 0, 0, 0, 0
+    CHKBOX 19, 2
+    .byte BX_V, "48 files found on the system disk", BX_V, 0
+    CHKSCREEN 23, 0, "    Q:SEQ only *:All D:Work disk        "
+    ENDTEST
+
 workOpen:
     TEST "open from the work disk", keysWorkOpen, F_TWODISK, 0, 0, 1, 1
     .asciiz "from work"
@@ -181,7 +273,7 @@ dirBack:
     ENDTEST
 
 helpNoBuild:
-    TEST "help isn't built", keysHelpNoBuild, F_TWODISK|F_SKIPLINES, 0, 0, 36, 0
+    TEST "help isn't built", keysHelpNoBuild, F_TWODISK|F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKBYTE EDITFILE::readOnly, 1
     CHKLOOP EDITOR_LOOP_QUIT
@@ -278,3 +370,4 @@ wdDirNoFile:
     TEST "w, no file open", keysWdDirNoFile, F_TWODISK|F_NOFILE, 0, 0, 0, 0
     CHKLOOP EDITOR_LOOP_WORKDISK
     ENDTEST
+
