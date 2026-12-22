@@ -27,15 +27,28 @@ EDITOR_LOOP_WORKDISK = 7        ; the work disk dialog (wdDialog)
 
 DEFAULT_COLS = 80
 DEFAULT_ROWS = 25
-; The status bar's cursor position: "C:" and the column, three digits and
-; a space, then "R:" and the row, up to five digits, to the last column
-STATUSCOL_X = 68
-STATUSCOL_X_LABEL = 66
-STATUSCOL_Y = 75
-STATUSCOL_Y_LABEL = 73
-STATUSCOL_DISK = 50         ; "Work" or "System", with a work disk
+; The status bar: the filename and "*" in columns 0 to 17, then "R/O", the
+; disk the file is from (with a work disk), "C:" and the column, three
+; digits and a space, then "R:" and the row, up to five digits. These are
+; the columns at 80; STATUSCOL40_* are at 40. setupScreen copies the
+; screen's set to statusCols (STATUSCOLS).
 STATUSCOL_RO = 57
-STATUSCOL_MEM = 62
+STATUSCOL_DISK = 50         ; "Work" or "System"
+STATUSCOL_X_LABEL = 66
+STATUSCOL_Y_LABEL = 73
+STATUSCOL40_RO = 18
+STATUSCOL40_DISK = 22       ; "Wrk" or "Sys"
+STATUSCOL40_X_LABEL = 26
+STATUSCOL40_Y_LABEL = 32
+
+.struct STATUSCOLS
+    ro      .byte
+    disk    .byte
+    xLabel  .byte           ; The number is two columns after its label
+    yLabel  .byte
+    diskLen .byte           ; The disk label's length
+    diskOff .byte           ; Its first label's offset in diskLabels
+.endstruct
 
 CTRL_B = 2
 CH_WHITE = 5

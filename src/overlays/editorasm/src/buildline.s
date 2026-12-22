@@ -12,12 +12,17 @@
 ; editor app keeps (BUILDRESULT in buildresult.inc, buildResultPtr):
 ;
 ;    No build
-;    Build Success: Error(s): 0, Warning(s): 3
+;    Build Success: Errors: 0, Warnings: 3
 ;    Error <msg>, line <n>, <file>                         Showing x of y
 ;
 ; The last is the entry BUILDRESULT::current names, while it is less than
 ; numEntries. ", line n" is left out for line 0 and ", file" for an entry
-; with no filename. It is drawn in the theme's UI color, only when
+; with no filename. The line is as wide as the screen: an entry too long
+; for it is cut a space before "Showing x of y", and a summary at the end.
+; At 40 columns an entry is "E 12: <msg>, <file>" (W for a warning, "E: "
+; for line 0), the file left out if it is the current file's, then
+; "Msg x of y".
+; It is drawn in the theme's UI color, only when
 ; buildDirty is set. clearScreen sets it.
 
 .include "editor.inc"
@@ -28,19 +33,20 @@
 
 .export editorDrawBuildLine, buildDirty
 
-.import buildResultPtr, screenrows, screencols, drawRow
+.import buildResultPtr, screenrows, screencols, drawRow, isCurrentFileName
 
 .data
 
 strNoBuild: .asciiz "No build"
-strSuccess: .asciiz "Build Success: Error(s): "
-strFailed: .asciiz "Build Failed: Error(s): "
-strWarnings: .asciiz ", Warning(s): "
+strSuccess: .asciiz "Build Success: Errors: "
+strFailed: .asciiz "Build Failed: Errors: "
+strWarnings: .asciiz ", Warnings: "
 strError: .asciiz "Error "
 strWarning: .asciiz "Warning "
 strLine: .asciiz ", line "
 strComma: .asciiz ", "
 strShowing: .asciiz "Showing "
+strMsg: .asciiz "Msg "
 strOf: .asciiz " of "
 
 .bss
@@ -48,7 +54,7 @@ strOf: .asciiz " of "
 buildDirty: .res 1          ; Non-zero if the build line needs drawing
 buildLine: .res DEFAULT_COLS
 lineLen: .res 1             ; The characters in buildLine so far
-rightCol: .res 1            ; Where "Showing x of y" starts in buildLine
+lineMax: .res 1             ; The characters buildLine can take
 numBuf: .res 7              ; For writeInt32
 entry: .tag BUILDENTRY      ; A copy of the entry shown
 
@@ -61,6 +67,8 @@ entry: .tag BUILDENTRY      ; A copy of the entry shown
 :   lda #0
     sta buildDirty
     sta lineLen
+    lda screencols
+    sta lineMax
     ldx #DEFAULT_COLS-1
     lda #' '
 :   sta buildLine,x
@@ -176,8 +184,54 @@ DR: lda #0
     dey
     bpl :-
 
+    ; "Showing x of y" ("Msg x of y" under 80 columns), at the start of the
+    ; line for now
+    lda screencols
+    cmp #DEFAULT_COLS
+    beq :+
+    lda #<strMsg
+    ldx #>strMsg
+    bra :++
+:   lda #<strShowing
+    ldx #>strShowing
+:   jsr appendStr
+    ldy #BUILDRESULT::current
+    lda (ptr3),y
+    inc a
+    ldx #0
+    jsr appendNum
+    lda #<strOf
+    ldx #>strOf
+    jsr appendStr
+    ldy #BUILDRESULT::numEntries
+    lda (ptr3),y
+    ldx #0
+    jsr appendNum
+
+    ; Move it to the end of the line, from the last character back, and
+    ; put spaces where it was. The entry goes before it, with a space.
+    ldx lineLen
+    ldy screencols
+:   dey
+    dex
+    lda buildLine,x
+    sta buildLine,y
+    lda #' '
+    sta buildLine,x
+    txa
+    bne :-
+    dey
+    sty lineMax
+    stx lineLen             ; X is 0
+
+    lda screencols
+    cmp #DEFAULT_COLS
+    beq KW
+    jsr narrowHead
+    bra MS
+
     ; The kind
-    lda entry+BUILDENTRY::kind
+KW: lda entry+BUILDENTRY::kind
     cmp #BUILD_WARNING
     beq :+
     lda #<strError
@@ -188,7 +242,7 @@ DR: lda #0
 :   jsr appendStr
 
     ; The message, which can be in any bank
-    ldx #3
+MS: ldx #3
 :   lda entry+BUILDENTRY::msg,x
     sta ptr4,x
     dex
@@ -201,8 +255,11 @@ DR: lda #0
     inz
     bne :-
 
-    ; The line, if it isn't 0
-:   lda entry+BUILDENTRY::line
+    ; The line, if it isn't 0 (narrowHead wrote it at 40 columns)
+:   lda screencols
+    cmp #DEFAULT_COLS
+    bne FN
+    lda entry+BUILDENTRY::line
     ora entry+BUILDENTRY::line+1
     beq :+
     lda #<strLine
@@ -213,6 +270,7 @@ DR: lda #0
     jsr appendNum
 
     ; The file, if it has a name: files + fileIdx * BUILD_FILENAME_SIZE
+FN:
 :   .assert BUILD_FILENAME_SIZE = 17, error, "see drawEntry"
     .assert BUILDRESULT::files + BUILD_FILES_SIZE <= 256, error, "see drawEntry"
     lda entry+BUILDENTRY::fileIdx
@@ -227,6 +285,19 @@ DR: lda #0
     lda (ptr3),y
     beq SH                  ; No filename
     phy
+    lda screencols          ; At 40 columns, not the current file's
+    cmp #DEFAULT_COLS
+    beq :+
+    ldq currentFile         ; Changes Y
+    jsr isQZero
+    beq :+                  ; No file is open
+    ply
+    phy
+    jsr isCurrentFileName
+    bne :+
+    ply
+    rts
+:
     lda #<strComma
     ldx #>strComma
     jsr appendStr
@@ -237,43 +308,30 @@ DR: lda #0
     iny
     bne :-
 
-    ; "Showing x of y", put at the right end of the line
-SH: lda lineLen
-    sta rightCol
-    lda #<strShowing
-    ldx #>strShowing
-    jsr appendStr
-    ldy #BUILDRESULT::current
-    lda (ptr3),y
-    inc a
-    ldx #0
-    jsr appendNum
-    lda #<strOf
-    ldx #>strOf
-    jsr appendStr
-    ldy #BUILDRESULT::numEntries
-    lda (ptr3),y
-    ldx #0
-    jsr appendNum
+SH: rts
+.endproc
 
-    ; Move the characters from rightCol to lineLen to the end of the line,
-    ; from the last one back, and put spaces where they were.
-    ldx lineLen
-    ldy #DEFAULT_COLS
-:   cpx rightCol
+; At 40 columns an entry starts "E 12: " or "W 12: ", or "E: " for line 0
+.proc narrowHead
+    ldx #'E'
+    lda entry+BUILDENTRY::kind
+    cmp #BUILD_WARNING
+    bne :+
+    ldx #'W'
+:   txa
+    jsr appendChar
+    lda entry+BUILDENTRY::line
+    ora entry+BUILDENTRY::line+1
     beq :+
-    dex
-    dey
-    lda buildLine,x
-    sta buildLine,y
-    bra :-
-:   lda #' '
-:   dey                     ; Space from rightCol to the moved text
-    cpy rightCol
-    bcc :+
-    sta buildLine,y
-    bra :-
-:   rts
+    lda #' '
+    jsr appendChar
+    lda entry+BUILDENTRY::line
+    ldx entry+BUILDENTRY::line+1
+    jsr appendNum
+:   lda #':'
+    jsr appendChar
+    lda #' '
+    jmp appendChar
 .endproc
 
 ; Appends the unsigned number in A/X to buildLine
@@ -304,11 +362,12 @@ SH: lda lineLen
 :   rts
 .endproc
 
-; Appends the character in A to buildLine, unless it's full. X is kept.
+; Appends the character in A to buildLine, unless it has lineMax. X and Y
+; are kept.
 .proc appendChar
     phx
     ldx lineLen
-    cpx #DEFAULT_COLS
+    cpx lineMax
     bcs :+
     sta buildLine,x
     inc lineLen

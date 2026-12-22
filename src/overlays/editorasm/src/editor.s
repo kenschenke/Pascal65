@@ -31,6 +31,7 @@
 .import saveToExisting, fileSaveAs, editorDrawMessageBar, editorCloseAllFiles
 .import startTextSelection, editorCalcSelection, editorClearSelection, editorCopySelection
 .import editorDeleteSelection, editorPasteClipboard, initScreen, setupScreen
+.import statusCols, buildDirty
 .import editorSaveState, editorRestoreState, editorHasState, fnBuf
 .import editorBuildNext, editorBuildPrev, hlLine, isHelpBuffer
 
@@ -47,15 +48,20 @@
 defaultStatusMsg: .byte "F1:open F3:save F5:run F7:compile F8:rebuild ", $5f, ":files "
     .byte "F9/11:errors Ctrl-X:quit", $0
 .assert * - defaultStatusMsg <= DEFAULT_COLS, error, "statusmsg holds 79"
+; At 40 columns. The rest of the keys are in the help file.
+defaultStatusMsg40: .byte "F1:open F3:save F5:run F7:build ", $5f, ":files", $0
+.assert * - defaultStatusMsg40 <= 41, error, "the message bar is 40 wide"
+; A prompt is at most 40 long, so it fits at 40 columns
 promptUnsavedFiles: .asciiz "Unsaved files. Exit anyway? Y/N"
-promptUnsavedSwitch: .asciiz "Unsaved files. Change the work disk anyway? Y/N"
+promptUnsavedSwitch: .asciiz "Unsaved files. Change disk anyway? Y/N"
 welcomeMsg: .asciiz "Welcome"
 nofilename: .asciiz "[No Name]"
 readonlymsg: .asciiz "R/O"
 ; The disk a file is from (updateStatusBarFilename): nothing in
-; single-disk mode, then the work disk and the system disk
-DISKLABEL_LEN = 6
+; single-disk mode, then the work disk and the system disk. The 80-column
+; labels, then the 40-column ones (statusColSets in screen.s).
 diskLabels: .byte "      ", "Work  ", "System"
+    .byte "   ", "Wrk", "Sys"
 colLabel: .asciiz "C:"
 rowLabel: .asciiz "R:"
 fivediceFilename: .asciiz "fivedice.pas"
@@ -94,13 +100,7 @@ freeLinePtr: .res 4         ; The line editorFreeLine is freeing
 
     jsr clearKeyBuf
 
-    jsr initScreen
-
-    ldx #DEFAULT_COLS-1
-    lda #' '
-:   sta statusbar,x
-    dex
-    bpl :-
+    jsr initScreen          ; Blanks the status bar too
 
     jsr editorSetDefaultStatusMessage
 
@@ -697,7 +697,9 @@ L2: lda loopCode
 
 ; Columns in X, rows in Y. The edit buffer is closed, so every row is drawn
 ; from the file. A colOff past the new width's limit is brought back by
-; the next editorScroll (editorHScroll).
+; the next editorScroll (editorHScroll). setupScreen blanks the status bar,
+; which is filled again in the new width's layout, and the message bar
+; gets the default message for the width.
 .proc editorChangeScreenSize
     phx
     phy
@@ -705,6 +707,8 @@ L2: lda loopCode
     ply
     plx
     jsr setupScreen
+    jsr updateStatusBarFilename
+    jsr editorSetDefaultStatusMessage
     jsr clearScreen
     jsr editorSetAllRowsDirty
     lda #1
@@ -1587,8 +1591,12 @@ DN: rts
 .proc editorSetDefaultStatusMessage
     lda #<defaultStatusMsg
     ldx #>defaultStatusMsg
-    jsr editorSetStatusMsg
-    rts
+    ldy screencols
+    cpy #DEFAULT_COLS
+    beq editorSetStatusMsg
+    lda #<defaultStatusMsg40
+    ldx #>defaultStatusMsg40
+    bra editorSetStatusMsg
 .endproc
 
 ; This routine allocates an EDITFILE structure, clears it,
@@ -1662,7 +1670,11 @@ NO: pla
     rts
 .endproc
 
+; It is called whenever the current file changes, so it draws the build
+; line again too: at 40 columns an entry leaves out the current file's name.
 .proc updateStatusBarFilename
+    lda #1
+    sta buildDirty
     neg
     neg
     lda currentFile
@@ -1719,7 +1731,7 @@ L4: lda #' '
     ; File is not read-only
     ldy #3
     lda #' '
-    ldx #STATUSCOL_RO
+    ldx statusCols+STATUSCOLS::ro
 :   sta statusbar,x
     inx
     dey
@@ -1727,34 +1739,41 @@ L4: lda #' '
     beq L6
 L5: ; File is read-only
     ldy #0
-    ldx #STATUSCOL_RO
+    ldx statusCols+STATUSCOLS::ro
 :   lda readonlymsg,y
     beq L6
     sta statusbar,x
     inx
     iny
     bne :-
-L6: ; With a work disk, the disk the file is from
+L6: ; With a work disk, the disk the file is from: label 0, 1 or 2 in Y
     ldy #0
     lda workDevice
     cmp sysDevice
     beq L8
-    ldy #DISKLABEL_LEN
+    iny
     ldz #EDITFILE::device
     nop
     lda (currentFile),z
     cmp workDevice
     beq L8
-    ldy #DISKLABEL_LEN*2
-L8: ldx #STATUSCOL_DISK
-    ldz #DISKLABEL_LEN
+    iny
+L8: lda statusCols+STATUSCOLS::diskOff
+:   dey                     ; Its offset in diskLabels
+    bmi :+
+    clc
+    adc statusCols+STATUSCOLS::diskLen
+    bra :-
+:   tay
+    ldx statusCols+STATUSCOLS::disk
+    ldz statusCols+STATUSCOLS::diskLen
 :   lda diskLabels,y
     sta statusbar,x
     inx
     iny
     dez
     bne :-
-    ldx #STATUSCOL_X_LABEL
+    ldx statusCols+STATUSCOLS::xLabel
     ldy #0
 :   lda colLabel,y
     beq L7
@@ -1762,7 +1781,7 @@ L8: ldx #STATUSCOL_DISK
     inx
     iny
     bne :-
-L7: ldx #STATUSCOL_Y_LABEL
+L7: ldx statusCols+STATUSCOLS::yLabel
     ldy #0
 :   lda rowLabel,y
     beq :+

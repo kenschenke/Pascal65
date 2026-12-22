@@ -41,15 +41,23 @@ The line above the key help at the bottom of the screen shows the result of the 
 compile:
 
 ```
-Build Success: Error(s): 0, Warning(s): 3
-Build Failed: Error(s): 2, Warning(s): 0
+Build Success: Errors: 0, Warnings: 3
+Build Failed: Errors: 2, Warnings: 0
 ```
 
 **F11** steps to the next error or warning and **F9** to the previous one. The line then
-shows the message, its line and its file, and which entry it is:
+shows the message, its line and its file, and which entry it is. A message too long
+for the line is cut before "Showing":
 
 ```
 Error Incompatible assignment, line 16, hello.pas                   Showing 1 of 3
+```
+
+At 40 columns the entry is shorter: E or W, then the line, the message and the file,
+which is left out when it's the file you're editing:
+
+```
+E 16: Incompatible assignment Msg 1 of 3
 ```
 
 The editor switches to the file, opening it if it isn't open, puts the cursor on the

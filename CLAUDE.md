@@ -181,7 +181,11 @@ The tests don't fit in one program. Program N (`TESTPROGS`) runs
 `src/testsN.s` from its own disk, made fresh for each run because the tests
 change it. Each disk has the files in `files/`, in the order `FIXNAMES` in
 the Makefile gives, which is their order in the directory screen. Saving a
-file that is on the disk moves it to the end of the directory.
+file that is on the disk moves it to the end of the directory. The
+programs are near $3B00, so new tests may need a new program: program 10
+(`tests10.s`) has the build line at 40 columns, where an entry is
+`E 12: msg, file` (`narrowHead` in `buildline.s`), the file left out when
+it is the current file's.
 
 Program 9 (`TWODISKPROG`) also gets a work disk on unit 9, `work.d81`,
 with `files/workhello.txt` as its `hello.txt`. Its tests have `F_TWODISK`,
@@ -206,9 +210,10 @@ so each set is linked twice: the first link measures the screens, and the
 second puts the window right below the map and ends the overlay at it
 (`cov/editorcov.cfg`). `edscreens` loads at its own address, so the
 window can move. A set has at most 256 probes (`mkcov` checks, and prints
-each set's count), and about 220 fit in the overlay and the window
-together. The sets hold under 200, so the editor can grow; editor.s,
-editbuf.s, screen.s and dirscreen.s are split at procs.
+each set's count), and about 150 fit in the overlay and the window
+together (the overlay has grown: 152 and 153 no longer fit). The 22 sets
+hold at most 151, most under 140, so the editor can grow; editor.s, editbuf.s, screen.s,
+dirscreen.s, clipboard.s and filescreen.s are split at procs.
 Like `test`, it needs asmlib built with `MEMCHECK=1`.
 
 A line longer than the screen scrolls sideways: `EDITFILE::colOff` is the

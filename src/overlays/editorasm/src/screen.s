@@ -19,7 +19,7 @@
 .export petsciiToScreenCode, currentEditorRow, clearScreen
 .export editorDrawMessageBar, calcScreenPtr, initScreen, setupScreen
 .export resetScreenSettings, calcColorPtr, clearRowColor, setScreenColorToForeground
-.export drawRow, highlightRow, isCursorOnHL
+.export drawRow, highlightRow, isCursorOnHL, statusCols
 
 .import anyDirtyRows, titleScreen, rowPtrs, pagerows
 .import editorDrawBuildLine, buildDirty
@@ -28,8 +28,19 @@
 .import editorSetAllRowsDirty, colorPtrs, editorHighlightSelection
 .import isEditBufActive, getEditBufSyntaxColor, themeColors, closeEditBuf
 
+.data
+
+; The status bar's columns (STATUSCOLS) at 80, then at 40. The disk labels
+; are diskLabels in editor.s.
+statusColSets:
+    .byte STATUSCOL_RO, STATUSCOL_DISK, STATUSCOL_X_LABEL, STATUSCOL_Y_LABEL
+    .byte 6, 0
+    .byte STATUSCOL40_RO, STATUSCOL40_DISK, STATUSCOL40_X_LABEL
+    .byte STATUSCOL40_Y_LABEL, 3, 18
+
 .bss
 
+statusCols: .tag STATUSCOLS ; The screen's set of statusColSets
 screenX: .res 1
 screenY: .res 1
 intBuf: .res 7
@@ -63,6 +74,25 @@ cursorHL: .res 1            ; Non-zero if the cursor is on it
 
     ldx screencols
     jsr setupScreenCols
+
+    ; The status bar's columns for the width, and a blank bar, since the
+    ; other width's layout puts things elsewhere
+    ldy #.sizeof(STATUSCOLS)-1
+    lda screencols
+    cmp #DEFAULT_COLS
+    beq :+
+    ldy #.sizeof(STATUSCOLS)*2-1
+:   ldx #.sizeof(STATUSCOLS)-1
+:   lda statusColSets,y
+    sta statusCols,x
+    dey
+    dex
+    bpl :-
+    ldx #DEFAULT_COLS-1
+    lda #' '
+:   sta statusbar,x
+    dex
+    bpl :-
 
     ; Initialize rowPtrs
     jsr calcRowPtrs
@@ -557,7 +587,9 @@ DN: rts
     jsr writeInt16
 
     ; The column, padded to three digits and a space
-    ldx #STATUSCOL_X
+    ldx statusCols+STATUSCOLS::xLabel
+    inx
+    inx
     ldy #0
 :   lda intBuf,y
     beq :+
@@ -592,7 +624,9 @@ DN: rts
     jsr writeInt16
 
     ; The row, padded to five digits, the last column
-    ldx #STATUSCOL_Y
+    ldx statusCols+STATUSCOLS::yLabel
+    inx
+    inx
     ldy #0
 :   lda intBuf,y
     beq :+
@@ -640,11 +674,12 @@ L1: ; Set ptr2 to null
     tay
     taz
     stq ptr2
-    ; Calculate length of status message
+    ; The status message's length, cut at the screen's width
     ldx #0
 :   lda statusmsg,x
     beq :+
     inx
+    cpx screencols
     bne :-
 :   ldy screenrows          ; Draw the message bar at the bottom of the screen
     iny
@@ -658,10 +693,11 @@ L1: ; Set ptr2 to null
     sta ptr1+3
     txa                     ; Copy length to A
     pha                     ; Save length on CPU stack
+    beq :+                  ; drawRow would draw 256 for 0
     ldx #0
     clc
     jsr drawRow
-    lda #0
+:   lda #0
     sta statusmsg_dirty
 
     plx                     ; Pop length to X

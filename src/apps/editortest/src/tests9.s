@@ -31,6 +31,7 @@ STATUSROW = 22              ; The status bar, with 25 rows
 .data
 
 tests:
+    .addr work40, sys40, work40to80, msg40, cut40
     .addr workOpen, sysOpen, sysNoEdit, sysNoScratch, dirBack, helpNoBuild
     .addr sysBuild, sysBuildRestore, sysSaveAs, sysState, sysStateRestore
     .addr wdSwitch, wdKeep, wdDrop, wdNoFile, wdDir, wdDirNoFile
@@ -39,6 +40,30 @@ tests:
 ; The key scripts
 
 KEYS
+
+; At 40 columns (Esc 4) the status bar has the filename and "*" in columns
+; 0 to 17, R/O at 18, the disk ("Wrk" or "Sys") at 22, C: at 26 and R: at
+; 32 (STATUSCOL40_*). The build line is row 23 and the message bar 24.
+keysWork40:
+    OPENFILE 0
+    .byte ESC, "4", "x", 0
+
+keysSys40:
+    SYSFILE 2
+    .byte ESC, "4", 0
+
+; Back at 80 the status bar has nothing left of the 40-column layout
+keysWork40To80:
+    OPENFILE 0
+    .byte ESC, "4", ESC, "8", 0
+
+keysMsg40:
+    .byte ESC, "4", 0
+
+; The file screen's prompt is cut at the screen's width
+keysCut40:
+    NEWFILE
+    .byte "a", ESC, "4", BACK, 0
 
 keysWorkOpen:
     OPENFILE 0
@@ -131,6 +156,46 @@ dbg0:
     ENDTEST
 dbg1:
     TEST "dbg1", keysDbg1, F_TWODISK|F_NOFILE, 0, 0, 0, 0
+    ENDTEST
+
+work40:
+    TEST "status bar at 40", keysWork40, F_TWODISK, 1, 0, 1, 1
+    .asciiz "xfrom work"
+    CHKCOLS 40
+    CHKSCREEN STATUSROW, 0, "hello.txt*        "
+    CHKSCREEN STATUSROW, 18, "    Wrk C:2   R:1     "
+    ENDTEST
+
+sys40:
+    TEST "system file at 40", keysSys40, F_TWODISK, 0, 0, 2, 2
+    .asciiz "hello"
+    .asciiz "world"
+    CHKSCREEN STATUSROW, 0, "hello.txt         "
+    CHKSCREEN STATUSROW, 18, "R/O Sys C:1   R:1     "
+    ENDTEST
+
+; Columns 9 to 49 are blank, and so is 22, where "Wrk" was
+work40to80:
+    TEST "status bar 40 then 80", keysWork40To80, F_TWODISK, 0, 0, 1, 1
+    .asciiz "from work"
+    CHKCOLS 80
+    CHKSCREEN STATUSROW, 0, "hello.txt                "
+    CHKSCREEN STATUSROW, 25, "                         Work  "
+    CHKSCREEN STATUSROW, 56, "          C:1    R:1    "
+    ENDTEST
+
+; The default message's 40-column form ($5f is the back arrow)
+msg40:
+    TEST "message bar at 40", keysMsg40, F_TWODISK|F_NOFILE, 0, 0, 0, 0
+    CHKSCREEN 23, 0, "No build                                "
+    CHKSCREEN 24, 0, "F1:open F3:save F5:run F7:build "
+    CHKSCREEN 24, 33, ":files "
+    ENDTEST
+
+cut40:
+    TEST "message cut at 40", keysCut40, F_TWODISK, 1, 0, 0, 1
+    .asciiz "a"
+    CHKSCREEN 24, 0, "O=Open, S=Save, A=Save As, N=New, C=Clos"
     ENDTEST
 
 workOpen:
@@ -278,3 +343,4 @@ wdDirNoFile:
     TEST "w, no file open", keysWdDirNoFile, F_TWODISK|F_NOFILE, 0, 0, 0, 0
     CHKLOOP EDITOR_LOOP_WORKDISK
     ENDTEST
+

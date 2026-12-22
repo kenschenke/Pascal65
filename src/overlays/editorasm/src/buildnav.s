@@ -34,7 +34,7 @@
 .include "asmlib.inc"
 
 .export editorBuildNext, editorBuildPrev, calcBuildHighlight
-.export hlLine, hlColor
+.export hlLine, hlColor, isCurrentFileName
 
 .import buildResultPtr, buildDirty, firstFile, fnBuf, openFile, screenrows
 .import closeEditBuf, renderCursor, editorClearSelection
@@ -323,6 +323,21 @@ DN: rts
     rts
 .endproc
 
+; Sets Z if the filename at offset Y of the build result (ptr3) is the
+; current file's. currentFile must not be 0. Y and Z are changed.
+.proc isCurrentFileName
+    ldz #EDITFILE::filename
+:   nop
+    lda (currentFile),z
+    cmp (ptr3),y
+    bne DN                  ; Another file
+    iny
+    inz
+    cmp #0
+    bne :-
+DN: rts
+.endproc
+
 ; Finds the line to highlight in the current file: the line of the entry
 ; the build line shows, if it is in this file. Sets hlLine to it (from 0)
 ; and hlColor to the theme's error or warning color. hlLine is $FFFF if
@@ -360,15 +375,8 @@ DN: rts
     jsr entryFileOffset
     lda (ptr3),y
     beq DN                  ; No filename
-    ldz #EDITFILE::filename
-L1: nop
-    lda (currentFile),z
-    cmp (ptr3),y
+    jsr isCurrentFileName
     bne DN                  ; Another file
-    iny
-    inz
-    cmp #0
-    bne L1
 
     ldz #EDITFILE::numLines
     nop

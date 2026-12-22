@@ -28,7 +28,8 @@
 
 saveAsPrompt: .asciiz "Save As: "
 saveAsPromptLength:
-overwritePrompt: .asciiz " already exists. Overwrite Y/N?"
+; After a 16-character name it is 39, so it fits at 40 columns
+overwritePrompt: .asciiz " exists. Overwrite? Y/N"
 
 .bss
 

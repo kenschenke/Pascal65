@@ -98,7 +98,7 @@ success:
     .asciiz "a"
     CHKSCREEN 22, 0, "[No Name]"
     CHKSCREEN 22, STATUSCOL_X_LABEL, "C:2    R:1    "
-    CHKSCREEN 23, 0, "Build Success: Error(s): 0, Warning(s): 3     "
+    CHKSCREEN 23, 0, "Build Success: Errors: 0, Warnings: 3     "
     CHKSCREEN 24, 0, "F1:open"
     ENDTEST
 
@@ -106,7 +106,7 @@ success:
 failed:
     TEST "build failed", keysType, 0, 1, 0, 0, 1, buildFailed
     .asciiz "a"
-    CHKSCREEN 23, 0, "Build Failed: Error(s): 40, Warning(s): 65535   "
+    CHKSCREEN 23, 0, "Build Failed: Errors: 40, Warnings: 65535   "
     ENDTEST
 
 ; The longest entry the compiler can make: a 23-character message, a
@@ -146,7 +146,7 @@ failed50:
     TEST "build failed, 50 rows", keysType50, 0, 1, 0, 0, 1, buildFailed
     .asciiz "a"
     CHKSCREEN 47, 0, "[No Name]"
-    CHKSCREEN 48, 0, "Build Failed: Error(s): 40, Warning(s): 65535   "
+    CHKSCREEN 48, 0, "Build Failed: Errors: 40, Warnings: 65535   "
     CHKSCREEN 49, 0, "F1:open"
     ENDTEST
 
@@ -161,7 +161,7 @@ back25:
     TEST "back to 25 rows", keysBack25, 0, 1, 0, 0, 1, buildSuccess
     .asciiz "a"
     CHKSCREEN 22, 0, "[No Name]"
-    CHKSCREEN 23, 0, "Build Success: Error(s): 0, Warning(s): 3     "
+    CHKSCREEN 23, 0, "Build Success: Errors: 0, Warnings: 3     "
     CHKSCREEN 24, 0, "F1:open"
     ENDTEST
 
@@ -183,13 +183,13 @@ dirScreen:
     CHKSCREEN 24, 0, "F1:open"
     ENDTEST
 
-; A message longer than the compiler's is cut off at the end of the line,
-; and "Showing x of y" with it
+; A message longer than the room left is cut a space before "Showing x of
+; y", which ends in the last column
 longMsg:
     TEST "message too long", keysType, 0, 1, 0, 0, 1, buildLongMsg
     .asciiz "a"
     CHKSCREEN 23, 0, "Error xxxxxxxxxx"
-    CHKSCREEN 23, 70, "xxxxxx, li"
+    CHKSCREEN 23, 56, "xxxxxxxxx Showing 1 of 1"
     ENDTEST
 
 scroll50:
