@@ -262,6 +262,11 @@ keyboard sends it). The screen opens in the theme list and only returns
 on F1, so a script starts with Return and ends with F1. A script that
 runs out fails the test, except under `OP_SCREENOUT`, which expects it
 to, so a check can look at the screen while it waits.
+The theme screen draws 80 wide from $0800 (`getScreenRowPtr`), so its
+`initScreen` sends the KERNAL editor Esc 8 first: the editor may have
+left 40 columns or 50 rows. `OP_ESC` sends Esc and a character to set a
+mode first, and `CHK_VIC` checks the line step, character count and
+screen RAM's address (`after40`, `after50`).
 
 The fixtures are made by `mkthemes.py` from `files/*.txt`, with the
 options in `<name>_ARGS` in the Makefile (bad versions, truncated files,

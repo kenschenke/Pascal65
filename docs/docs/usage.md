@@ -25,6 +25,16 @@ When the IDE starts, it looks for a work disk, a disk of your own for your files
 from the Pascal65 disk. It may show the work disk dialog first. See
 [Work Disks](workdisks.md).
 
+## Screen modes
+
+The editor has three screen modes, which the same Escape keys as BASIC's screen editor
+choose: **Esc 4** for 40 columns by 25 rows, **Esc 5** for 80 by 50 and **Esc 8** for
+80 by 25, the mode the IDE starts in. A line longer than the screen scrolls sideways.
+At 40 columns the status bar, the key help and the build line are shorter, the
+directory screen shows one column of files, and Left and Right move a page. The theme
+screen (**F4**) is always 80 by 25. A program run with **F5** starts in the mode the
+editor was in.
+
 ## Compiling in the IDE
 
 **F7** compiles the current file and **F5** compiles and runs it. Both save every open

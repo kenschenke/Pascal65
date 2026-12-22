@@ -275,7 +275,7 @@ dirRename:
     ENDTEST
 
 help:
-    TEST "help file", keysHelp, F_SKIPLINES, 0, 0, 36, 0
+    TEST "help file", keysHelp, F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKBYTE EDITFILE::readOnly, 1
     CHKBYTE EDITFILE::dirty, 0
@@ -403,7 +403,7 @@ screensScratch:
     ENDTEST
 
 screensMissing:
-    TEST "no edscreens", keysScreensMissing, F_SKIPLINES, 0, 0, 36, 0
+    TEST "no edscreens", keysScreensMissing, F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKLOADS 0
     CHKSCREEN 24, 0, "Can't load edscreens"

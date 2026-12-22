@@ -64,7 +64,10 @@ CHK_CELL = 20               ; .byte row, column, screen code, color RAM:
 OP_SCREENOUT = 21           ; .addr key script: the theme screen, which
                             ; must run out of keys (to check its screen
                             ; while it waits, as in the palette)
-OP_LAST = 21
+OP_ESC = 22                 ; .byte c: Esc and c through CHROUT (a mode)
+CHK_VIC = 23                ; .byte line step, character count and screen
+                            ; RAM's address (3 bytes, low first)
+OP_LAST = 23
 
 ; Keys
 CR = $0d
@@ -182,4 +185,13 @@ nm: .asciiz name
 
 .macro CHKCELL row, col, char, color
     .byte CHK_CELL, row, col, char, color
+.endmacro
+
+.macro DO_ESC c
+    .byte OP_ESC, c
+.endmacro
+
+; The VIC-IV's layout at 80 by 25: 80 wide, screen RAM at $0800
+.macro CHKVIC80
+    .byte CHK_VIC, 80, 80, $00, $08, $00
 .endmacro

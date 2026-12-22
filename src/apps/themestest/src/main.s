@@ -109,13 +109,19 @@ msgNotEmpty: .asciiz "the list isn't empty"
 msgCellChar: .asciiz "screen code"
 msgCellColor: .asciiz "color ram"
 msgNoRunOut: .asciiz "the theme screen returned"
+msgVic: .asciiz "vic layout register"
+
+; The VIC-IV's layout registers CHK_VIC compares, in its bytes' order
+vicRegs:
+    .addr $d058, $d05e, $d060, $d061, $d062
+VIC_REGS = 5
 
 ; The steps (OP_* and CHK_* in tests.inc)
 stepProcs:
     .addr opInit, opRead, opWrite, opReset, opFree, opLoad, opScreen
     .addr opResetPal, opSetPal, opIsUsed
     .addr chkCount, chkSel, chkName, chkColor, chkPal, chkBg, chkBuf
-    .addr chkFile, chkEmpty, chkCell, opScreenOut
+    .addr chkFile, chkEmpty, chkCell, opScreenOut, opEsc, chkVic
 
 .segment "ENTRY"
 
@@ -507,6 +513,40 @@ L1: jsr getByte
 :   lda #<msgNoRunOut
     ldx #>msgNoRunOut
     jmp failZero
+.endproc
+
+; OP_ESC: sends Esc and the next byte to the KERNAL editor, which
+; changes the screen's mode as the editor's Esc 4, 5 and 8 do
+.proc opEsc
+    lda #$1b
+    jsr CHROUT
+    jsr getByte
+    jsr CHROUT
+    clc
+    rts
+.endproc
+
+; CHK_VIC: the VIC-IV's line step and character count and screen RAM's
+; address (vicRegs) are the next VIC_REGS bytes
+.proc chkVic
+    ldx #0
+L1: lda vicRegs,x
+    sta ptr1
+    lda vicRegs+1,x
+    sta ptr1+1
+    ldy #0
+    lda (ptr1),y
+    jsr cmpNext
+    bne :+
+    inx
+    inx
+    cpx #VIC_REGS*2
+    bne L1
+    clc
+    rts
+:   lda #<msgVic
+    ldx #>msgVic
+    jmp failValue
 .endproc
 
 .proc opResetPal

@@ -59,6 +59,13 @@ helpText5:
 .code
 
 .proc initScreen
+    ; The editor may have left 40 columns or 50 rows, and the rows are
+    ; drawn 80 wide from $0800 (getScreenRowPtr), so put 80 by 25 back
+    lda #$1b                ; Esc 8
+    jsr CHROUT
+    lda #'8'
+    jsr CHROUT
+
     ; Clear the screen
     lda #147
     jsr CHROUT

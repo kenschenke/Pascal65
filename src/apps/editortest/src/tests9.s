@@ -273,7 +273,7 @@ dirBack:
     ENDTEST
 
 helpNoBuild:
-    TEST "help isn't built", keysHelpNoBuild, F_TWODISK|F_SKIPLINES, 0, 0, 36, 0
+    TEST "help isn't built", keysHelpNoBuild, F_TWODISK|F_SKIPLINES, 0, 0, 42, 0
     CHKNAME "Help File"
     CHKBYTE EDITFILE::readOnly, 1
     CHKLOOP EDITOR_LOOP_QUIT

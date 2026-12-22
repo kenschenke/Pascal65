@@ -22,6 +22,9 @@ Scroll Up            Esc+V    Ctrl+V
 Scroll Down          Esc+W    Ctrl+W
 Scroll to file top   Esc+B    Ctrl+B
 Scroll to file end   Esc+E    Ctrl+E
+Screen 40 by 25      Esc+4
+Screen 80 by 50      Esc+5
+Screen 80 by 25      Esc+8
 Mark Text                     Ctrl+Y
 Paste Clipboard               Ctrl+U
 Open File                     F1
@@ -34,3 +37,6 @@ Next Error or Warning         F11
 Previous Error or Warning     F9
 Syntax Highlighting Colors    F4
 Exit                          Ctrl+X
+
+A program run with F5 starts in the
+screen mode the editor was in.
